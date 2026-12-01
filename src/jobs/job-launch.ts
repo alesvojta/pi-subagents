@@ -7,6 +7,7 @@ import { RexChildGoneError } from "../mux/rex-events.ts";
 import { resolveSupervisorRuntime } from "../vf/supervisor/spawn.ts";
 import {
 	claimJobDelivery,
+	type JobOrigin,
 	type JobResult,
 	type JobSpec,
 	jobPaths,
@@ -35,7 +36,11 @@ export interface JobLaunchRequest {
 	/** The parent session's jobs directory (see `getSessionJobsDir`). */
 	jobsDir: string;
 	name?: string;
+	origin?: JobOrigin;
 }
+
+/** A model-started job that ends sooner than this gets a hint to run such commands directly. */
+export const SHORT_JOB_MS = 5000;
 
 const RESULT_WAIT_MS = 3000;
 const RETRY_MS = 1000;
@@ -62,6 +67,7 @@ export function launchRexJob(request: JobLaunchRequest): LaunchedJob {
 		command,
 		cwd: request.cwd,
 		path: process.env.PATH,
+		...(request.origin ? { origin: request.origin } : {}),
 		createdAt: new Date().toISOString(),
 	};
 	writeJsonAtomic(jobPaths(dir).spec, spec);
@@ -194,6 +200,11 @@ export function formatJobResult(job: LaunchedJob, result: JobResult): string {
 	];
 	if (existsSync(jobPaths(job.dir).stop)) lines.push("Note: stopped on request.");
 	if (result.error) lines.push(`Note: ${result.error}`);
+	if (job.spec.origin === "tool" && result.status !== "interrupted" && result.durationMs < SHORT_JOB_MS) {
+		lines.push(
+			`Note: this job took only ${seconds}s. Run short commands with the plain shell tool instead; a background job costs an extra turn and context for no gain.`,
+		);
+	}
 	lines.push(result.tail ? `Output (last lines):\n${result.tail}` : "Output: (none)");
 	return lines.join("\n");
 }

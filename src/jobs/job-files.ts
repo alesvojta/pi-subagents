@@ -18,8 +18,12 @@ export interface JobSpec {
 	cwd: string;
 	/** PATH of the parent; the pane does not inherit the parent's environment. */
 	path?: string;
+	/** Who started the job: the model through the tool, or the user through `/job`. Absent in older jobs. */
+	origin?: JobOrigin;
 	createdAt: string;
 }
+
+export type JobOrigin = "tool" | "command";
 
 export type JobStatus = "completed" | "failed" | "interrupted";
 

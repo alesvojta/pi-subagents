@@ -13,7 +13,7 @@ import {
 	stopJob,
 	summarizeJob,
 } from "../jobs/job-control.ts";
-import { getSessionJobsDir, type JobResult, jobPaths } from "../jobs/job-files.ts";
+import { getSessionJobsDir, type JobOrigin, type JobResult, jobPaths } from "../jobs/job-files.ts";
 import {
 	formatJobResult,
 	type LaunchedJob,
@@ -31,7 +31,8 @@ import {
 } from "./tool-names.ts";
 
 const JOB_RUN_DESCRIPTION =
-	"Run a long shell command (build, test suite, server, migration) as a background job in its own Rex pane. " +
+	"Run a long shell command (full test suite, build, dev server, migration) as a background job in its own Rex pane. " +
+	"Not for quick commands such as git, ls, grep, cat, or a single test; run those with the plain shell tool. " +
 	"Returns immediately; when the command ends, its status, exit code, last output lines, and full log path arrive automatically as a message. Do not poll.";
 const JOB_LIST_DESCRIPTION = "List this session's background jobs with their state, command, and run time.";
 const JOB_LOG_DESCRIPTION =
@@ -62,8 +63,15 @@ function sessionJobsDir(ctx: ExtensionContext): string {
 	return getSessionJobsDir(ctx.cwd, ctx.sessionManager.getSessionId());
 }
 
-function startJob(pi: ExtensionAPI, ctx: ExtensionContext, command: string, cwd?: string, name?: string): LaunchedJob {
-	const job = launchRexJob({ command, cwd: resolve(ctx.cwd, cwd ?? "."), jobsDir: sessionJobsDir(ctx), name });
+function startJob(
+	pi: ExtensionAPI,
+	ctx: ExtensionContext,
+	origin: JobOrigin,
+	command: string,
+	cwd?: string,
+	name?: string,
+): LaunchedJob {
+	const job = launchRexJob({ command, cwd: resolve(ctx.cwd, cwd ?? "."), jobsDir: sessionJobsDir(ctx), name, origin });
 	void watchRexJob(job, (launched, result) => deliverJobResult(pi, launched, result)).catch(() => {
 		// Watching is best-effort past launch; the pane and its log remain for the user.
 	});
@@ -135,7 +143,8 @@ export function registerJobTools(pi: ExtensionAPI, shouldRegister: (name: string
 			description: JOB_RUN_DESCRIPTION,
 			promptSnippet: JOB_RUN_DESCRIPTION,
 			promptGuidelines: [
-				`For long-running shell commands (full test suites, builds, dev servers), prefer ${REX_JOB_RUN_TOOL_NAME} over a blocking shell call and continue other work; the result arrives as a message.`,
+				`Use ${REX_JOB_RUN_TOOL_NAME} only for shell commands that take more than about 30 seconds (full test suites, builds, dev servers, migrations) and only when you have other work to do meanwhile; the result arrives later as a message.`,
+				`Run quick commands (git status/diff/log/commit, ls, grep, cat, a single test, short scripts) and any command whose output you need for your next step with the plain shell tool, not ${REX_JOB_RUN_TOOL_NAME}. A background job costs an extra turn and more context.`,
 			],
 			parameters: Type.Object({
 				command: Type.String({ description: "Shell command, run with /bin/sh -c" }),
@@ -144,7 +153,7 @@ export function registerJobTools(pi: ExtensionAPI, shouldRegister: (name: string
 			}),
 			execute: async (_toolCallId, params, _signal, _onUpdate, ctx) => {
 				try {
-					const job = startJob(pi, ctx, params.command, params.cwd, params.name);
+					const job = startJob(pi, ctx, "tool", params.command, params.cwd, params.name);
 					return textResult(describeLaunch(job), { id: job.spec.id, block: job.blockId, log: jobPaths(job.dir).log });
 				} catch (error) {
 					return errorResult("Failed to start background job", error);
@@ -219,7 +228,7 @@ export function registerJobTools(pi: ExtensionAPI, shouldRegister: (name: string
 				return;
 			}
 			try {
-				const job = startJob(pi, ctx, command);
+				const job = startJob(pi, ctx, "command", command);
 				ctx.ui.notify(`Started ${job.spec.id}: ${job.spec.name}`, "info");
 			} catch (error) {
 				ctx.ui.notify(`Failed to start job: ${error instanceof Error ? error.message : String(error)}`, "error");

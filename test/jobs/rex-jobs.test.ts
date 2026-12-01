@@ -1,14 +1,14 @@
 import { readFileSync, writeFileSync } from "node:fs";
-import { getSessionJobsDir, type JobResult, jobPaths, writeJsonAtomic } from "../../src/jobs/job-files.ts";
+import { getSessionJobsDir, type JobOrigin, type JobResult, jobPaths, writeJsonAtomic } from "../../src/jobs/job-files.ts";
 import { formatJobResult, getJobRunnerPath, type LaunchedJob, launchRexJob, watchRexJob } from "../../src/jobs/job-launch.ts";
 import { registerJobTools } from "../../src/tools/job-tools.ts";
 import { assert, createTestDir, describe, it } from "../support/index.ts";
 import { until } from "../support/jobs.ts";
 import { REX_PARENT, REX_SESSION, useFakeRex } from "../support/rex.ts";
 
-function launch(command = "make test", name?: string): LaunchedJob {
+function launch(command = "make test", name?: string, origin?: JobOrigin): LaunchedJob {
 	process.env.PI_ARTIFACT_PROJECT_ROOT = createTestDir();
-	return launchRexJob({ command, cwd: createTestDir(), jobsDir: getSessionJobsDir(createTestDir(), "parent-session"), name });
+	return launchRexJob({ command, cwd: createTestDir(), jobsDir: getSessionJobsDir(createTestDir(), "parent-session"), name, origin });
 }
 
 function writeResult(job: LaunchedJob, patch: Partial<JobResult> = {}): JobResult {
@@ -60,7 +60,10 @@ describe("Rex background jobs", () => {
 		// The model learns about the tool from the system prompt's tool list and guidelines.
 		const listed = inside.tools.get("rex_job_run") as unknown as { promptSnippet?: string; promptGuidelines?: string[] };
 		assert.match(listed.promptSnippet ?? "", /background job/);
-		assert.match(listed.promptGuidelines?.join("\n") ?? "", /prefer rex_job_run over a blocking shell call/);
+		const guidelines = listed.promptGuidelines?.join("\n") ?? "";
+		assert.match(guidelines, /only for shell commands that take more than about 30 seconds/);
+		assert.match(guidelines, /Run quick commands \(git .*\) .* with the plain shell tool, not rex_job_run/);
+		assert.match(listed.promptSnippet ?? "", /Not for quick commands/);
 		assert.ok(inside.commands.has("job"));
 		assert.ok(inside.commands.has("jobs"));
 		for (const name of ["rex_job_list", "rex_job_log", "rex_job_stop"]) assert.ok(inside.tools.has(name), name);
@@ -156,6 +159,25 @@ describe("Rex background jobs", () => {
 		assert.match(text, /AssertionError: boom/);
 	});
 
+	it("hints the model to run short commands directly only for its own short, unstopped jobs", () => {
+		useFakeRex();
+		const hint = /Note: this job took only 0\.4s\. Run short commands with the plain shell tool/;
+		const short = { durationMs: 400 };
+		const model = launch("git status", undefined, "tool");
+		assert.match(formatJobResult(model, writeResult(model, short)), hint);
+		const failed = launch("git commit", undefined, "tool");
+		assert.match(formatJobResult(failed, writeResult(failed, { ...short, status: "failed", exitCode: 1 })), hint);
+		const long = launch("npm test", undefined, "tool");
+		assert.doesNotMatch(formatJobResult(long, writeResult(long, { durationMs: 45_000 })), /Run short commands/);
+		const stopped = launch("npm run dev", undefined, "tool");
+		const interrupted = writeResult(stopped, { ...short, status: "interrupted", exitCode: null, signal: "SIGTERM" });
+		assert.doesNotMatch(formatJobResult(stopped, interrupted), /Run short commands/);
+		const user = launch("git status", undefined, "command");
+		assert.doesNotMatch(formatJobResult(user, writeResult(user, short)), /Run short commands/);
+		const legacy = launch("git status");
+		assert.doesNotMatch(formatJobResult(legacy, writeResult(legacy, short)), /Run short commands/);
+	});
+
 	it("delivers through the tool as a steer message and returns at once", async () => {
 		const f = useFakeRex();
 		process.env.PI_ARTIFACT_PROJECT_ROOT = createTestDir();
@@ -171,6 +193,7 @@ describe("Rex background jobs", () => {
 		assert.equal(messages.length, 0);
 		await until(() => f.eventPids().length === 1, "the event stream");
 		const dir = launched.details.log.replace(/\/output\.log$/, "");
+		assert.equal(JSON.parse(readFileSync(jobPaths(dir).spec, "utf8")).origin, "tool");
 		writeJsonAtomic(jobPaths(dir).result, {
 			version: 1, id: launched.details.id, status: "completed", exitCode: 0, signal: null, durationMs: 5, tail: "ok",
 			finishedAt: new Date().toISOString(),
@@ -180,6 +203,23 @@ describe("Rex background jobs", () => {
 		assert.equal(messages[0].message.customType, "rex_job_result");
 		assert.deepEqual(messages[0].options, { triggerTurn: true, deliverAs: "steer" });
 		assert.equal(messages[0].message.details.status, "completed");
+	});
+
+	it("marks a /job command as user-started so its result carries no short-job hint", async () => {
+		useFakeRex();
+		const root = createTestDir();
+		process.env.PI_ARTIFACT_PROJECT_ROOT = root;
+		const { pi, commands } = fakePi();
+		registerJobTools(pi, () => true);
+		const cwd = createTestDir();
+		const notices: string[] = [];
+		const ctx = { cwd, sessionManager: { getSessionId: () => "parent-session" }, ui: { notify: (text: string) => notices.push(text) } };
+		const job = commands.get("job") as { handler: (args: string, ctx: unknown) => Promise<void> };
+		await job.handler("git status", ctx);
+		const id = /Started (job-[0-9a-f]{8})/.exec(notices[0] ?? "")?.[1];
+		assert.ok(id, notices.join("\n"));
+		const spec = JSON.parse(readFileSync(jobPaths(`${getSessionJobsDir(cwd, "parent-session")}/${id}`).spec, "utf8"));
+		assert.equal(spec.origin, "command");
 	});
 
 	it("lists, reads, and stops jobs only within the calling session", async () => {
