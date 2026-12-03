@@ -230,6 +230,43 @@ describe("run-child launcher", () => {
 			rmSync(root, { recursive: true, force: true });
 		});
 
+		// Rex gives every terminal its own SSH agent socket, named `t-<last 12 hex of the block ID>`.
+		describe("SSH agent socket", () => {
+			const AGENT_DIR = "/Users/me/Library/Application Support/rex/agent/98b4d1cb";
+			const PARENT_SOCK = `${AGENT_DIR}/t-${REX_PARENT.slice(-12)}`;
+			const CHILD_SOCK = `${AGENT_DIR}/t-${REX_CHILD.slice(-12)}`;
+
+			function childSock(parentEnv: Record<string, string>, overrides: Record<string, string>, paneEnv: Record<string, string>) {
+				const outFile = join(createTestDir(), "env.json");
+				const { result, root } = runLauncher(
+					{ ...envDumpCommand(outFile), parentEnv, overrides: { PI_SUBAGENT_NAME: "scout", ...overrides },
+						paneIdentityKeys: [...PANE_IDENTITY_ENV_PATTERNS], rexParent: { sessionId: REX_SESSION, blockId: REX_PARENT } },
+					{ ...PANE_ENV, ...paneEnv },
+				);
+				assert.equal(result.status, 0, result.stderr);
+				rmSync(root, { recursive: true, force: true });
+				return JSON.parse(readFileSync(outFile, "utf8")).SSH_AUTH_SOCK;
+			}
+
+			it("uses the child pane's own socket instead of the parent pane's", () => {
+				assert.equal(childSock({ SSH_AUTH_SOCK: PARENT_SOCK }, {}, { SSH_AUTH_SOCK: CHILD_SOCK }), CHILD_SOCK);
+			});
+
+			it("drops the parent pane's socket when the child pane has none", () => {
+				assert.equal(childSock({ SSH_AUTH_SOCK: PARENT_SOCK }, {}, {}), undefined);
+			});
+
+			it("keeps a socket that is not the parent pane's", () => {
+				const own = "/Users/me/.1password/agent.sock";
+				assert.equal(childSock({ SSH_AUTH_SOCK: own }, {}, { SSH_AUTH_SOCK: CHILD_SOCK }), own);
+			});
+
+			it("keeps a frontmatter socket", () => {
+				const own = "/tmp/agent.sock";
+				assert.equal(childSock({ SSH_AUTH_SOCK: PARENT_SOCK }, { SSH_AUTH_SOCK: own }, { SSH_AUTH_SOCK: CHILD_SOCK }), own);
+			});
+		});
+
 		it("reports nothing outside Rex", () => {
 			const { result, root } = runRexLauncher(["-e", "process.exit(3)"], false);
 			assert.equal(result.status, 3);

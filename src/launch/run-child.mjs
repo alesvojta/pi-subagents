@@ -117,6 +117,16 @@ if (capsule.rexParent) {
 	for (const [key, value] of Object.entries(process.env)) {
 		if (key.startsWith("REX") && typeof value === "string") env[key] = value;
 	}
+	// Rex gives every terminal its own SSH agent socket, named after the block. The parent's socket
+	// stops working once the parent pane closes, so the child uses its own pane's. A socket that is
+	// not the parent pane's (the user's own agent, or a frontmatter value) is left alone.
+	const parentSock = capsule.parentEnv?.SSH_AUTH_SOCK;
+	const parentPaneSock = `t-${capsule.rexParent.blockId.slice(-12).toLowerCase()}`;
+	if (typeof parentSock === "string" && parentSock.split("/").pop() === parentPaneSock &&
+		capsule.overrides?.SSH_AUTH_SOCK === undefined) {
+		if (process.env.SSH_AUTH_SOCK) env.SSH_AUTH_SOCK = process.env.SSH_AUTH_SOCK;
+		else delete env.SSH_AUTH_SOCK;
+	}
 	env.REX_BLOCK = block;
 	env.PI_SUBAGENT_SURFACE = block;
 	env.PI_SUBAGENT_MUX = "rex";
