@@ -234,5 +234,9 @@ function getNormalCompletionContent(
 	if (completed.exitCode !== 0) {
 		return `Sub-agent "${completed.name}" failed (exit ${completed.exitCode}).\n\n${completed.summary}${sessionRef}`;
 	}
+	// Exit 0 is not success when the child stopped before producing a result.
+	if (completed.status === "failed") {
+		return `Sub-agent "${completed.name}" failed (${formatElapsed(completed.elapsed)}).\n\n${completed.summary}${sessionRef}`;
+	}
 	return `Sub-agent "${completed.name}" completed (${formatElapsed(completed.elapsed)}).\n\n${completed.summary}${sessionRef}`;
 }

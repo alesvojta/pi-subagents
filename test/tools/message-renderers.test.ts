@@ -153,6 +153,52 @@ describe("subagent message renderers", () => {
 		assert.match(lines[11], /\.\.\. \(1 more lines,.*to expand\)/);
 	});
 
+	it("marks a child that exited 0 but failed, e.g. an aborted turn, as failed", () => {
+		const lines = formatSubagentCompletionLines(
+			{
+				content: [
+					{
+						type: "text",
+						text: 'Sub-agent "sleeper" failed (7s).\n\nSubagent stopped before producing a result (stopReason: aborted)',
+					},
+				],
+				details: { name: "sleeper", agent: "sleeper", status: "failed", exitCode: 0, elapsed: 7 },
+			},
+			{ expanded: true },
+			theme,
+		);
+
+		assert.equal(lines[0], "✗ sleeper (sleeper) — failed (7s)");
+		assert.equal(lines[1], "Subagent stopped before producing a result (stopReason: aborted)");
+	});
+
+	it("gives a failed result message the error background even with exit code 0", () => {
+		type Renderer = (message: unknown, options: unknown, theme: unknown) => { render(width: number): string[] };
+		let renderResult: Renderer | undefined;
+		const sink = {
+			registerMessageRenderer(name: string, renderer: Renderer) {
+				if (name === "subagent_result") renderResult = renderer;
+			},
+		};
+		registerSubagentMessageRenderers(sink as unknown as Parameters<typeof registerSubagentMessageRenderers>[0], (seconds) => `${seconds}s`);
+		const backgrounds: string[] = [];
+		const tracking = {
+			...theme,
+			bg(tone: string, text: string) {
+				backgrounds.push(tone);
+				return text;
+			},
+		};
+		const render = (status: string) => {
+			backgrounds.length = 0;
+			assert.ok(renderResult);
+			renderResult({ content: "x", details: { name: "child", status, exitCode: 0, elapsed: 1 } }, { expanded: true }, tracking).render(40);
+			return [...new Set(backgrounds)];
+		};
+		assert.deepEqual(render("failed"), ["toolErrorBg"]);
+		assert.deepEqual(render("completed"), ["toolSuccessBg"]);
+	});
+
 	it("does not render no-session context metadata as child summary text", () => {
 		const lines = formatSubagentCompletionLines(
 			{

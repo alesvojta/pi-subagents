@@ -246,6 +246,8 @@ export interface SessionEntryLike {
 export interface SubagentResultMessageDetails {
 	name?: string;
 	agent?: string;
+	/** The parent's verdict; `failed` can come with exit code 0, e.g. an aborted turn. */
+	status?: SubagentCompletionStatus;
 	exitCode?: number;
 	elapsed?: number;
 	sessionFile?: string;

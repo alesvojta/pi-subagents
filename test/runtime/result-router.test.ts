@@ -298,6 +298,30 @@ describe("result router", () => {
 		assert.doesNotMatch(sent[0].message.content, /completed \(/);
 	});
 
+	// A child killed mid-turn (a Rex server restart, a signal) exits 0 with an aborted last turn.
+	it("reports a child that stopped before producing a result as failed, not completed", () => {
+		const sent: Array<{ message: any; options: any }> = [];
+		const running = makeRunning();
+		setRunningSubagentForTest(running);
+
+		routeSubagentOutcome({
+			pi: {
+				sendMessage(message: any, options: any) {
+					sent.push({ message, options });
+				},
+			},
+			running,
+			result: makeResult({ summary: "Subagent stopped before producing a result (stopReason: aborted)", summarySource: "runtime" }),
+			formatElapsed: (seconds) => `${seconds}s`,
+			updateWidget: () => {},
+		});
+
+		assert.match(sent[0].message.content, /^Sub-agent "Result child" failed \(3s\)\./);
+		assert.match(sent[0].message.content, /stopReason: aborted/);
+		assert.doesNotMatch(sent[0].message.content, /completed \(/);
+		assert.equal(sent[0].message.details.status, "failed");
+	});
+
 	it("appends final child context usage after the session reference", () => {
 		const sent: Array<{ message: any; options: any }> = [];
 		const running = makeRunning();

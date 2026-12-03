@@ -105,6 +105,7 @@ function extractSummary(
 	const exitCode = details?.exitCode ?? 0;
 	return stripSessionRef(rawContent)
 		.replace(`Sub-agent "${name}" completed (${elapsed}).\n\n`, "")
+		.replace(`Sub-agent "${name}" failed (${elapsed}).\n\n`, "")
 		.replace(`Sub-agent "${name}" completed (exit code ${exitCode}).\n\n`, "")
 		.replace(`Sub-agent "${name}" failed (exit code ${exitCode}).\n\n`, "")
 		.replace(`Sub-agent "${name}" failed (status failed).\n\n`, "")
@@ -151,15 +152,18 @@ function formatSubagentCompletionHeader(
 	const elapsed = details?.elapsed != null ? formatElapsed(details.elapsed) : "?";
 	const agent = details?.agent ?? fallbackAgent;
 	const agentTag = agent ? theme.fg("dim", ` (${agent})`) : "";
-	const failed = !!errorMessage || exitCode !== 0;
+	// A child can exit 0 and still fail, e.g. a turn aborted before any result; the parent's status says so.
+	const failed = details?.status === "failed" || !!errorMessage || exitCode !== 0;
 	const status =
 		details?.status === "cancelled"
 			? "cancelled"
 			: errorMessage
 				? "failed (provider/agent error)"
-				: exitCode === 0
-					? "completed"
-					: `failed (exit ${exitCode})`;
+				: exitCode !== 0
+					? `failed (exit ${exitCode})`
+					: failed
+						? "failed"
+						: "completed";
 	const icon = failed ? theme.fg("error", "✗") : theme.fg("success", "✓");
 	return `${icon} ${theme.fg("toolTitle", theme.bold(name))}${agentTag} ${theme.fg("dim", "—")} ${status} ${theme.fg("dim", `(${elapsed})`)}`;
 }
@@ -245,7 +249,7 @@ export function registerSubagentMessageRenderers(pi: ExtensionAPI, formatElapsed
 			invalidate() {},
 			render(width: number): string[] {
 				const errorMessage = typeof details.errorMessage === "string" ? details.errorMessage : "";
-				const failed = !!errorMessage || (details.exitCode ?? 0) !== 0;
+				const failed = details.status === "failed" || !!errorMessage || (details.exitCode ?? 0) !== 0;
 				const bgFn = failed
 					? (text: string) => theme.bg("toolErrorBg", text)
 					: (text: string) => theme.bg("toolSuccessBg", text);
