@@ -34,20 +34,42 @@ export function rexChildTarget(parent: RexTarget, blockId: string): RexChildTarg
 	return { sessionId: parent.sessionId, blockId, parentBlockId: parent.blockId };
 }
 
-/** A block never moves between sessions, so a resolved owner stays valid for the process. */
+/** The caller's session is resolved once per process; moving the parent's own window is not followed. */
 const blockSessions = new Map<string, string>();
 
-/** The session that holds a block; Rex accepts a full block ID wherever a session goes. */
+/** The session that holds a block now; Rex accepts a full block ID wherever a session goes. */
+function locateRexBlock(blockId: string): string | null {
+	try {
+		const value = JSON.parse(execFileSync("rex", ["--autostart=false", "block", "inspect", blockId, "--json", "-s", blockId],
+			{ ...OPTIONS, stdio: "pipe" }));
+		return value?.block?.block_id === blockId && SESSION.test(value?.session_id ?? "") ? value.session_id : null;
+	} catch {
+		return null;
+	}
+}
+
 function rexBlockSession(blockId: string): string | null {
 	const cached = blockSessions.get(blockId);
 	if (cached) return cached;
+	const sessionId = locateRexBlock(blockId);
+	if (sessionId) blockSessions.set(blockId, sessionId);
+	return sessionId;
+}
+
+/**
+ * `rex window move --to` carries a child's window, still running, into another session. The block ID
+ * is the one this parent created, so the child is followed there rather than reported gone.
+ */
+function followRexBlock<T extends RexTarget>(target: T): T {
 	try {
-		const value = JSON.parse(execFileSync("rex", ["--autostart=false", "block", "inspect", blockId, "--json", "-s", blockId], OPTIONS));
-		if (value?.block?.block_id !== blockId || !SESSION.test(value?.session_id ?? "")) return null;
-		blockSessions.set(blockId, value.session_id);
-		return value.session_id;
-	} catch {
-		return null;
+		inspectRexBlock(target, true);
+		return target;
+	} catch (error) {
+		const sessionId = locateRexBlock(target.blockId);
+		if (!sessionId || sessionId === target.sessionId) throw error;
+		const moved = { ...target, sessionId };
+		inspectRexBlock(moved);
+		return moved;
 	}
 }
 
@@ -70,12 +92,13 @@ function scopedArgs(target: RexTarget, args: string[]): string[] {
 	return ["--autostart=false", ...args, "-s", target.sessionId];
 }
 
-function json(target: RexTarget, args: string[]): any {
-	return JSON.parse(execFileSync("rex", scopedArgs(target, args), OPTIONS));
+function json(target: RexTarget, args: string[], options: typeof OPTIONS & { stdio?: "pipe" } = OPTIONS): any {
+	return JSON.parse(execFileSync("rex", scopedArgs(target, args), options));
 }
 
-export function inspectRexBlock(target: RexTarget): { block_id: string; window_id: string; label?: string } {
-	const value = json(target, ["block", "inspect", target.blockId, "--json"]);
+/** `quiet` keeps Rex's error text off the terminal when a failure is an expected answer. */
+export function inspectRexBlock(target: RexTarget, quiet = false): { block_id: string; window_id: string; label?: string } {
+	const value = json(target, ["block", "inspect", target.blockId, "--json"], quiet ? { ...OPTIONS, stdio: "pipe" } : OPTIONS);
 	if (value?.session_id !== target.sessionId || value?.block?.block_id !== target.blockId ||
 		!WINDOW.test(value?.block?.window_id ?? "")) {
 		throw new Error("Rex did not return the requested block in its owning session");
@@ -107,8 +130,7 @@ function childTarget(surface: string, owned?: RexChildTarget): RexTarget {
 		if (surface === caller.blockId) throw new Error("Refusing to control the Rex caller's own block as a child");
 		target = { sessionId: caller.sessionId, blockId: surface };
 	}
-	inspectRexBlock(target);
-	return target;
+	return followRexBlock(target);
 }
 
 interface RexOwnedBlock {
@@ -277,10 +299,16 @@ export function focusRexChild(owned: RexChildTarget, options: { zoom?: boolean }
 	if (owned.sessionId !== caller.sessionId) throw new Error("Refusing to focus a pane from another Rex session");
 	rexChildTarget({ sessionId: owned.sessionId, blockId: owned.parentBlockId }, owned.blockId);
 	if (owned.blockId === caller.blockId) throw new Error("Refusing to focus the Rex caller's own block as a child");
+	let target: RexChildTarget = owned;
+	try {
+		target = followRexBlock(owned);
+	} catch {
+		// A pane that is in no session gets Rex's own not-found answer below.
+	}
 	const quiet = { ...OPTIONS, stdio: "pipe" as const };
 	const run = (args: string[]) => {
 		try {
-			execFileSync("rex", scopedArgs(owned, args), quiet);
+			execFileSync("rex", scopedArgs(target, args), quiet);
 		} catch (error) {
 			const stderr = String((error as { stderr?: unknown })?.stderr ?? "");
 			if (stderr.includes(`target "${owned.blockId}" not found`)) throw new RexPaneGoneError(owned.blockId);

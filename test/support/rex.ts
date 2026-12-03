@@ -8,6 +8,8 @@ export const REX_CHILD = "block:33333333-3333-4333-8333-333333333333";
 /** The fake numbers each later block it creates; a second child never reuses the first block. */
 export const REX_SECOND_CHILD = "block:33333333-3333-4333-8333-000000000001";
 export const REX_WINDOW = "window:44444444-4444-4444-8444-444444444444";
+/** A second session that `rex window move --to` can carry a child's window into. */
+export const REX_OTHER_SESSION = "session:55555555-5555-4555-8555-555555555555";
 
 /** Fake CLI is the only executable on PATH. No test can contact a live mux. */
 export function useFakeRex() {
@@ -47,12 +49,21 @@ if (args[1] === 'session' && args[2] === 'inspect') {
 }
 // Like Rex, a full block ID may stand in for the session that holds it.
 const scope = args[args.indexOf('-s') + 1];
-if (scope !== ${JSON.stringify(REX_SESSION)} && !/^block:/.test(scope ?? '')) process.exit(90);
+if (![${JSON.stringify(REX_SESSION)}, ${JSON.stringify(REX_OTHER_SESSION)}].includes(scope) && !/^block:/.test(scope ?? '')) process.exit(90);
 const op = args[1];
+// A moved block lives in another session: Rex finds it there, or through its own block ID, and nowhere else.
+const sessionOf = block => state.moved?.[block] ?? ${JSON.stringify(REX_SESSION)};
+const target = op === 'block' && args[2] === 'inspect' ? args[3] : op === 'block' && args[2] === 'call' ? args[4]
+ : op === 'capture' ? args[3] : op === 'focus' ? args[2] : op === 'zoom' ? args[args.indexOf('-b') + 1]
+ : op === 'block' && args[2] === 'close' ? args[3] : undefined;
+if (target && !/^block:/.test(scope) && sessionOf(target) !== scope) {
+ console.error('Error: block target "' + target + '" not found'); process.exit(3);
+}
 if (op === 'block' && args[2] === 'inspect') {
  if (state.lookupFail || (state.parentGone && args[3] === ${JSON.stringify(REX_PARENT)})) process.exit(3);
+ if (state.closedBlocks?.includes(args[3])) { console.error('Error: block target "' + args[3] + '" not found'); process.exit(3); }
  if (state.malformed) { console.log('not-json'); process.exit(0); }
- json({session_id:state.wrongSession ? 'other' : ${JSON.stringify(REX_SESSION)}, block:{block_id:state.wrongBlock ? 'other' : args[3], window_id:state.windows?.[args[3]] ?? ${JSON.stringify(REX_WINDOW)},label:state.label ?? 'Manual title'}});
+ json({session_id:state.wrongSession ? 'other' : sessionOf(args[3]), block:{block_id:state.wrongBlock ? 'other' : args[3], window_id:state.windows?.[args[3]] ?? ${JSON.stringify(REX_WINDOW)},label:state.label ?? 'Manual title'}});
 } else if (op === 'block' && args[2] === 'call' && args[5] === 'process') {
  const block = args[4];
  if (state.probeError) { console.error('Error: server disconnected'); process.exit(1); }
@@ -103,6 +114,7 @@ if (op === 'block' && args[2] === 'inspect') {
  if (state.controlFail) { console.error('Error: server disconnected'); process.exit(1); }
 } else if (op === 'send' || op === 'send-key' || (op === 'block' && ['rename','close'].includes(args[2]))) {
  if (state.controlFail) process.exit(3);
+ if (args[2] === 'close') { state.closeCalls = [...(state.closeCalls ?? []), [args[3], scope]]; fs.writeFileSync(${JSON.stringify(state)}, JSON.stringify(state)); }
  if (args[2] === 'rename') {state.label=args.at(-1);fs.writeFileSync(${JSON.stringify(state)},JSON.stringify(state));}
 } else process.exit(91);
 `;
@@ -118,14 +130,21 @@ if (op === 'block' && args[2] === 'inspect') {
 	}
 	process.env.PATH = dir;
 	const eventsFeed = join(dir, "events.jsonl");
-	const blockEvent = (event: Record<string, unknown>) =>
-		appendFileSync(eventsFeed, `${JSON.stringify({ type: "session_event", payload: { session_id: REX_SESSION, event } })}\n`);
+	const blockEvent = (event: Record<string, unknown>, session = REX_SESSION) =>
+		appendFileSync(eventsFeed, `${JSON.stringify({ type: "session_event", payload: { session_id: session, event } })}\n`);
+	const childExited = (block: string, exitCode: number, session = REX_SESSION) => blockEvent({ type: "block_event",
+		payload: { block_id: block, creator_name: "com.superlogical.terminal", name: "child_exited", payload: { exit_code: exitCode } } }, session);
 	return { dir, state,
 		/** Every `rex events` process the fake started, in order. */
 		eventPids: (): number[] => existsSync(join(dir, "events-pids"))
 			? readFileSync(join(dir, "events-pids"), "utf8").trim().split("\n").filter(Boolean).map(Number) : [],
-		childExited: (block: string, exitCode: number) => blockEvent({ type: "block_event",
-			payload: { block_id: block, creator_name: "com.superlogical.terminal", name: "child_exited", payload: { exit_code: exitCode } } }),
+		childExited,
+		/** Like `rex window move --to`: the block keeps running in the other session, and its old session reports it closed. */
+		blockMoved: (block: string, session = REX_OTHER_SESSION) => {
+			const current = JSON.parse(readFileSync(state, "utf8"));
+			writeFileSync(state, JSON.stringify({ ...current, moved: { ...current.moved, [block]: session } }));
+			blockEvent({ type: "block_closed", payload: { block_id: block } });
+		},
 		blockClosed: (block: string) => blockEvent({ type: "block_closed", payload: { block_id: block } }),
 		rawEvent: (line: string) => appendFileSync(eventsFeed, `${line}\n`),
 		calls: (): string[][] => readFileSync(log, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line)),

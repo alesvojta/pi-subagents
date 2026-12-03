@@ -1,8 +1,8 @@
 import { pollForExit } from "../../src/mux/poll.ts";
-import { waitForRexExit } from "../../src/mux/rex.ts";
+import { closeRexSurface, readRexScreen, waitForRexExit } from "../../src/mux/rex.ts";
 import { liveRexEventStreams, RexChildGoneError } from "../../src/mux/rex-events.ts";
-import { assert, describe, it, writeFileSync } from "../support/index.ts";
-import { REX_CHILD, REX_SECOND_CHILD, REX_SESSION, useFakeRex } from "../support/rex.ts";
+import { assert, describe, it, readFileSync, writeFileSync } from "../support/index.ts";
+import { REX_CHILD, REX_OTHER_SESSION, REX_SECOND_CHILD, REX_SESSION, useFakeRex } from "../support/rex.ts";
 
 const REX_THIRD_CHILD = "block:33333333-3333-4333-8333-000000000002";
 
@@ -143,5 +143,81 @@ describe("shared Rex event stream", () => {
 		assert.equal(result.reason, "done");
 		assert.equal(result.outputTokens, 9);
 		assert.ok(!f.calls().some((call) => call.includes("capture")));
+	});
+});
+
+describe("Rex child moved to another session", () => {
+	// `rex window move --to` keeps the child running, but its old session reports the block closed.
+	it("follows the block into the other session instead of calling it gone", async () => {
+		const f = useFakeRex();
+		const pending = track(waitForRexExit(REX_CHILD, new AbortController().signal));
+		await until(() => f.eventPids().length === 1, "the first stream");
+		f.blockMoved(REX_CHILD);
+		await until(() => f.eventPids().length === 2, "the other session's stream");
+		await new Promise((resolve) => setTimeout(resolve, 100));
+		assert.equal(pending.settled, false, "a moved child is still running");
+		f.childExited(REX_CHILD, 0, REX_OTHER_SESSION);
+		await until(() => pending.settled, "the exit in the other session");
+		assert.equal(pending.value, 0);
+		assert.ok(f.calls().some((call) => call.includes("events") && call.includes(REX_OTHER_SESSION)));
+		assert.equal(liveRexEventStreams(), 0);
+	});
+
+	it("keeps watching the other children of the old session", async () => {
+		const f = useFakeRex();
+		const moved = track(waitForRexExit(REX_CHILD, new AbortController().signal));
+		const stayed = track(waitForRexExit(REX_SECOND_CHILD, new AbortController().signal));
+		await until(() => f.eventPids().length === 1, "the shared stream");
+		f.blockMoved(REX_CHILD);
+		await until(() => f.eventPids().length === 2, "the other session's stream");
+		f.childExited(REX_SECOND_CHILD, 4);
+		f.childExited(REX_CHILD, 6, REX_OTHER_SESSION);
+		await until(() => moved.settled && stayed.settled, "both exits");
+		assert.deepEqual([moved.value, stayed.value], [6, 4]);
+		assert.equal(liveRexEventStreams(), 0);
+	});
+
+	it("finds a child that moved while nobody watched, as after a reload", async () => {
+		const f = useFakeRex();
+		f.setState({ moved: { [REX_CHILD]: REX_OTHER_SESSION } });
+		const pending = track(waitForRexExit(REX_CHILD, new AbortController().signal));
+		await until(() => f.eventPids().length === 1, "the stream");
+		assert.ok(f.calls().some((call) => call.includes("events") && call.includes(REX_OTHER_SESSION)));
+		f.childExited(REX_CHILD, 2, REX_OTHER_SESSION);
+		await until(() => pending.settled, "the exit");
+		assert.equal(pending.value, 2);
+	});
+
+	it("reads and closes the moved child's pane in its new session", () => {
+		const f = useFakeRex();
+		f.setState({ moved: { [REX_CHILD]: REX_OTHER_SESSION }, screen: "moved screen" });
+		assert.match(readRexScreen(REX_CHILD), /moved screen/);
+		closeRexSurface(REX_CHILD);
+		const state = JSON.parse(readFileSync(f.state, "utf8"));
+		assert.deepEqual(state.closeCalls, [[REX_CHILD, REX_OTHER_SESSION]]);
+	});
+
+	it("still reports a block that closed and is in no session", async () => {
+		const f = useFakeRex();
+		const pending = track(waitForRexExit(REX_CHILD, new AbortController().signal));
+		await until(() => f.eventPids().length === 1, "the stream");
+		f.updateState(() => ({ closedBlocks: [REX_CHILD] }));
+		f.blockClosed(REX_CHILD);
+		await until(() => pending.settled, "the closed block");
+		assert.ok(pending.error instanceof RexChildGoneError);
+		assert.equal(f.eventPids().length, 1, "no stream for a block that is gone");
+	});
+
+	it("abort after a move reaps the other session's stream", async () => {
+		const f = useFakeRex();
+		const controller = new AbortController();
+		const pending = waitForRexExit(REX_CHILD, controller.signal);
+		await until(() => f.eventPids().length === 1, "the first stream");
+		f.blockMoved(REX_CHILD);
+		await until(() => f.eventPids().length === 2, "the other session's stream");
+		controller.abort();
+		await assert.rejects(pending, /Aborted/);
+		assert.equal(liveRexEventStreams(), 0);
+		assert.equal(isAlive(f.eventPids()[1]), false);
 	});
 });
