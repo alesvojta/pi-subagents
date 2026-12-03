@@ -35,6 +35,7 @@ import "./launch/append-system-inheritance.test.ts";
 import "./launch/autoexit-persistence.test.ts";
 import "./launch/child-launch-plan.test.ts";
 import "./launch/child-env.test.ts";
+import "./launch/parent-session-env.test.ts";
 import "./launch/env-capsule.test.ts";
 import "./launch/run-child.test.ts";
 import "./launch/shell-command.test.ts";

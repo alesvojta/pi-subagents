@@ -48,7 +48,7 @@ writeAgent(
 		tools: "bash",
 	},
 	[
-		'First run: echo "PARENT_SESSION=\\$PI_SUBAGENT_PARENT_SESSION"',
+		'First run: echo "PARENT_SESSION=\\$PI_SUBAGENT_PARENT_SESSION_FILE"',
 		'Then run: echo "SESSION_CWD=$(pwd)"',
 		"Then reply with exactly `FM_STANDALONE_OK`.",
 	].join("\n"),
@@ -71,7 +71,7 @@ writeAgent(
 		"deny-tools": "set_tab_title",
 	},
 	[
-		"Run bash EXACTLY ONCE: echo 'PARENT_SESSION=$PI_SUBAGENT_PARENT_SESSION'",
+		"Run bash EXACTLY ONCE: echo 'PARENT_SESSION=$PI_SUBAGENT_PARENT_SESSION_FILE'",
 		"Then reply ONLY with exactly `FM_FORK_OK` and nothing else.",
 		"Do NOT call any other tools. Do NOT summarize. Do NOT add any extra text.",
 	].join("\n"),

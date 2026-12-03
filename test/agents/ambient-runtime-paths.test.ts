@@ -257,7 +257,7 @@ describe("ambient agents and runtime paths", () => {
 							cwd: dir,
 							hasUI: false,
 							ui: { setWidget() {} },
-							sessionManager: { getSessionFile: () => null },
+							sessionManager: { getSessionFile: () => null, getSessionId: () => "parent-session-id" },
 						},
 					),
 				{

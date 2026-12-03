@@ -72,6 +72,8 @@ export interface PreparedSubagentLaunch {
 	effectiveInjectSkills?: string;
 	skillLaunchPlan: SkillLaunchPlan;
 	sessionFile: string | null;
+	/** Parent session id; pi-permission-system keys its forwarding inbox by it. */
+	parentSessionId?: string;
 	runtimePaths: ResolvedSubagentRuntimePaths;
 	subagentSessionFile: string;
 	sessionTitle?: string;
@@ -162,6 +164,7 @@ export async function prepareSubagentLaunch(
 		effectiveInjectSkills,
 		skillLaunchPlan,
 		sessionFile,
+		parentSessionId: ctx.sessionManager.getSessionId(),
 		runtimePaths,
 		subagentSessionFile,
 		sessionTitle,
@@ -476,7 +479,14 @@ export function getBaseSubagentEnvVars(
 	}
 	if (deniedTools.size > 0) envVars.PI_DENY_TOOLS = [...deniedTools].join(",");
 	const sessionMode = resolveEffectiveSessionMode(params, prepared.agentDefs);
-	if (sessionMode !== "standalone") if (prepared.sessionFile) envVars.PI_SUBAGENT_PARENT_SESSION = prepared.sessionFile;
+	// Two parent references with different consumers. The id names the session
+	// that answers the child's permission asks (pi-permission-system keys its
+	// forwarding inbox by session id, not file), so every child gets it,
+	// standalone included: the human is still at the parent. The file is
+	// session-tree lineage and stays off standalone children.
+	envVars.PI_SUBAGENT_PARENT_SESSION = prepared.parentSessionId?.trim() ?? "";
+	envVars.PI_SUBAGENT_PARENT_SESSION_FILE =
+		sessionMode !== "standalone" && prepared.sessionFile ? prepared.sessionFile : "";
 	envVars.PI_ARTIFACT_PROJECT_ROOT = getArtifactStorageRoot();
 	return envVars;
 }

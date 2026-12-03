@@ -162,7 +162,7 @@ export default function subagentsExtension(pi: ExtensionAPI) {
 	}
 
 	function applySubagentLineage(ctx: ExtensionContext) {
-		const parentSession = process.env.PI_SUBAGENT_PARENT_SESSION?.trim();
+		const parentSession = process.env.PI_SUBAGENT_PARENT_SESSION_FILE?.trim();
 		if (!parentSession) return;
 		const header = ctx.sessionManager.getHeader?.();
 		if (!header || header.parentSession) return;

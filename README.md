@@ -947,7 +947,8 @@ Runtime internals you may see while debugging:
 - `PI_SUBAGENT_EXTENSIONS`
 - `PI_SUBAGENT_NAME`
 - `PI_SUBAGENT_AGENT`
-- `PI_SUBAGENT_PARENT_SESSION`
+- `PI_SUBAGENT_PARENT_SESSION` (parent session id; permission extensions such as `@gotgenes/pi-permission-system` forward the child's approval prompts to that session)
+- `PI_SUBAGENT_PARENT_SESSION_FILE` (parent session file for session-tree lineage; empty for `standalone` children)
 - `PI_SUBAGENT_SESSION`
 - `PI_SUBAGENT_SURFACE`
 - `PI_SUBAGENT_AUTO_EXIT`
