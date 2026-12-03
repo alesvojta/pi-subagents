@@ -17,6 +17,7 @@ import { ProviderErrorRecoveryController, resolveProviderRecoveryDelaysMs } from
 import { registerSetTabTitleTool, shouldRegisterSetTabTitleTool } from "./set-tab-title.ts";
 import { createCallerPingState, registerCallerPingTool, rearmCallerPingExitAfterReenable, suppressCallerPingExit } from "./caller-ping.ts";
 import { SUBAGENT_DONE_TOOL_NAME, SUBAGENT_LAUNCH_TOOL_NAMES } from "./tool-names.ts";
+import { recordActiveAgent } from "../session/active-agent-entry.ts";
 
 const TOOL_BOUNDARY_RECOVERY_NUDGE = "continue";
 const MAX_CONSECUTIVE_TOOL_BOUNDARY_ENDS = 3;
@@ -219,6 +220,7 @@ export default function (pi: ExtensionAPI) {
 	}
 
 	pi.on("session_start", (_event, ctx) => {
+		recordActiveAgent(pi, ctx.sessionManager);
 		enforceDeniedTools();
 		setTimeout(() => enforceDeniedTools(), 0);
 		setTimeout(() => enforceDeniedTools(), 250);

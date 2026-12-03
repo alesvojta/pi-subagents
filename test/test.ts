@@ -2,6 +2,7 @@ import "./auto-exit.test.ts";
 import "./session/session.test.ts";
 import "./session/child-session-storage.test.ts";
 import "./session/exit-sidecar.test.ts";
+import "./session/active-agent-entry.test.ts";
 
 import "./tools/subagent-done.test.ts";
 import "./tools/caller-ping.test.ts";
