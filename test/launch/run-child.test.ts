@@ -208,6 +208,28 @@ describe("run-child launcher", () => {
 			rmSync(root, { recursive: true, force: true });
 		});
 
+		// Rex gives the pane's first process (this launcher) an OSC 7577 token. A child Pi that got it
+		// would register itself for Rex to resume after a server restart, which the parent's own
+		// reattach of recorded children does not expect.
+		it("keeps every program resume token from the child", () => {
+			const outFile = join(createTestDir(), "env.json");
+			const { result, root } = runLauncher(
+				{
+					...envDumpCommand(outFile),
+					parentEnv: { OSC7577_TOKEN: "parent-token" },
+					overrides: { PI_SUBAGENT_NAME: "scout", OSC7577_TOKEN: "frontmatter-token" },
+					paneIdentityKeys: [...PANE_IDENTITY_ENV_PATTERNS],
+					rexParent: { sessionId: REX_SESSION, blockId: REX_PARENT },
+				},
+				{ ...PANE_ENV, OSC7577_TOKEN: "pane-token" },
+			);
+			assert.equal(result.status, 0, result.stderr);
+			const childEnv = JSON.parse(readFileSync(outFile, "utf8"));
+			assert.equal(childEnv.REX_BLOCK, REX_CHILD, "the child must still get its pane identity");
+			assert.equal(childEnv.OSC7577_TOKEN, undefined);
+			rmSync(root, { recursive: true, force: true });
+		});
+
 		it("reports nothing outside Rex", () => {
 			const { result, root } = runRexLauncher(["-e", "process.exit(3)"], false);
 			assert.equal(result.status, 3);

@@ -84,6 +84,10 @@ function mergeEnv(parts) {
 }
 
 const env = mergeEnv([capsule.parentEnv, pickPaneIdentity(process.env, capsule.paneIdentityKeys), capsule.overrides]);
+// The terminal's program resume token (OSC 7577) belongs to this pane's first process. A child that
+// got it would register itself for the terminal to restart, so no source, frontmatter env included,
+// may hand it on.
+delete env.OSC7577_TOKEN;
 if (capsule.deriveZellijPaneSurface && typeof process.env.ZELLIJ_PANE_ID === "string" && process.env.ZELLIJ_PANE_ID) {
 	env.PI_SUBAGENT_SURFACE = `pane:${process.env.ZELLIJ_PANE_ID}`;
 }
