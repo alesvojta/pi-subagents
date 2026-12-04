@@ -105,6 +105,8 @@ export interface ResumeSessionInput {
 	mode?: "interactive" | "background";
 	model?: string;
 	thinking?: string;
+	/** Session id of the resuming parent; pi-permission-system forwards the child's asks to it. */
+	parentSessionId?: string;
 }
 
 function splitResumeModelRef(
@@ -412,6 +414,11 @@ async function resumeSubagentSessionWithoutWidth(
 	resumeEnvVars.PI_SUBAGENT_NAME = invocationMetadata?.name ?? name;
 	resumeEnvVars.PI_SUBAGENT_AGENT = resumedAgent ?? "";
 	resumeEnvVars.PI_SUBAGENT_SESSION = sessionFile;
+	// Permission asks go to whoever resumes the child, not to the session that
+	// first launched it, and never to an inherited grandparent. Lineage was
+	// written into the child's header at first launch, so the file stays blank.
+	resumeEnvVars.PI_SUBAGENT_PARENT_SESSION = input.parentSessionId?.trim() ?? "";
+	resumeEnvVars.PI_SUBAGENT_PARENT_SESSION_FILE = "";
 
 	const resumedAsync = invocationMetadata?.async ?? metadata.async ?? true;
 	resumeEnvVars.PI_SUBAGENT_AUTO_EXIT = resumedAutoExit ? "1" : "";

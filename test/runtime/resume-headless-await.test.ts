@@ -96,7 +96,7 @@ describe("subagent_resume from a headless parent", () => {
 			const sessionFile = writeAsyncChildSession(dir);
 			const { tool, awaited } = registerResumeTool();
 
-			const result = (await tool.execute("call-1", { sessionFile }, undefined, undefined, { hasUI: false })) as {
+			const result = (await tool.execute("call-1", { sessionFile }, undefined, undefined, { hasUI: false, sessionManager: { getSessionId: () => "parent-session" } })) as {
 				details: { status?: string };
 				terminate?: true;
 			};
@@ -117,7 +117,7 @@ describe("subagent_resume from a headless parent", () => {
 			const sessionFile = writeAsyncChildSession(dir);
 			const { tool, awaited } = registerResumeTool();
 
-			const result = (await tool.execute("call-1", { sessionFile }, undefined, undefined, { hasUI: true })) as {
+			const result = (await tool.execute("call-1", { sessionFile }, undefined, undefined, { hasUI: true, sessionManager: { getSessionId: () => "parent-session" } })) as {
 				details: { status?: string };
 				terminate?: true;
 			};

@@ -536,6 +536,7 @@ export class SubagentsOverlayController implements Component {
 					task: message,
 					name: item.name,
 					agent: item.agent,
+					parentSessionId: this.ctx.sessionManager.getSessionId(),
 				},
 				this.runtime,
 			);
