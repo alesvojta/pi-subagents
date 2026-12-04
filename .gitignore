@@ -6,6 +6,7 @@ AGENTS.md
 scorecard.png
 package-lock.json
 CONTEXT.md
-docs/
+docs/*
+!docs/adr/
 .audit/
 .scratch/
