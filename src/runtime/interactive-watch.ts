@@ -1,8 +1,8 @@
-import { existsSync, readFileSync, rmSync, statSync } from "node:fs";
+import { existsSync, rmSync, statSync } from "node:fs";
 import { traceSubagentLaunch } from "../launch/trace.ts";
 import type { PollResult } from "../mux/poll.ts";
 import { disposeSubagentLaunchCapsule } from "../launch/env-capsule.ts";
-import { consumeSubagentExitSignal, getMuxBackend, pollForExit, readScreenAsync } from "../mux.ts";
+import { consumeSubagentExitSignal, pollForExit, readScreenAsync } from "../mux.ts";
 import { hasSubagentExitSidecar } from "../session/exit-sidecar.ts";
 import { getInteractiveProcessFile } from "../session/interactive-process.ts";
 import { findLastSubagentOutputWithSource, getEntryCount, getNewEntries } from "../session/session.ts";
@@ -421,20 +421,6 @@ function getSummary(
 				: "Sub-agent exited without output",
 		summarySource: "runtime",
 	};
-}
-
-function waitForPoll(interval: number, signal: AbortSignal): Promise<void> {
-	return new Promise((resolve, reject) => {
-		const abort = () => {
-			clearTimeout(timer);
-			reject(new Error("Aborted"));
-		};
-		const timer = setTimeout(() => {
-			signal.removeEventListener("abort", abort);
-			resolve();
-		}, interval);
-		signal.addEventListener("abort", abort, { once: true });
-	});
 }
 
 function cleanupDoneSentinel(running: RunningSubagent): void {
