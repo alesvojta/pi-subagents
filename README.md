@@ -37,15 +37,17 @@ Two axes matter:
 
 Async means the parent gets a “started” result and the child answer comes back later. Sync means the parent waits for the child answer before it continues.
 
-### Interactive mux backends
+### Inside and outside Rex
 
-Interactive children open in Rex.
+Interactive children open in Rex. Start `pi` inside a Rex block; Pi recognises Rex by `REX_BLOCK` (or an explicit `REX_SESSION`, which must name the block's own session). Incomplete or stale Rex identities count as outside Rex. Rex never falls back to another backend, including when the Rex CLI is missing or a launch fails.
 
-Start `pi` inside a Rex terminal. Leave `PI_SUBAGENT_MUX` unset to detect Rex, or set it to `rex`.
+Outside Rex, an interactive child fails instead of running in the background. This applies to agents without `mode:` too, because `interactive` is the default, and to resume and timeout wrap-up:
 
-For an interactive UI launch, the backend command must exist and Pi must have a valid caller identity. Rex requires `REX_BLOCK`, which Rex terminals set; the owning session is looked up from that block. An explicit `REX_SESSION` is still accepted but must name the block's own session. Mixed, incomplete, stale, or conflicting identities and invalid explicit backend preferences produce an error instead of a background child. Rex never falls back to another backend, including when the Rex CLI is missing or a launch fails.
+```text
+Interactive child "<agent>" needs Pi running inside Rex. Start Pi in a Rex block, or set "mode: background" for this agent.
+```
 
-Explicit background agents, headless parents, and verifier runs retain their background behavior. A UI without any mux identity or preference retains the existing headless fallback.
+Background agents, parents without a UI (`pi -p`), and verifier runs run in the background everywhere.
 
 ### Orchestrator mode
 
@@ -918,7 +920,6 @@ User-facing knobs:
 | --- | --- |
 | `PI_ORCHESTRATOR_MODE` | Set `1` to turn the parent into an orchestrator (delegation-only tools, replacement system prompt) |
 | `PI_SUBAGENT_PI_COMMAND` | Launch children through a wrapper command |
-| `PI_SUBAGENT_MUX` | Select `rex`; any other value fails |
 | `PI_CODING_AGENT_DIR` | Use a different Pi agent config root |
 | `PI_SUBAGENT_DISABLE_COORDINATOR_ONLY_TURN` | Set `1` to let the parent keep running after async launches |
 | `PI_SUBAGENT_DISABLE_CHILD_CONTEXT_BOUNDARY` | Set `1` for raw forks with no boundary marker |
