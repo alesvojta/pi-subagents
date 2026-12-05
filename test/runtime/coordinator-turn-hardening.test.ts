@@ -1,5 +1,4 @@
 import { rmSync } from "node:fs";
-import { shouldUseBackgroundLaunch } from "../../src/launch/policy.ts";
 import type { AgentDefaults } from "../../src/agents/definitions.ts";
 import { getLiveSlotCount } from "../../src/runtime/spawn-width.ts";
 import { markInitialPromptLaunchComplete, registerSubagentCoreTools, type SubagentToolRuntime } from "../../src/tools/subagent-tools.ts";
@@ -122,22 +121,6 @@ function registerCoreTool(runtime: SubagentToolRuntime) {
 describe("coordinator-turn launch hardening", () => {
 	afterEach(() => resetSubagentStateForTest());
 
-	it("separates explicit background, verifier, UI, and mux launch causes", async () => {
-		await withRexCaller(true, async () => {
-			assert.equal(shouldUseBackgroundLaunch({ background: false }, { mode: "background" }, true), false);
-			assert.equal(shouldUseBackgroundLaunch({ background: true }, { mode: "interactive" }, true), true);
-			assert.equal(
-				shouldUseBackgroundLaunch({ background: false }, { mode: "interactive", llmAsVerifier: true }, true),
-				true,
-			);
-			assert.equal(shouldUseBackgroundLaunch({}, { mode: "interactive" }, true), false);
-			assert.equal(shouldUseBackgroundLaunch({}, { mode: "interactive" }, false), true);
-		});
-		await withRexCaller(false, async () => {
-			assert.throws(() => shouldUseBackgroundLaunch({}, { mode: "interactive" }, true), /no background fallback/);
-		});
-	});
-
 	it("warns only when a background definition disables auto-exit", () => {
 		assert.equal(getBackgroundAutoExitWarning(null, true), null);
 		assert.equal(getBackgroundAutoExitWarning({ autoExit: true }, true), null);
@@ -165,7 +148,7 @@ describe("coordinator-turn launch hardening", () => {
 		assert.deepEqual({ async: params.async, blocking: params.blocking }, { async: false, blocking: true });
 	});
 
-	it("selects interactive and fallback background launch paths and preserves launch context", async () => {
+	it("selects interactive and headless background launch paths and preserves launch context", async () => {
 		// The startup prompt has ended, so a UI session with an interactive agent
 		// must retain the pane path instead of being forced into a background run.
 			markInitialPromptLaunchComplete();
@@ -204,23 +187,18 @@ describe("coordinator-turn launch hardening", () => {
 		const unavailableTool = registerCoreTool(makeLaunchRuntime(defs, unavailableRecords, unavailableWatchKinds));
 		await withRexCaller(false, async () => {
 			await assert.rejects(unavailableTool.execute(
-				"invalid-context", { agent: "ui-child", name: "ui-child", title: "Invalid context", task: "Do not launch" },
+				"outside-rex", { agent: "ui-child", name: "ui-child", title: "Outside Rex", task: "Do not launch" },
 				undefined, undefined, context,
-			), /no background fallback/);
-			assert.equal(unavailableRecords.length, 0);
+			), /Interactive child "ui-child" needs Pi running inside Rex/);
 			delete process.env.REX_BLOCK;
 			delete process.env.REX_SESSION;
-			const result = (await unavailableTool.execute(
-				"fallback-call",
-				{ agent: "ui-child", name: "ui-child", title: "Fallback child", task: "Use the background fallback" },
-				undefined,
-				undefined,
-				context,
-			)) as { details: { status?: string } };
-			assert.equal(result.details.status, "started");
+			await assert.rejects(unavailableTool.execute(
+				"no-rex-context", { agent: "ui-child", name: "ui-child", title: "No Rex context", task: "Do not launch" },
+				undefined, undefined, context,
+			), /Interactive child "ui-child" needs Pi running inside Rex/);
 		});
-		assert.equal(unavailableRecords[0]?.kind, "background");
-		assert.deepEqual(unavailableWatchKinds, ["background"], "mux fallback launches must use the background watcher");
+		assert.equal(unavailableRecords.length, 0, "an interactive child outside Rex must not fall back to the background");
+		assert.deepEqual(unavailableWatchKinds, []);
 
 		resetSubagentStateForTest();
 		const headlessRecords: LaunchRecord[] = [];

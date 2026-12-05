@@ -11,7 +11,7 @@ import { resolveDenyEnvPatterns } from "../launch/child-env.ts";
 import { CHILD_CONTEXT_BOUNDARY_SYSTEM_PROMPT } from "../launch/context-boundary.ts";
 import { parseEnvString } from "../launch/env.ts";
 import { getSkillVisibilitySpec, PI_SUBAGENT_SKILL_VISIBILITY } from "../launch/skill-visibility.ts";
-import { resolveSubagentTimeoutState } from "../launch/policy.ts";
+import { assertInteractiveChildInRex, resolveSubagentTimeoutState } from "../launch/policy.ts";
 import {
 	getExtensionLaunchArgs,
 	getPersistedPromptLaunchArgs,
@@ -29,7 +29,7 @@ import { expandSubagentTask } from "../launch/task-expansion.ts";
 import { resolveSubagentCwd } from "../launch/runtime-paths.ts";
 import { buildInteractiveShellCommand } from "../launch/shell-command.ts";
 import { createRexCommandSurface, requireRexCaller, rexChildTarget } from "../mux/rex.ts";
-import { getMuxBackend, muxSetupHint, requireMuxBackend } from "../mux.ts";
+import { getMuxBackend, requireMuxBackend } from "../mux.ts";
 import { clearSubagentExitSidecar } from "../session/exit-sidecar.ts";
 import { clearSubagentTimeoutSidecar, readSubagentTimeoutSidecar } from "../session/timeout-sidecar.ts";
 import { getEntryCount } from "../session/session.ts";
@@ -280,8 +280,8 @@ async function resumeSubagentSessionWithoutWidth(
 	const name = invocationMetadata?.name ?? metadata.name ?? input.name ?? "Resume";
 	const displayName = input.name ?? name;
 
-	if (metadata.mode === "interactive" && !runtime.isMuxAvailable()) {
-		throw new Error(`Subagents require a supported terminal multiplexer. ${muxSetupHint()}`);
+	if (metadata.mode === "interactive") {
+		assertInteractiveChildInRex(input.agent ?? targetAgent ?? name, runtime.isMuxAvailable());
 	}
 
 	// Guard: reject duplicate resume of the same session file

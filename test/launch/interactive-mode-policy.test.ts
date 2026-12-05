@@ -2,41 +2,52 @@ import { shouldUseBackgroundLaunch } from "../../src/launch/policy.ts";
 import { assert, describe, it, createTestDir } from "../support/index.ts";
 import { useFakeRex } from "../support/rex.ts";
 
-const identities = ["REX_SESSION", "REX_BLOCK", "TMUX"];
-function noMux() {
-	for (const key of identities) delete process.env[key];
-	delete process.env.PI_SUBAGENT_MUX;
+const outsideRex = /Interactive child "worker" needs Pi running inside Rex\. Start Pi in a Rex block, or set "mode: background" for this agent\./;
+
+function noRex() {
+	delete process.env.REX_SESSION;
+	delete process.env.REX_BLOCK;
 	process.env.PATH = createTestDir();
 }
 
-describe("interactive mode invalid-context policy", () => {
-	it("keeps deliberate no-mux and headless fallback, explicit background and verifier behavior", () => {
-		noMux();
-		assert.equal(shouldUseBackgroundLaunch({}, { mode: "interactive" }, true), true);
-		process.env.REX_SESSION = "partial";
-		assert.equal(shouldUseBackgroundLaunch({}, { mode: "interactive" }, false), true);
-		assert.equal(shouldUseBackgroundLaunch({ background: true }, { mode: "interactive" }, true), true);
-		assert.equal(shouldUseBackgroundLaunch({}, { mode: "background" }, true), true);
-		assert.equal(shouldUseBackgroundLaunch({}, { mode: "interactive", llmAsVerifier: true }, true), true);
+describe("launch mode selection", () => {
+	it("fails an interactive child outside Rex, for explicit and default mode", () => {
+		noRex();
+		assert.throws(() => shouldUseBackgroundLaunch({ agent: "worker" }, { mode: "interactive" }, true), outsideRex);
+		assert.throws(() => shouldUseBackgroundLaunch({ agent: "worker" }, {}, true), outsideRex);
+		assert.throws(() => shouldUseBackgroundLaunch({ agent: "worker" }, null, true), outsideRex);
+		assert.throws(() => shouldUseBackgroundLaunch({ agent: "worker", background: false }, { mode: "background" }, true), outsideRex);
 	});
 
-	it("rejects partial, stale, malformed, missing CLI and invalid explicit preference", () => {
+	it("runs background children outside Rex", () => {
+		noRex();
+		assert.equal(shouldUseBackgroundLaunch({ agent: "worker" }, { mode: "background" }, true), true);
+		assert.equal(shouldUseBackgroundLaunch({ agent: "worker", background: true }, { mode: "interactive" }, true), true);
+		assert.equal(shouldUseBackgroundLaunch({ agent: "worker" }, { mode: "interactive", llmAsVerifier: true }, true), true);
+	});
+
+	it("runs every child in the background without a UI", () => {
+		noRex();
+		assert.equal(shouldUseBackgroundLaunch({ agent: "worker" }, { mode: "interactive" }, false), true);
+		assert.equal(shouldUseBackgroundLaunch({ agent: "worker" }, {}, false), true);
+	});
+
+	it("treats partial, stale, or unreachable Rex context as outside Rex", () => {
 		for (const setup of [
-			() => { noMux();process.env.REX_BLOCK = "partial"; },
+			() => { noRex(); process.env.REX_BLOCK = "partial"; },
 			() => { useFakeRex().setState({ lookupFail: true }); },
-			() => { useFakeRex();process.env.REX_BLOCK = "focused"; },
-			() => { useFakeRex();process.env.PATH = createTestDir(); },
-			() => { noMux();process.env.PI_SUBAGENT_MUX = "typo"; },
-			() => { noMux();process.env.TMUX = "unavailable"; },
+			() => { useFakeRex(); process.env.REX_BLOCK = "focused"; },
+			() => { useFakeRex(); process.env.PATH = createTestDir(); },
 		]) {
 			setup();
-			assert.throws(() => shouldUseBackgroundLaunch({}, { mode: "interactive" }, true), /no background fallback/);
-			assert.throws(() => shouldUseBackgroundLaunch({ background: false }, { mode: "background" }, true), /no background fallback/);
+			assert.throws(() => shouldUseBackgroundLaunch({ agent: "worker" }, { mode: "interactive" }, true), outsideRex);
 		}
 	});
 
-	it("keeps a valid Rex interactive launch interactive", () => {
+	it("keeps interactive children interactive in Rex", () => {
 		useFakeRex();
-		assert.equal(shouldUseBackgroundLaunch({}, { mode: "interactive" }, true), false);
+		assert.equal(shouldUseBackgroundLaunch({ agent: "worker" }, { mode: "interactive" }, true), false);
+		assert.equal(shouldUseBackgroundLaunch({ agent: "worker" }, {}, true), false);
+		assert.equal(shouldUseBackgroundLaunch({ agent: "worker", background: false }, { mode: "background" }, true), false);
 	});
 });

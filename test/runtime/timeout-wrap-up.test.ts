@@ -166,6 +166,20 @@ cat > "${stdinFile}"
 			"an unconsumed launch capsule must not survive a failed wrap-up delivery");
 	});
 
+	it("fails an interactive wrap-up outside Rex with the launch error and creates no block", async () => {
+		const rex = useFakeRex();
+		const dir = createTestDir();
+		process.env.PI_ARTIFACT_PROJECT_ROOT = join(dir, "artifacts");
+		const running = makeRexRunning(dir);
+		delete process.env.REX_BLOCK;
+		delete process.env.REX_SESSION;
+
+		await assert.rejects(restartSubagentForTimeoutWrapUp(running),
+			/^Error: Interactive child "scout" needs Pi running inside Rex\. Start Pi in a Rex block, or set "mode: background" for this agent\.$/);
+		assert.equal(rex.calls().some((call) => call[1] === "split" || (call[1] === "window" && call[2] === "new")), false);
+		assert.equal(running.surface, undefined);
+	});
+
 	it("applies persisted deny-env to interactive Rex wrap-up children", async () => {
 		const rex = useFakeRex();
 		const dir = createTestDir();

@@ -8,6 +8,7 @@ import { getPiInvocation, getSubagentChildProcessEnv, resolveRuntimeExecutable }
 import { resolveDenyEnvPatterns } from "../launch/child-env.ts";
 import { CHILD_CONTEXT_BOUNDARY_SYSTEM_PROMPT } from "../launch/context-boundary.ts";
 import { parseEnvString } from "../launch/env.ts";
+import { assertInteractiveChildInRex } from "../launch/policy.ts";
 import {
 	getExtensionLaunchArgs,
 	getPersistedPromptLaunchArgs,
@@ -164,6 +165,7 @@ export async function restartSubagentForTimeoutWrapUp(
 		return;
 	}
 
+	assertInteractiveChildInRex(running.agent ?? running.name);
 	resolveRuntimeExecutable();
 	getPiInvocation([]);
 	const metadata = running.launchMetadata!;
