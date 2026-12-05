@@ -1,7 +1,7 @@
 {
 	"name": "pi-subagents",
 	"version": "2.9.2",
-	"description": "Power-user multi-agent framework for Pi: named agents, interactive sessions via Rex/Herdr/cmux/tmux/zellij/WezTerm, background workers, async/sync coordination, fork/resume, child-to-parent messaging, orchestrator mode, and a live TUI",
+	"description": "Power-user multi-agent framework for Pi: named agents, interactive sessions via Rex/cmux/tmux/zellij/WezTerm, background workers, async/sync coordination, fork/resume, child-to-parent messaging, orchestrator mode, and a live TUI",
 	"keywords": [
 		"pi-package"
 	],
@@ -28,10 +28,7 @@
 		"test:frontmatter-idle-timeout": "node scripts/test-frontmatter-idle-timeout.mjs",
 		"test:frontmatter-timeout-warn": "node scripts/test-frontmatter-timeout-warn.mjs",
 		"test:frontmatter-on-timeout": "node scripts/test-frontmatter-on-timeout.mjs",
-		"test:live-herdr-mux": "node scripts/test-live-herdr-mux.mjs",
-		"test:live-rex-mux": "node scripts/test-live-rex-mux.mjs",
-		"test:live-herdr-pi": "node scripts/test-live-herdr-pi.mjs",
-		"test:live-herdr-timeout-wrap-up": "node scripts/test-live-herdr-timeout-wrap-up.mjs"
+		"test:live-rex-mux": "node scripts/test-live-rex-mux.mjs"
 	},
 	"peerDependencies": {
 		"@earendil-works/pi-ai": ">=0.79.0",
@@ -57,7 +54,6 @@
 		"ignoreBinaries": [
 			"cmux",
 			"ghostty",
-			"herdr",
 			"pkill",
 			"rex",
 			"where.exe",

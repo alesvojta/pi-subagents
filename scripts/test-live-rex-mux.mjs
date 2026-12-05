@@ -35,7 +35,7 @@ try {
     "--shell=none", "--json", "--", process.execPath, "-e", "setInterval(()=>{},1000)");
   session = created.session_id;
   anchor = created.initial_windows[0].block_ids[0];
-  for (const key of ["HERDR_ENV", "HERDR_PANE_ID", "HERDR_TAB_ID", "TMUX", "CMUX_SOCKET_PATH", "ZELLIJ", "ZELLIJ_SESSION_NAME", "WEZTERM_UNIX_SOCKET", "PI_SUBAGENT_MUX"]) delete process.env[key];
+  for (const key of ["TMUX", "CMUX_SOCKET_PATH", "ZELLIJ", "ZELLIJ_SESSION_NAME", "WEZTERM_UNIX_SOCKET", "PI_SUBAGENT_MUX"]) delete process.env[key];
   // Rex terminals set only REX_BLOCK; the session is resolved from it.
   delete process.env.REX_SESSION;
   process.env.REX_BLOCK = anchor;
@@ -102,7 +102,7 @@ try {
   // Exercise private capsule argv and actual child identity hydration without a model.
   const childScript = join(root, "child-probe.mjs");
   const resultFile = join(root, "identity.json");
-  writeFileSync(childScript, `import fs from 'node:fs';fs.writeFileSync(process.env.PI_TEST_PROBE_FILE,JSON.stringify({cwd:process.cwd(),session:process.env.REX_SESSION,block:process.env.REX_BLOCK,surface:process.env.PI_SUBAGENT_SURFACE,herdr:process.env.HERDR_ENV,args:process.argv.slice(2)}));process.exit(0);`);
+  writeFileSync(childScript, `import fs from 'node:fs';fs.writeFileSync(process.env.PI_TEST_PROBE_FILE,JSON.stringify({cwd:process.cwd(),session:process.env.REX_SESSION,block:process.env.REX_BLOCK,surface:process.env.PI_SUBAGENT_SURFACE,tmux:process.env.TMUX,args:process.argv.slice(2)}));process.exit(0);`);
   process.env.PI_SUBAGENT_PI_COMMAND = `'${process.execPath.replaceAll("'", "'\\''")}' '${childScript.replaceAll("'", "'\\''")}'`;
   const launch = buildInteractiveShellCommand({ cwd: root, piArgs: ["quotes ' and --literal"],
     envOverrides: { PI_TEST_PROBE_FILE: resultFile, PI_SUBAGENT_SURFACE: anchor },

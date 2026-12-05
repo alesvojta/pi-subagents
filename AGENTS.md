@@ -87,7 +87,7 @@ Unit tests use fake mux backends. For changes to subagent runtime behavior, also
 
 Model and provider refs are part of each user's own Pi config. Another contributor's Pi will not have the same providers.
 
-- For any live Pi run, ask the user which model to use (`PI_SUBAGENT_LIVE_MODEL=provider/model[:thinking]` for the Herdr smokes).
+- For any live Pi run, ask the user which model to use (`PI_SUBAGENT_LIVE_MODEL=provider/model[:thinking]` for the Rex smokes).
 - Never hardcode provider/model refs in this file, in tests, or in scripts, and never assume a ref exists.
 - Prefer `thinking high` for non-trivial orchestration changes.
 - Do not trust a single-model pass; test with at least two models from different families the user has available.

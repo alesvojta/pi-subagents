@@ -4,7 +4,7 @@
 
 It began as a fork of [HazAT/pi-interactive-subagents](https://github.com/HazAT/pi-interactive-subagents), then grew into a monumental refactor: named agents, interactive panes, background workers, async parallelism, blocking agents, child-to-parent communication, forked context, a beautiful TUI widget, orchestrator mode, and much more!
 
-Use it when one agent should hand work to another agent instead of trying to do everything in one transcript. Interactive children open in Rex, Herdr, cmux, tmux, zellij, or WezTerm; background children run headlessly.
+Use it when one agent should hand work to another agent instead of trying to do everything in one transcript. Interactive children open in Rex, cmux, tmux, zellij, or WezTerm; background children run headlessly.
 
 https://github.com/user-attachments/assets/e0b97493-6c9b-4710-ba26-a6c08230ba28
 
@@ -31,7 +31,7 @@ Two axes matter:
 - `interactive` or `background`: where the child runs
 - async or sync: whether the parent waits
 
-`interactive` means foreground. Pi opens a visible surface through Rex, Herdr, cmux, tmux, zellij, or WezTerm. Normal launches use a backend-specific surface, such as a tab, window, split, or stacked pane.
+`interactive` means foreground. Pi opens a visible surface through Rex, cmux, tmux, zellij, or WezTerm. Normal launches use a backend-specific surface, such as a tab, window, split, or stacked pane.
 
 `background` means headless. Pi starts a `pi -p` child process without opening a pane.
 
@@ -39,15 +39,15 @@ Async means the parent gets a “started” result and the child answer comes ba
 
 ### Interactive mux backends
 
-Interactive children open in your current terminal backend. `pi-subagents` supports Rex, Herdr, cmux, tmux, zellij, and WezTerm.
+Interactive children open in your current terminal backend. `pi-subagents` supports Rex, cmux, tmux, zellij, and WezTerm.
 
-Start `pi` inside the backend you want to use. Leave `PI_SUBAGENT_MUX` unset to detect it, or set it to `rex`, `herdr`, `cmux`, `tmux`, `zellij`, or `wezterm` to select one.
+Start `pi` inside the backend you want to use. Leave `PI_SUBAGENT_MUX` unset to detect it, or set it to `rex`, `cmux`, `tmux`, `zellij`, or `wezterm` to select one.
 
-For an interactive UI launch, the backend command must exist and Pi must have a valid caller identity. Rex requires `REX_BLOCK`, which Rex terminals set; the owning session is looked up from that block. An explicit `REX_SESSION` is still accepted but must name the block's own session. Herdr requires `HERDR_ENV=1` and `HERDR_PANE_ID`. Mixed, incomplete, stale, or conflicting identities and invalid explicit backend preferences produce an error instead of a background child. A running Herdr server alone does not select Herdr. Rex never falls back to Herdr, including when the Rex CLI is missing or a launch fails.
+For an interactive UI launch, the backend command must exist and Pi must have a valid caller identity. Rex requires `REX_BLOCK`, which Rex terminals set; the owning session is looked up from that block. An explicit `REX_SESSION` is still accepted but must name the block's own session. Mixed, incomplete, stale, or conflicting identities and invalid explicit backend preferences produce an error instead of a background child. Rex never falls back to another backend, including when the Rex CLI is missing or a launch fails.
 
 Explicit background agents, headless parents, and verifier runs retain their background behavior. A UI without any mux identity or preference retains the existing headless fallback.
 
-Normal launches use a backend-specific surface. Herdr keeps children beside the parent while the tab has room, then uses dedicated tabs for overflow. Every Herdr child pane is labeled with its session title, such as `[reviewer] Auth implementation review`. Other backends may use windows, splits, or stacked panes.
+Normal launches use a backend-specific surface, such as a window, split, or stacked pane.
 
 ### Orchestrator mode
 
@@ -204,7 +204,7 @@ env: |
   SOME_VALUE=value,with,commas
 ```
 
-Pi splits `env` by line. It does not split values by comma. When you set `PI_CODING_AGENT_DIR`, the child uses that directory for its Pi config and sessions. For per-agent Rex, Herdr, or Zellij placement, set `PI_SUBAGENT_REX_PLACEMENT`, `PI_SUBAGENT_HERDR_PLACEMENT`, or `PI_SUBAGENT_ZELLIJ_PLACEMENT` here. The parent reads placement before the child pane exists. See [Rex placement](#rex-placement-and-lifecycle), [Herdr placement](#herdr-placement), and [Zellij placement](#zellij-placement).
+Pi splits `env` by line. It does not split values by comma. When you set `PI_CODING_AGENT_DIR`, the child uses that directory for its Pi config and sessions. For per-agent Rex or Zellij placement, set `PI_SUBAGENT_REX_PLACEMENT` or `PI_SUBAGENT_ZELLIJ_PLACEMENT` here. The parent reads placement before the child pane exists. See [Rex placement](#rex-placement-and-lifecycle) and [Zellij placement](#zellij-placement).
 
 Children inherit every environment variable from the parent Pi process, in every launch mode. This includes API keys and tokens that you exported before you started Pi. `deny-env` in an agent file removes names from this inheritance. You can also set `PI_SUBAGENT_ENV_DENY` in the parent environment. Both lists apply.
 
@@ -920,7 +920,7 @@ User-facing knobs:
 | --- | --- |
 | `PI_ORCHESTRATOR_MODE` | Set `1` to turn the parent into an orchestrator (delegation-only tools, replacement system prompt) |
 | `PI_SUBAGENT_PI_COMMAND` | Launch children through a wrapper command |
-| `PI_SUBAGENT_MUX` | Select `rex`, `herdr`, `cmux`, `tmux`, `zellij`, or `wezterm`; conflicting caller identities fail |
+| `PI_SUBAGENT_MUX` | Select `rex`, `cmux`, `tmux`, `zellij`, or `wezterm`; conflicting caller identities fail |
 | `PI_CODING_AGENT_DIR` | Use a different Pi agent config root |
 | `PI_SUBAGENT_DISABLE_COORDINATOR_ONLY_TURN` | Set `1` to let the parent keep running after async launches |
 | `PI_SUBAGENT_DISABLE_CHILD_CONTEXT_BOUNDARY` | Set `1` for raw forks with no boundary marker |
@@ -930,9 +930,6 @@ User-facing knobs:
 | `PI_SUBAGENT_ENABLE_SET_TAB_TITLE` | Register the optional `set_tab_title` tool |
 | `PI_SUBAGENT_RENAME_TMUX_WINDOW` | Let `set_tab_title` rename the tmux window |
 | `PI_SUBAGENT_RENAME_TMUX_SESSION` | Let `set_tab_title` rename the tmux session |
-| `PI_SUBAGENT_HERDR_PLACEMENT` | Herdr policy: `auto`, `right-stack`, `down-stack`, `right`, `down`, or `tab` |
-| `PI_SUBAGENT_HERDR_MIN_COLUMNS` | Minimum columns preserved by Herdr `auto` placement (default: `50`) |
-| `PI_SUBAGENT_HERDR_MIN_ROWS` | Minimum rows preserved by Herdr `auto` placement (default: `12`) |
 | `PI_SUBAGENT_REX_PLACEMENT` | Rex policy: `auto`, `right`, `down`, or `tab` |
 | `PI_SUBAGENT_REX_MIN_COLUMNS` | Minimum columns preserved by Rex `auto` placement (default: `50`) |
 | `PI_SUBAGENT_REX_MIN_ROWS` | Minimum rows preserved by Rex `auto` placement (default: `12`) |
@@ -967,9 +964,9 @@ Live test knobs:
 
 ## Rex placement and lifecycle
 
-Rex launches each interactive child in a new block in the caller's Rex session. Creation uses exact argv, the child's working directory, and `--focus=false`. It does not type a launch command into a shell or create a project session. Herdr placement options do not affect Rex.
+Rex launches each interactive child in a new block in the caller's Rex session. Creation uses exact argv, the child's working directory, and `--focus=false`. It does not type a launch command into a shell or create a project session.
 
-Rex uses `auto` placement by default, with the same geometry rules as Herdr. The first child splits the caller's block and requests 62% of it for the parent when both halves stay usable. Later children halve the largest block owned by that parent, splitting right when the block is at least four times as many columns as rows and down otherwise. When no split leaves both halves usable, the child opens in a shared `Agents` window owned by that parent, and later children split inside it. A full `Agents` window leads to `Agents 2`. A child block that you move to another window is no longer split.
+Rex uses `auto` placement by default. The first child splits the caller's block and requests 62% of it for the parent when both halves stay usable. Later children halve the largest block owned by that parent, splitting right when the block is at least four times as many columns as rows and down otherwise. When no split leaves both halves usable, the child opens in a shared `Agents` window owned by that parent, and later children split inside it. A full `Agents` window leads to `Agents 2`. A child block that you move to another window is no longer split.
 
 `auto` preserves at least `PI_SUBAGENT_REX_MIN_COLUMNS` columns and `PI_SUBAGENT_REX_MIN_ROWS` rows in both halves. The defaults are `50` and `12`. The check happens before Rex creates the block, so a small window goes straight to the `Agents` window. Rex reports a default size for blocks that no client has displayed, including blocks in a window opened in the background. Placement therefore measures every block from the session layout and the caller's displayed size. When the caller's block is not displayed or Rex cannot report its size, the child opens in the `Agents` window instead of in a guessed split.
 
@@ -982,7 +979,7 @@ Set `PI_SUBAGENT_REX_PLACEMENT` to change the policy:
 | `down` | Split the caller's block downward on every launch |
 | `tab` | Open each child in its own window named after the child |
 
-An agent can override the parent default through the [`env`](#agent-definitions) frontmatter, as with Herdr. A resume uses the agent's value first, then the current parent default, then the policy saved at launch.
+An agent can override the parent default through the [`env`](#agent-definitions) frontmatter. A resume uses the agent's value first, then the current parent default, then the policy saved at launch.
 
 The child receives the existing parent-environment snapshot and its own Rex session/block identity. `PI_SUBAGENT_SURFACE` identifies the child block, not the parent's block. Rex does not require zsh; the existing Pi command or `PI_SUBAGENT_PI_COMMAND` wrapper remains in use. Native launches do not run interactive shell startup files.
 
@@ -1032,32 +1029,6 @@ Jobs of the current session can be listed, read, and stopped, whether they are r
 
 Only jobs in the current session's artifact directory are reachable; job IDs from another session and other panes are rejected. Before it sends a signal, stop checks that the recorded pid still belongs to that job's runner. If it does not, stop closes only that job's own pane. Stopping a job that no parent watches yet starts watching it again, so its result is still delivered once. Each tool can be denied through `PI_DENY_TOOLS` like the others.
 
-## Herdr placement
-
-Herdr uses `auto` placement by default. The first child shares the parent tab when both panes remain usable. Later children split the largest pane owned by that parent. Herdr chooses right or down from the pane geometry and opens a dedicated child tab when no safe split remains.
-
-Set `PI_SUBAGENT_HERDR_PLACEMENT` to change the policy:
-
-- `auto`: balance owned panes while preserving the configured minimum size, then use dedicated tabs for overflow.
-- `right-stack`: open the first child to the right and split later siblings downward.
-- `down-stack`: open the first child below and split later siblings to the right.
-- `right` or `down`: split the parent in that direction for every launch. These explicit policies can create small panes.
-- `tab`: always open a dedicated child tab.
-
-`auto` preserves at least `PI_SUBAGENT_HERDR_MIN_COLUMNS` columns and `PI_SUBAGENT_HERDR_MIN_ROWS` rows in both halves of a proposed split. The defaults are `50` columns and `12` rows. The check happens before Herdr creates the pane, so a small window goes straight to a tab instead of producing an unreadable terminal.
-
-Every pane-backed Herdr child receives its session title as the pane label. When a child uses the optional `set_tab_title` tool, Herdr updates that child pane without renaming the shared parent tab or workspace. Dedicated overflow tabs keep the original child session title.
-
-Placement ownership stays inside the parent Pi process. Separate Pi parents cannot overwrite each other's placement state, even when they share one Herdr socket. A failed split or pane rename must leave at most one child surface before tab fallback begins.
-
-The parent environment sets the default for all interactive subagents. An agent can override the placement policy for its own launches through the existing [`env`](#agent-definitions) frontmatter:
-
-```yaml
-env: PI_SUBAGENT_HERDR_PLACEMENT=tab
-```
-
-The parent reads this value before it creates the child surface. The agent value overrides the parent default. `PI_SUBAGENT_HERDR_MIN_COLUMNS` and `PI_SUBAGENT_HERDR_MIN_ROWS` remain parent-wide settings. On resume, a persisted per-agent `env` value wins; without one, the current parent default wins, then the originally persisted policy is the fallback.
-
 ## Zellij placement
 
 Zellij groups children by their immediate parent session. The first child splits that parent; later siblings stack on the same pane. Set `PI_SUBAGENT_ZELLIJ_PLACEMENT`:
@@ -1105,16 +1076,6 @@ PI_SUBAGENT_ALLOW_LIVE_WINDOWS=1 npm run test:live-rex-mux
 
 It checks live and already-exited process waits, input/capture, cancellation, ping before exit, capsule identity, manual titles, and cleanup after removing the test parent. Without the opt-in, it prints `SKIP` before creating anything. A CLI smoke does not replace model-backed Pi orchestration tests.
 
-Herdr-focused fake tests:
-
-```bash
-node --test test/mux/herdr.test.ts
-node --test test/mux/herdr-placement.test.ts
-node --test test/launch/herdr-interactive-launch.test.ts
-```
-
-The mux tests cover Herdr detection, adapter errors, geometry-aware placement, small-window tab fallback, owned-pane isolation, pane titles, explicit policies, split limitations, I/O, and cleanup. The launch test covers Herdr parity for cwd, env, flags, trust-project approval, session settings, model and thinking resolution, tool narrowing, skills, lifecycle policy, and explicit `PI_SUBAGENT_MUX=herdr` selection.
-
 Live tests:
 
 ```bash
@@ -1129,54 +1090,12 @@ npm run test:e2e-live-stop-after-turn
 
 The live window tests require an explicit opt-in because they open real terminal windows.
 
-Herdr live smoke tests are guarded and bounded:
-
-```bash
-npm run test:live-herdr-mux
-npm run test:live-herdr-pi
-npm run test:live-herdr-timeout-wrap-up
-```
-
-Without opt-in variables, each Herdr smoke prints a `SKIP` line and exits before creating Herdr surfaces. Use the skip output as guard evidence only. It is not a real live smoke run.
-
-Run the real Herdr mux smoke only when you are ready to create temporary Herdr surfaces:
-
-```bash
-PI_SUBAGENT_ALLOW_LIVE_WINDOWS=1 npm run test:live-herdr-mux
-```
-
-Run the real Pi Herdr smoke with both live opt-ins and a model. This script starts an interactive parent Pi session inside a Herdr-managed pane. It does not use `pi -p` as proof of interactive child behavior.
-
-```bash
-PI_SUBAGENT_ALLOW_LIVE_WINDOWS=1 \
-PI_SUBAGENT_LIVE_MODEL=provider/model[:thinking] \
-npm run test:live-herdr-pi
-```
-
-Run the enforced timeout wrap-up smoke with the same opt-ins. It blocks an interactive child inside a synchronous custom tool, verifies that Herdr closes that pane at the threshold, observes a replacement report-only pane on the same session, and requires the replacement to finish before the original hard deadline.
-
-```bash
-PI_SUBAGENT_ALLOW_LIVE_WINDOWS=1 \
-PI_SUBAGENT_LIVE_MODEL=provider/model[:thinking] \
-npm run test:live-herdr-timeout-wrap-up
-```
-
-All Herdr smoke scripts check the `herdr` command, server running status, and protocol compatibility before mutating panes. They label created tabs and panes with a unique marker, then close marked surfaces during cleanup.
-
-Herdr validation record for this release:
-
-- `node --test test/mux/herdr.test.ts` passes the fake Herdr mux contract suite.
-- `node --test test/launch/herdr-interactive-launch.test.ts` passes the fake Herdr launch parity suite.
-- `bunx tsc --noEmit` passes type checking.
-- `npm test` runs the registered Herdr mux and launch suites through the repository test entrypoint.
-- `npm run test:live-herdr-mux` and `npm run test:live-herdr-pi` pass their skip guards when `PI_SUBAGENT_ALLOW_LIVE_WINDOWS` and `PI_SUBAGENT_LIVE_MODEL` are unset. A real live run requires the opt-in variables above.
-
 ### Rex backend validation record
 
 This record comes from the `sevaiam/pi-subagents` fork that introduced the Rex backend. The development checks used upstream commit `cf6dbf4` as the comparison baseline.
 
 - Type checking and file-size checks passed.
-- Eight real interactive parent/child cases passed: Sol, Astra, Fable, and Opus in both Rex and Herdr. These are user-configured model aliases, not required provider IDs.
+- Real interactive parent/child cases passed in Rex with Sol, Astra, Fable, and Opus. These are user-configured model aliases, not required provider IDs.
 - Real Rex resume passed for both lineage-only and standalone child sessions.
 - A real Rex `caller_ping` callback woke the parent, which resumed the child. Both the original and resumed child blocks were cleaned up.
 - The guarded Rex CLI smoke passed, including cancellation, manual-title protection, cleanup after parent removal, recovery from a removed runtime path, and capsule cleanup with diagnostics after a pre-runner failure.
