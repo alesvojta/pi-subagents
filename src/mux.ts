@@ -1,11 +1,8 @@
 export {
-	exitStatusVar,
 	getMuxBackend,
-	isFishShell,
 	isMuxAvailable,
 	muxSetupHint,
 	requireMuxBackend,
-	shellEscape,
 } from "./mux/core.ts";
 export {
 	closeSurface,

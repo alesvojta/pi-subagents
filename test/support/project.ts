@@ -12,9 +12,7 @@ export {
 } from "../../src/auto-exit.ts";
 export {
 	closeSurface,
-	exitStatusVar,
 	getMuxBackend,
-	isFishShell,
 	isMuxAvailable,
 	muxSetupHint,
 	pollForExit,
@@ -22,7 +20,6 @@ export {
 	readScreenAsync,
 	renameCurrentTab,
 	sendCommand,
-	shellEscape,
 } from "../../src/mux.ts";
 export {
 	appendBranchSummary,
@@ -43,7 +40,6 @@ export {
 	buildPersistedSubagentLaunchMetadataForTest,
 	buildPiPromptArgsForTest,
 	buildResumePiArgsForTest,
-	buildShellChangeDirectoryPrefixForTest,
 	buildSkillLaunchPlanForTest,
 	buildSubagentSessionTitleForTest,
 	classifyAssistantMessageForMixedBatchForTest,

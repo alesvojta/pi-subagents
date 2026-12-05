@@ -8,29 +8,27 @@ describe("interactive shell command builder", () => {
 		assert.equal(existsSync(getRunChildLauncherPath()), true);
 	});
 
-	it("builds a command that carries only paths, and a capsule that carries the launch", () => {
+	it("builds an argv that carries only paths, and a capsule that carries the launch", () => {
 		const root = createTestDir();
 		const fakePi = writeExecutable(root, "fake-pi", "#!/bin/sh\nexit 0\n");
 		const previous = process.env.PI_SUBAGENT_PI_COMMAND;
 		process.env.PI_SUBAGENT_PI_COMMAND = fakePi;
 		process.env.LEAK_PROBE = "leaky-secret-value";
 		try {
-			const { command, capsulePath } = buildInteractiveShellCommand({
+			const { argv, capsulePath } = buildInteractiveShellCommand({
 				cwd: "/some/cwd",
 				piArgs: ["--session", "/tmp/s.jsonl", "@/tmp/task.md"],
 				envOverrides: { PI_SUBAGENT_NAME: "child", SECRET_OVERRIDE: "override-secret" },
 				doneSentinelFile: "/tmp/done.txt",
 			});
 
-			assert.ok(command.startsWith("trap "));
-			assert.ok(command.includes("cd '/some/cwd' && "));
-			assert.ok(command.includes(getRunChildLauncherPath()));
-			assert.ok(command.includes(capsulePath));
-			// The observable pane command must not carry any env material.
-			assert.ok(!command.includes("leaky-secret-value"));
-			assert.ok(!command.includes("override-secret"));
-			assert.ok(!command.includes("PI_SUBAGENT_NAME"));
-			assert.ok(!command.includes("--session"));
+			assert.deepEqual(argv.slice(1), [getRunChildLauncherPath(), capsulePath]);
+			// The observable block argv must not carry any env material or Pi args.
+			const visible = argv.join(" ");
+			assert.ok(!visible.includes("leaky-secret-value"));
+			assert.ok(!visible.includes("override-secret"));
+			assert.ok(!visible.includes("PI_SUBAGENT_NAME"));
+			assert.ok(!visible.includes("--session"));
 
 			assert.equal(existsSync(capsulePath), true);
 			assert.equal(statSync(capsulePath).mode & 0o777, 0o600);

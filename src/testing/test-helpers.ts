@@ -53,7 +53,6 @@ import { getSkillVisibilitySpec } from "../launch/skill-visibility.ts";
 import { writeResumeTaskArtifact, writeSystemPromptArtifact } from "../launch/prompt-artifacts.ts";
 import {
 	buildResumePiArgs,
-	buildShellChangeDirectoryPrefix,
 	getResumeCwd,
 	type ResumeMode,
 	resolveResumeLaunchMetadata,
@@ -443,10 +442,6 @@ export function getBaseSubagentEnvVarsForTest(agentDefs: AgentDefaults | null) {
 
 export function getResumeCwdForTest(metadata: PersistedSubagentLaunchMetadata | undefined) {
 	return getResumeCwd(metadata);
-}
-
-export function buildShellChangeDirectoryPrefixForTest(cwd: string | undefined) {
-	return buildShellChangeDirectoryPrefix(cwd);
 }
 
 export function resolveResumeLaunchMetadataForTest(sessionFile: string, explicitMode?: ResumeMode) {

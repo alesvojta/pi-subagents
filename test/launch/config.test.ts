@@ -3,7 +3,6 @@ import {
 	assert,
 	buildPersistedSubagentLaunchMetadataForTest,
 	buildResumePiArgsForTest,
-	buildShellChangeDirectoryPrefixForTest,
 	buildSkillLaunchPlanForTest,
 	createSessionFile,
 	createTestDir,
@@ -718,7 +717,6 @@ describe("agent launch configuration", () => {
 			boundarySystemPrompt: true,
 		};
 		assert.equal(getResumeCwdForTest(metadata), "/tmp/child cwd/with spaces");
-		assert.equal(buildShellChangeDirectoryPrefixForTest(metadata.cwd), "cd '/tmp/child cwd/with spaces' && ");
 	});
 
 	it("infers resume mode from parent launch metadata", () => {

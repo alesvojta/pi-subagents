@@ -1,12 +1,9 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { shellEscape } from "../mux.ts";
 import { getInteractiveProcessFile } from "../session/interactive-process.ts";
 import { getPiInvocation, resolveRuntimeExecutable } from "./child-command.ts";
 import { buildParentEnvSnapshot, PANE_IDENTITY_ENV_PATTERNS, resolveDenyEnvPatterns } from "./child-env.ts";
 import { disposeEnvCapsule, writeEnvCapsule } from "./env-capsule.ts";
-import { buildInteractiveSentinelShellCommands } from "./interactive-sentinel.ts";
-import { buildShellChangeDirectoryPrefix } from "./resume.ts";
 
 export interface InteractiveShellCommandInput {
 	cwd?: string;
@@ -21,8 +18,6 @@ export interface InteractiveShellCommandInput {
 }
 
 export interface InteractiveShellCommand {
-	/** The string typed or staged into the child pane. Paths only — never env data. */
-	command: string;
 	/** Native mux launch argv. Environment and Pi args remain in the private capsule. */
 	argv: string[];
 	capsulePath: string;
@@ -41,9 +36,9 @@ export function getRunChildLauncherPath(): string {
  * Build the single interactive launch command used by initial launch, resume,
  * and timeout wrap-up.
  *
- * The observable pane command carries only the sentinel trap, the cd prefix,
- * and two paths (launcher + capsule). The pi argv and the environment travel
- * inside the one-shot capsule, which the launcher unlinks before spawning.
+ * The observable block argv carries only the runtime and two paths (launcher +
+ * capsule). The pi argv and the environment travel inside the one-shot capsule,
+ * which the launcher unlinks before spawning.
  */
 export function buildInteractiveShellCommand(input: InteractiveShellCommandInput): InteractiveShellCommand {
 	// Resolve the launcher and inferred Pi runtime before writing inherited environment.
@@ -60,11 +55,6 @@ export function buildInteractiveShellCommand(input: InteractiveShellCommandInput
 		processIdFile: getInteractiveProcessFile(input.doneSentinelFile),
 		...(input.rexParent ? { rexParent: input.rexParent } : {}),
 	});
-	const sentinel = buildInteractiveSentinelShellCommands(input.doneSentinelFile);
-	const launcher = `${shellEscape(runtime)} ${shellEscape(getRunChildLauncherPath())} ${shellEscape(capsulePath)}`;
-	const command =
-		`trap ${shellEscape(sentinel.exitTrap)} EXIT; ` +
-		`${buildShellChangeDirectoryPrefix(input.cwd)}${launcher}; ${sentinel.direct}`;
-	return { command, argv: [runtime, getRunChildLauncherPath(), capsulePath], capsulePath,
+	return { argv: [runtime, getRunChildLauncherPath(), capsulePath], capsulePath,
 		dispose: () => disposeEnvCapsule(capsulePath) };
 }

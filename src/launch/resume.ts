@@ -1,6 +1,5 @@
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
-import { shellEscape } from "../mux.ts";
 import { getEntries } from "../session/session.ts";
 import {
 	isResumeMode,
@@ -37,10 +36,6 @@ function sameSessionFile(left: unknown, right: string): boolean {
 
 export function getResumeCwd(metadata: PersistedSubagentLaunchMetadata | undefined): string | undefined {
 	return metadata?.cwd || undefined;
-}
-
-export function buildShellChangeDirectoryPrefix(cwd: string | undefined): string {
-	return cwd ? `cd ${shellEscape(cwd)} && ` : "";
 }
 
 function findLaunchMetadataInValue(

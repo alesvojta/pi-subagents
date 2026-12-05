@@ -1,4 +1,3 @@
-import { basename } from "node:path";
 import { defaultMuxRuntimeProbe } from "./runtime-probe.ts";
 import { isRexRuntimeAvailable } from "./rex.ts";
 
@@ -29,19 +28,6 @@ export function requireMuxBackend(backend = getMuxBackend()): MuxBackend {
 		throw new Error(`No supported terminal multiplexer found, or caller identity is incomplete, stale, or conflicts with PI_SUBAGENT_MUX. No backend fallback is allowed. ${muxSetupHint()}`);
 	}
 	return backend;
-}
-
-export function isFishShell(): boolean {
-	const shell = process.env.SHELL ?? "";
-	return basename(shell) === "fish";
-}
-
-export function exitStatusVar(): string {
-	return isFishShell() ? "$status" : "$?";
-}
-
-export function shellEscape(s: string): string {
-	return `'${s.replace(/'/g, "'\\''")}'`;
 }
 
 export function tailLines(text: string, lines: number): string {
