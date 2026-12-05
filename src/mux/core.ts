@@ -1,13 +1,12 @@
 import { execFile, execFileSync } from "node:child_process";
 import { basename } from "node:path";
 import { promisify } from "node:util";
-import { isHerdrRuntimeAvailable } from "./herdr.ts";
 import { defaultMuxRuntimeProbe } from "./runtime-probe.ts";
 import { isRexRuntimeAvailable } from "./rex.ts";
 
 export const execFileAsync = promisify(execFile);
 
-export type MuxBackend = "cmux" | "tmux" | "zellij" | "wezterm" | "herdr" | "rex";
+export type MuxBackend = "cmux" | "tmux" | "zellij" | "wezterm" | "rex";
 
 function hasCommand(command: string): boolean {
 	return defaultMuxRuntimeProbe.hasCommand(command);
@@ -15,7 +14,7 @@ function hasCommand(command: string): boolean {
 
 function muxPreference(): MuxBackend | null {
 	const pref = (process.env.PI_SUBAGENT_MUX ?? "").trim().toLowerCase();
-	if (pref === "cmux" || pref === "tmux" || pref === "zellij" || pref === "wezterm" || pref === "herdr" || pref === "rex") {
+	if (pref === "cmux" || pref === "tmux" || pref === "zellij" || pref === "wezterm" || pref === "rex") {
 		return pref;
 	}
 	return null;
@@ -37,10 +36,6 @@ function isWezTermRuntimeAvailable(): boolean {
 	return !!process.env.WEZTERM_UNIX_SOCKET && hasCommand("wezterm");
 }
 
-function isHerdrMuxRuntimeAvailable(): boolean {
-	return isHerdrRuntimeAvailable(hasCommand);
-}
-
 export function isCmuxAvailable(): boolean {
 	return isCmuxRuntimeAvailable();
 }
@@ -53,22 +48,16 @@ export function isZellijAvailable(): boolean {
 	return isZellijRuntimeAvailable();
 }
 
-export function isHerdrAvailable(): boolean {
-	return isHerdrMuxRuntimeAvailable();
-}
-
 export function getMuxBackend(): MuxBackend | null {
 	const pref = muxPreference();
 	if (process.env.PI_SUBAGENT_MUX?.trim() && !pref) return null;
 	const rex = ["REX_SESSION", "REX_BLOCK"].some((key) => process.env[key] !== undefined);
-	const herdr = ["HERDR_ENV", "HERDR_PANE_ID", "HERDR_TAB_ID"].some((key) => process.env[key] !== undefined);
 	const other = !!(process.env.CMUX_SOCKET_PATH || process.env.TMUX || process.env.ZELLIJ ||
 		process.env.ZELLIJ_SESSION_NAME || process.env.WEZTERM_UNIX_SOCKET);
 	// Caller identity wins over server availability. Partial or mixed contexts fail closed.
-	if ((rex && herdr) || ((rex || herdr) && other)) return null;
+	if (rex && other) return null;
 	if (rex) return (!pref || pref === "rex") && isRexRuntimeAvailable(hasCommand) ? "rex" : null;
-	if (herdr) return (!pref || pref === "herdr") && isHerdrMuxRuntimeAvailable() ? "herdr" : null;
-	if (pref === "rex" || pref === "herdr") return null;
+	if (pref === "rex") return null;
 	if (pref === "cmux") return isCmuxRuntimeAvailable() ? "cmux" : null;
 	if (pref === "tmux") return isTmuxRuntimeAvailable() ? "tmux" : null;
 	if (pref === "zellij") return isZellijRuntimeAvailable() ? "zellij" : null;
@@ -96,8 +85,7 @@ export function muxSetupHint(): string {
 	}
 	if (pref === "wezterm") return "Start pi inside WezTerm.";
 	if (pref === "rex") return "Start pi inside a Rex terminal (it sets REX_BLOCK); do not mix multiplexer identities.";
-	if (pref === "herdr") return "Start pi inside Herdr (`herdr`, then run `pi`).";
-	return "Start pi inside a Rex terminal (it sets REX_BLOCK), Herdr (`herdr`, then run `pi`), cmux (`cmux pi`), tmux (`tmux new -A -s pi 'pi'`), zellij (`zellij --session pi`, then run `pi`), or WezTerm.";
+	return "Start pi inside a Rex terminal (it sets REX_BLOCK), cmux (`cmux pi`), tmux (`tmux new -A -s pi 'pi'`), zellij (`zellij --session pi`, then run `pi`), or WezTerm.";
 }
 
 export function requireMuxBackend(): MuxBackend {

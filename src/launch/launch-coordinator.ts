@@ -2,7 +2,6 @@ import { existsSync } from "node:fs";
 import {
 	getMuxBackend,
 	requireRexCaller,
-	resolveHerdrPlacementPolicy,
 	resolveRexPlacementPolicy,
 	resolveZellijPlacementPolicy,
 } from "../mux.ts";
@@ -80,10 +79,6 @@ export async function coordinateSubagentLaunch(
 	);
 	const systemPrompt = getCoordinatedSystemPrompt(prepared);
 	const agentEnv = parseEnvString(prepared.agentDefs?.env);
-	const herdrPlacementPolicy =
-		options.mode === "interactive" && getMuxBackend() === "herdr"
-			? resolveHerdrPlacementPolicy(agentEnv.PI_SUBAGENT_HERDR_PLACEMENT ?? process.env.PI_SUBAGENT_HERDR_PLACEMENT)
-			: undefined;
 	const rexPlacementPolicy =
 		options.mode === "interactive" && getMuxBackend() === "rex"
 			? resolveRexPlacementPolicy(agentEnv.PI_SUBAGENT_REX_PLACEMENT ?? process.env.PI_SUBAGENT_REX_PLACEMENT)
@@ -106,7 +101,6 @@ export async function coordinateSubagentLaunch(
 		boundarySystemPrompt,
 		systemPrompt?.text ?? (prepared.identityInSystemPrompt ? prepared.identity : options.systemPrompt),
 		{
-			...(herdrPlacementPolicy ? { herdrPlacementPolicy } : {}),
 			...(rexPlacementPolicy ? { rexPlacementPolicy } : {}),
 			...zellijPlacement,
 		},

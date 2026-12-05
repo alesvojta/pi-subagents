@@ -81,7 +81,6 @@ export function rexCaller(env: NodeJS.ProcessEnv = process.env): RexTarget | nul
 	const blockId = env.REX_BLOCK ?? "";
 	const explicit = env.REX_SESSION;
 	if (!BLOCK.test(blockId) || (explicit !== undefined && !SESSION.test(explicit))) return null;
-	if (["HERDR_ENV", "HERDR_PANE_ID", "HERDR_TAB_ID"].some((key) => env[key] !== undefined)) return null;
 	const sessionId = rexBlockSession(blockId);
 	if (!sessionId || (explicit !== undefined && explicit !== sessionId)) return null;
 	return { sessionId, blockId };

@@ -337,7 +337,7 @@ export function buildPersistedSubagentLaunchMetadata(
 	systemPrompt?: string,
 	placement?: Pick<
 		PersistedSubagentLaunchMetadata,
-		"herdrPlacementPolicy" | "rexPlacementPolicy" | "zellijPlacementPolicy" | "zellijPlacementGroupKey"
+		"rexPlacementPolicy" | "zellijPlacementPolicy" | "zellijPlacementGroupKey"
 	>,
 ): PersistedSubagentLaunchMetadata {
 	const allowModelOverride = prepared.agentDefs?.allowModelOverride !== false;
@@ -410,7 +410,6 @@ export function buildPersistedSubagentLaunchMetadata(
 					...(prepared.agentDefs.contextWarnStep ? { contextWarnStep: prepared.agentDefs.contextWarnStep } : {}),
 				}
 			: {}),
-		...(placement?.herdrPlacementPolicy ? { herdrPlacementPolicy: placement.herdrPlacementPolicy } : {}),
 		...(placement?.rexPlacementPolicy ? { rexPlacementPolicy: placement.rexPlacementPolicy } : {}),
 		...(placement?.zellijPlacementPolicy ? { zellijPlacementPolicy: placement.zellijPlacementPolicy } : {}),
 		...(placement?.zellijPlacementGroupKey ? { zellijPlacementGroupKey: placement.zellijPlacementGroupKey } : {}),

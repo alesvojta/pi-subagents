@@ -20,7 +20,7 @@ function launchFixture() {
 	process.env.PI_ARTIFACT_PROJECT_ROOT = join(cwd, "artifacts");
 	mkdirSync(join(cwd, ".pi", "agents"), { recursive: true });
 	writeFileSync(join(cwd, ".pi", "agents", "rex-worker.md"), ["---", "name: rex-worker", "auto-exit: true",
-		"cwd: child cwd", "env: PI_SUBAGENT_HERDR_PLACEMENT=right-stack", "trust-project: true", "---", "Run task."].join("\n"));
+		"cwd: child cwd", "env: REX_TEST_AGENT_ENV=1", "trust-project: true", "---", "Run task."].join("\n"));
 	const sessionFile = createSessionFile(cwd, [SESSION_HEADER, MODEL_CHANGE, USER_MSG, ASSISTANT_MSG]);
 	const ctx = { cwd, sessionManager: { getSessionFile: () => sessionFile, getSessionId: () => "parent-session-id", getLeafId: () => "asst-001" } };
 	return { ...fake, cwd, childCwd, ctx };
@@ -41,7 +41,7 @@ function capsuleFrom(calls: string[][]): { path: string; argv: string[] } {
 }
 
 describe("Rex interactive launch integration", () => {
-	it("launches with shared capsule, agent cwd and persisted backend; no shell staging or Herdr placement", async () => {
+	it("launches with shared capsule, agent cwd and persisted backend; no shell staging", async () => {
 		const f = launchFixture();
 		const running = await launchInteractiveSubagent(params, f.ctx, runtime);
 		assert.equal(running.surface, REX_CHILD);
@@ -49,7 +49,6 @@ describe("Rex interactive launch integration", () => {
 		assert.equal(readSubagentLaunchMetadataForTest(running.sessionFile)?.rexSessionId, REX_SESSION);
 		assert.equal(running.launchMetadata?.muxBackend, "rex");
 		assert.equal(readSubagentLaunchMetadataForTest(running.sessionFile)?.muxBackend, "rex");
-		assert.equal(running.launchMetadata?.herdrPlacementPolicy, undefined);
 		const { path, argv } = capsuleFrom(f.calls());
 		try {
 			const capsule = JSON.parse(readFileSync(path, "utf8"));
@@ -81,14 +80,14 @@ describe("Rex interactive launch integration", () => {
 			assert.ok(data.args.includes(first.sessionFile));
 		} finally { await stopRunningSubagent(resumed); }
 		assert.equal(existsSync(capsule.path), false);
-		process.env.PI_SUBAGENT_MUX = "herdr";
+		process.env.PI_SUBAGENT_MUX = "tmux";
 		await assert.rejects(resumeSubagentSession({ sessionFile: first.sessionFile }, resumeRuntime()), /Cannot resume rex child/);
 	});
 
 	it("applies and persists the agent's Rex placement over the parent default", async () => {
 		const f = launchFixture();
 		const definition = join(f.cwd, ".pi", "agents", "rex-worker.md");
-		writeFileSync(definition, readFileSync(definition, "utf8").replace("env: PI_SUBAGENT_HERDR_PLACEMENT=right-stack",
+		writeFileSync(definition, readFileSync(definition, "utf8").replace("env: REX_TEST_AGENT_ENV=1",
 			"env: PI_SUBAGENT_REX_PLACEMENT=tab"));
 		process.env.PI_SUBAGENT_REX_PLACEMENT = "down";
 		const running = await launchInteractiveSubagent(params, f.ctx, runtime);
@@ -114,7 +113,7 @@ describe("Rex interactive launch integration", () => {
 		const resumed = await resumeSubagentSession({ sessionFile: first.sessionFile, task: "Continue." }, resumeRuntime());
 		assert.equal(resumed.rexTarget?.sessionId, REX_SESSION);
 		disposeEnvCapsule(capsuleFrom(f.calls()).path);
-		process.env.PI_SUBAGENT_MUX = "herdr";
+		process.env.PI_SUBAGENT_MUX = "tmux";
 		await assert.rejects(resumeSubagentSession({ sessionFile: first.sessionFile }, resumeRuntime()), /Cannot resume rex child/);
 	});
 
@@ -131,18 +130,18 @@ describe("Rex interactive launch integration", () => {
 		assert.equal(f.calls().filter((call) => call[1] === "split").length, before);
 	});
 
-	it("allows saved Herdr resumes and timeout restarts in tmux but blocks entry into Rex", async () => {
+	it("allows saved tmux resumes and timeout restarts in tmux but blocks entry into Rex", async () => {
 		const f = launchFixture();
 		const first = await launchInteractiveSubagent(params, f.ctx, runtime);
 		first.disposeLaunchCapsule?.();
 		const entries = readFileSync(first.sessionFile, "utf8").trim().split("\n").map((line) => JSON.parse(line));
 		for (const entry of entries) {
 			if (entry.customType === "pi-subagents_launch_metadata") {
-				entry.data.muxBackend = "herdr";delete entry.data.rexSessionId;
+				entry.data.muxBackend = "tmux";delete entry.data.rexSessionId;
 			}
 		}
 		writeFileSync(first.sessionFile, entries.map((entry) => JSON.stringify(entry)).join("\n") + "\n");
-		await assert.rejects(resumeSubagentSession({ sessionFile: first.sessionFile }, resumeRuntime()), /Cannot resume herdr child in rex/);
+		await assert.rejects(resumeSubagentSession({ sessionFile: first.sessionFile }, resumeRuntime()), /Cannot resume tmux child in rex/);
 		delete process.env.REX_SESSION;delete process.env.REX_BLOCK;
 		process.env.PI_SUBAGENT_MUX = "tmux";process.env.TMUX = "fake";delete process.env.TMUX_PANE;
 		writeExecutable(f.dir, "tmux", "#!/bin/sh\nprintf '%%9\\n'\n");
@@ -305,12 +304,12 @@ describe("Rex interactive launch integration", () => {
 		const f = useFakeRex();
 		const output = join(f.dir, "child-output.json");
 		const script = join(f.dir, "child.mjs");
-		writeFileSync(script, `import fs from 'node:fs'; fs.writeFileSync(${JSON.stringify(output)}, JSON.stringify({cwd:process.cwd(), args:process.argv.slice(2), block:process.env.REX_BLOCK, session:process.env.REX_SESSION, surface:process.env.PI_SUBAGENT_SURFACE, mux:process.env.PI_SUBAGENT_MUX, herdr:process.env.HERDR_ENV, value:process.env.TEST_VALUE}));`);
+		writeFileSync(script, `import fs from 'node:fs'; fs.writeFileSync(${JSON.stringify(output)}, JSON.stringify({cwd:process.cwd(), args:process.argv.slice(2), block:process.env.REX_BLOCK, session:process.env.REX_SESSION, surface:process.env.PI_SUBAGENT_SURFACE, mux:process.env.PI_SUBAGENT_MUX, tmux:process.env.TMUX, value:process.env.TEST_VALUE}));`);
 		const previous = process.env.PI_SUBAGENT_PI_COMMAND;
 		process.env.PI_SUBAGENT_PI_COMMAND = `${process.execPath} ${script}`;
 		try {
 			const launch = buildInteractiveShellCommand({ cwd: f.dir, piArgs: ["quoted ' value", "$(not shell)"],
-				envOverrides: { TEST_VALUE: "value with spaces", REX_BLOCK: REX_PARENT, HERDR_ENV: "1", PI_SUBAGENT_SURFACE: REX_PARENT },
+				envOverrides: { TEST_VALUE: "value with spaces", REX_BLOCK: REX_PARENT, TMUX: "outer", PI_SUBAGENT_SURFACE: REX_PARENT },
 				doneSentinelFile: join(f.dir, "done"), rexParent: { sessionId: REX_SESSION, blockId: REX_PARENT } });
 			const result = spawnSync(launch.argv[0], launch.argv.slice(1), { encoding: "utf8", env: { PATH: f.dir, REX_SESSION, REX_BLOCK: REX_CHILD } });
 			assert.equal(result.status, 0, result.stderr);

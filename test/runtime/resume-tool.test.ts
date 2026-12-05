@@ -428,7 +428,7 @@ describe("subagent_resume extension parity", () => {
 });
 
 describe("subagent_resume prompt delivery", () => {
-	it("writes a direct sentinel for tmux resumes without parsing Herdr placement", async () => {
+	it("writes a direct sentinel for tmux resumes", async () => {
 		const dir = createTestDir();
 		const binDir = join(dir, "bin");
 		mkdirSync(binDir, { recursive: true });
@@ -485,7 +485,6 @@ esac
 				agentConfigDir: dir,
 				cwd: dir,
 				boundarySystemPrompt: false,
-				env: "PI_SUBAGENT_HERDR_PLACEMENT=bogus",
 			});
 
 			const running = await resumeSubagentSession(

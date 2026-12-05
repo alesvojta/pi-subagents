@@ -118,7 +118,7 @@ function canSplit(
 }
 
 /**
- * Same geometry rules as Herdr `auto`: the first child keeps 62% for the parent
+ * Geometry rules for `auto`: the first child keeps 62% for the parent
  * when it can, later children halve the largest block this parent already owns,
  * and a window is used only when no split leaves both halves usable.
  */

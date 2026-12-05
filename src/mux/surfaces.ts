@@ -2,13 +2,6 @@ import { execFileSync, execSync } from "node:child_process";
 import { renameRexChild } from "./rex.ts";
 import { createCmuxSplit, createCmuxSurface } from "./cmux-surfaces.ts";
 import { getMuxBackend, requireMuxBackend, shellEscape, zellijActionSync } from "./core.ts";
-import {
-	createHerdrSplit,
-	createHerdrSurface,
-	type HerdrPlacementContext,
-	renameHerdrCurrentTab,
-	renameHerdrCurrentWorkspace,
-} from "./herdr-surfaces.ts";
 import { createZellijSurface, type ZellijPlacementContext } from "./zellij-placement.ts";
 
 const DEFAULT_INTERACTIVE_MIN_COLUMNS = 50;
@@ -22,7 +15,6 @@ function positiveNumber(value: unknown): number | undefined {
 // ── Surface creation ───────────────────────────────────────────────────────
 
 export interface SurfaceCreationOptions {
-	herdr?: HerdrPlacementContext;
 	zellij?: ZellijPlacementContext;
 }
 
@@ -44,10 +36,6 @@ export async function createSurface(name: string, options?: SurfaceCreationOptio
 
 	if (backend === "zellij") {
 		return createZellijSurface(name, options?.zellij);
-	}
-
-	if (backend === "herdr") {
-		return createHerdrSurface(name, options?.herdr);
 	}
 
 	return createSurfaceSplit(name, "right");
@@ -263,7 +251,7 @@ export function createSurfaceSplit(
 	if (backend === "tmux") return createTmuxSplit(name, direction, fromSurface);
 	if (backend === "wezterm") return createWezTermSplit(name, direction, fromSurface);
 	if (backend === "zellij") return createZellijSplit(name, direction, fromSurface);
-	return createHerdrSplit(name, direction, fromSurface);
+	throw new Error("Unsupported mux backend");
 }
 
 export function renameCurrentTab(title: string): boolean | void {
@@ -303,10 +291,6 @@ export function renameCurrentTab(title: string): boolean | void {
 		else zellijActionSync(["rename-tab", title]);
 		return;
 	}
-	if (backend === "herdr") {
-		renameHerdrCurrentTab(title);
-		return;
-	}
 	throw new Error("Unsupported mux backend");
 }
 
@@ -340,9 +324,5 @@ export function renameWorkspace(title: string): void {
 		return;
 	}
 	if (backend === "zellij") return;
-	if (backend === "herdr") {
-		renameHerdrCurrentWorkspace(title);
-		return;
-	}
 	throw new Error("Unsupported mux backend");
 }

@@ -64,7 +64,6 @@ import {
 } from "../tools/timeout-reminders.ts";
 import type { RunningSubagent, SubagentResult } from "../types.ts";
 import {
-	resolveResumeHerdrPlacementPolicy,
 	resolveResumeRexPlacementPolicy,
 	resolveResumeZellijPlacementPolicy,
 } from "./resume-placement.ts";
@@ -495,12 +494,6 @@ async function resumeSubagentSessionWithoutWidth(
 			throw new Error("Cannot resume Rex child in a different Rex session");
 		}
 		if (rexTarget) resumeEnvVars.PI_SUBAGENT_INITIAL_TITLE = surfaceName;
-		const herdrContext =
-			backend === "herdr"
-				? {
-						policy: resolveResumeHerdrPlacementPolicy(invocationMetadata, process.env.PI_SUBAGENT_HERDR_PLACEMENT),
-					}
-				: undefined;
 		const parentPaneId = Number(process.env.ZELLIJ_PANE_ID);
 		const configuredZellijPolicy = resolveResumeZellijPlacementPolicy(
 			invocationMetadata,
@@ -518,7 +511,6 @@ async function resumeSubagentSessionWithoutWidth(
 		const ordinarySurface = zellijTarget || rexTarget
 			? undefined
 			: await createSurface(surfaceName, {
-					herdr: herdrContext,
 					zellij: zellijContext,
 				});
 		const doneSentinelFile = getDoneSentinelFile(sessionFile, id);

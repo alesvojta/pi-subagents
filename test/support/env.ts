@@ -6,9 +6,6 @@ export const TRACKED_ENV_KEYS = [
 	"DEEPSEEK_API_KEY",
 	"FAKE_CMUX_LOG",
 	"FAKE_CMUX_SCREEN",
-	"FAKE_HERDR_LOG",
-	"FAKE_HERDR_MODE",
-	"FAKE_HERDR_SCREEN",
 	"FAKE_TMUX_GEOMETRY",
 	"FAKE_TMUX_LOG",
 	"FAKE_WEZTERM_LOG",
@@ -16,12 +13,8 @@ export const TRACKED_ENV_KEYS = [
 	"FAKE_ZELLIJ_LOG",
 	"FAKE_ZELLIJ_PANE_ID",
 	"FAKE_ZELLIJ_SCREEN",
-	"HERDR_ENV",
-	"HERDR_PANE_ID",
 	"REX_SESSION",
 	"REX_BLOCK",
-	"HERDR_TAB_ID",
-	"HERDR_WORKSPACE_ID",
 	"PATH",
 	"PI_ARTIFACT_PROJECT_ROOT",
 	"PI_CODING_AGENT_DIR",
@@ -36,9 +29,6 @@ export const TRACKED_ENV_KEYS = [
 	"PI_SUBAGENT_SPAWN_WIDTH",
 	"PI_SUBAGENT_SPAWN_WIDTH_EFFECTIVE",
 	"PI_SUBAGENT_SPAWNABLE",
-	"PI_SUBAGENT_HERDR_MIN_COLUMNS",
-	"PI_SUBAGENT_HERDR_MIN_ROWS",
-	"PI_SUBAGENT_HERDR_PLACEMENT",
 	"PI_SUBAGENT_LLM_VERIFIER_CANDIDATES",
 	"PI_SUBAGENT_LLM_VERIFIER_VENV",
 	"PI_SUBAGENT_PI_COMMAND",
@@ -91,7 +81,7 @@ export function restoreTrackedEnv(): void {
 beforeEach(() => {
 	clearIsolatedSubagentEnv();
 	// Fake mux tests must never discover a real caller inherited from the test runner.
-	for (const key of ["HERDR_ENV", "HERDR_PANE_ID", "HERDR_TAB_ID", "REX_SESSION", "REX_BLOCK"]) delete process.env[key];
+	for (const key of ["REX_SESSION", "REX_BLOCK"]) delete process.env[key];
 });
 
 afterEach(() => {

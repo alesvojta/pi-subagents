@@ -108,7 +108,6 @@ describe("child env policy", () => {
 				TMUX_PANE: "%3",
 				TERM: "screen-256color",
 				COLORTERM: "truecolor",
-				HERDR_ENV: "1",
 				WEZTERM_PANE: "5",
 				CMUX_SOCKET_PATH: "/run/cmux.sock",
 				OPENCODE_API_KEY: "secret",
@@ -120,7 +119,6 @@ describe("child env policy", () => {
 				TMUX_PANE: "%3",
 				TERM: "screen-256color",
 				COLORTERM: "truecolor",
-				HERDR_ENV: "1",
 				WEZTERM_PANE: "5",
 				CMUX_SOCKET_PATH: "/run/cmux.sock",
 			});

@@ -121,7 +121,7 @@ if (op === 'block' && args[2] === 'inspect') {
 	const exe = join(dir, "rex");
 	writeFileSync(exe, script);chmodSync(exe, 0o700);
 	for (const key of Object.keys(process.env)) {
-		if (/^(HERDR|CMUX|TMUX|WEZTERM|ZELLIJ|REX)/.test(key)) delete process.env[key];
+		if (/^(CMUX|TMUX|WEZTERM|ZELLIJ|REX)/.test(key)) delete process.env[key];
 	}
 	// Rex terminals set only REX_BLOCK; the session is resolved from it.
 	process.env.REX_BLOCK = REX_PARENT;

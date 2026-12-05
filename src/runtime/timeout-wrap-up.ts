@@ -219,7 +219,6 @@ export async function restartSubagentForTimeoutWrapUp(
 	try {
 		if (!zellijTarget && !rexTarget) {
 			surface = await createSurface(metadata.sessionTitle ?? running.title ?? running.name, {
-				herdr: { policy: metadata.herdrPlacementPolicy },
 				zellij: zellijContext,
 			});
 			running.surface = surface;

@@ -11,13 +11,6 @@ import {
 	zellijActionSync,
 	zellijPaneId,
 } from "./core.ts";
-import {
-	closeHerdrPane,
-	readHerdrPaneScreen,
-	readHerdrPaneScreenAsync,
-	runHerdrPaneCommand,
-	sendHerdrPaneEnter,
-} from "./herdr.ts";
 import { closeRexSurface, readRexScreen, readRexScreenAsync, sendRexCommand, type RexChildTarget } from "./rex.ts";
 import { closeZellijSurface } from "./zellij-runtime.ts";
 
@@ -58,11 +51,6 @@ export function sendCommand(surface: string, command: string, rexTarget?: RexChi
 		zellijActionSync(["write", "13"], surface);
 		return;
 	}
-	if (backend === "herdr") {
-		if (command.length > 0) runHerdrPaneCommand(surface, command);
-		else sendHerdrPaneEnter(surface);
-		return;
-	}
 	throw new Error("Unsupported mux backend");
 }
 
@@ -82,7 +70,7 @@ function buildStagedShellCommand(scriptPath: string): string {
 export function sendShellCommand(surface: string, command: string): void {
 	const backend = requireMuxBackend();
 	if (backend === "rex") throw new Error("Rex children must use native argv launch, not shell input");
-	if (backend !== "cmux" && backend !== "herdr") {
+	if (backend !== "cmux") {
 		sendCommand(surface, command);
 		return;
 	}
@@ -121,7 +109,6 @@ export function readScreen(surface: string, lines = 50, rexTarget?: RexChildTarg
 		});
 		return tailLines(raw, lines);
 	}
-	if (backend === "herdr") return readHerdrPaneScreen(surface, lines);
 	throw new Error("Unsupported mux backend");
 }
 
@@ -153,7 +140,6 @@ export async function readScreenAsync(surface: string, lines = 50, rexTarget?: R
 		});
 		return tailLines(stdout, lines);
 	}
-	if (backend === "herdr") return readHerdrPaneScreenAsync(surface, lines);
 	throw new Error("Unsupported mux backend");
 }
 
@@ -192,10 +178,6 @@ export function closeSurface(surface: string, rexTarget?: RexChildTarget): void 
 	}
 	if (backend === "zellij") {
 		void closeZellijSurface(surface).catch(() => {});
-		return;
-	}
-	if (backend === "herdr") {
-		closeHerdrPane(surface);
 		return;
 	}
 	throw new Error("Unsupported mux backend");

@@ -3,14 +3,12 @@ export {
 	getMuxBackend,
 	isCmuxAvailable,
 	isFishShell,
-	isHerdrAvailable,
 	isMuxAvailable,
 	isTmuxAvailable,
 	isZellijAvailable,
 	muxSetupHint,
 	shellEscape,
 } from "./mux/core.ts";
-export { resolveHerdrPlacementPolicy } from "./mux/herdr-surfaces.ts";
 export {
 	closeSurface,
 	closeSurfaceAsync,

@@ -2,7 +2,7 @@ import { shouldUseBackgroundLaunch } from "../../src/launch/policy.ts";
 import { assert, describe, it, createTestDir } from "../support/index.ts";
 import { useFakeRex } from "../support/rex.ts";
 
-const identities = ["HERDR_ENV", "HERDR_PANE_ID", "HERDR_TAB_ID", "REX_SESSION", "REX_BLOCK", "CMUX_SOCKET_PATH", "TMUX", "ZELLIJ", "ZELLIJ_SESSION_NAME", "WEZTERM_UNIX_SOCKET"];
+const identities = ["REX_SESSION", "REX_BLOCK", "CMUX_SOCKET_PATH", "TMUX", "ZELLIJ", "ZELLIJ_SESSION_NAME", "WEZTERM_UNIX_SOCKET"];
 function noMux() {
 	for (const key of identities) delete process.env[key];
 	delete process.env.PI_SUBAGENT_MUX;
@@ -23,7 +23,7 @@ describe("interactive mode invalid-context policy", () => {
 	it("rejects partial, mixed, stale, malformed, missing CLI and invalid explicit preference", () => {
 		for (const setup of [
 			() => { noMux();process.env.REX_BLOCK = "partial"; },
-			() => { useFakeRex();process.env.HERDR_ENV = "1"; },
+			() => { useFakeRex();process.env.TMUX = "outer"; },
 			() => { useFakeRex().setState({ lookupFail: true }); },
 			() => { useFakeRex();process.env.REX_BLOCK = "focused"; },
 			() => { useFakeRex();process.env.PATH = createTestDir(); },

@@ -70,9 +70,6 @@ export async function launchInteractiveSubagent(
 	getPiInvocation([]);
 	const surfacePreCreated = !!options?.surface;
 	const surfaceName = prepared.sessionTitle ?? params.name;
-	const herdrContext = {
-		policy: launch.launchMetadata.herdrPlacementPolicy,
-	};
 	const parentPaneId = Number(process.env.ZELLIJ_PANE_ID);
 	const zellijContext =
 		launch.launchMetadata.zellijPlacementGroupKey && Number.isInteger(parentPaneId)
@@ -157,7 +154,6 @@ export async function launchInteractiveSubagent(
 		? undefined
 		: (options?.surface ??
 			(await createSurface(surfaceName, {
-				herdr: herdrContext,
 				zellij: zellijContext,
 			})));
 	const envVars = {
