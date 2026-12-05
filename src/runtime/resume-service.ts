@@ -29,12 +29,7 @@ import { expandSubagentTask } from "../launch/task-expansion.ts";
 import { resolveSubagentCwd } from "../launch/runtime-paths.ts";
 import { buildInteractiveShellCommand } from "../launch/shell-command.ts";
 import { createRexCommandSurface, requireRexCaller, rexChildTarget } from "../mux/rex.ts";
-import {
-	createSurface,
-	getMuxBackend,
-	muxSetupHint,
-	sendShellCommand,
-} from "../mux.ts";
+import { getMuxBackend, muxSetupHint, requireMuxBackend } from "../mux.ts";
 import { clearSubagentExitSidecar } from "../session/exit-sidecar.ts";
 import { clearSubagentTimeoutSidecar, readSubagentTimeoutSidecar } from "../session/timeout-sidecar.ts";
 import { getEntryCount } from "../session/session.ts";
@@ -484,12 +479,12 @@ async function resumeSubagentSessionWithoutWidth(
 			(invocationMetadata.muxBackend === "rex" || backend === "rex")) {
 			throw new Error(`Cannot resume ${invocationMetadata.muxBackend} child in ${backend ?? "unknown"} context`);
 		}
-		const rexTarget = backend === "rex" ? requireRexCaller() : undefined;
-		if (invocationMetadata?.rexSessionId && invocationMetadata.rexSessionId !== rexTarget?.sessionId) {
+		requireMuxBackend(backend);
+		const rexTarget = requireRexCaller();
+		if (invocationMetadata?.rexSessionId && invocationMetadata.rexSessionId !== rexTarget.sessionId) {
 			throw new Error("Cannot resume Rex child in a different Rex session");
 		}
-		if (rexTarget) resumeEnvVars.PI_SUBAGENT_INITIAL_TITLE = surfaceName;
-		const ordinarySurface = rexTarget ? undefined : await createSurface(surfaceName);
+		resumeEnvVars.PI_SUBAGENT_INITIAL_TITLE = surfaceName;
 		const doneSentinelFile = getDoneSentinelFile(sessionFile, id);
 		const piArgs = buildResumePiArgs(sessionFile, "interactive");
 		piArgs.push(...extensionArgs, ...parityArgs);
@@ -497,29 +492,22 @@ async function resumeSubagentSessionWithoutWidth(
 			const taskPath = writeResumeTaskArtifact(name, expandedTask, sessionFile, resumeCwd ?? process.cwd());
 			piArgs.push(`@${taskPath}`);
 		}
-		if (ordinarySurface) resumeEnvVars.PI_SUBAGENT_SURFACE = ordinarySurface;
-		const { command, argv, dispose } = buildInteractiveShellCommand({
+		const { argv, dispose } = buildInteractiveShellCommand({
 			cwd: resumeCwd ?? undefined,
 			piArgs,
 			envOverrides: resumeEnvVars,
 			denyEnv: invocationMetadata?.denyEnv,
 			doneSentinelFile,
-			...(rexTarget ? { rexParent: rexTarget } : {}),
+			rexParent: rexTarget,
 		});
 		running.disposeLaunchCapsule = dispose;
 		try {
-			const surface = rexTarget
-				? createRexCommandSurface(surfaceName, argv, resumeCwd ?? process.cwd(), {
-					policy: resolveResumeRexPlacementPolicy(invocationMetadata, process.env.PI_SUBAGENT_REX_PLACEMENT),
-				})
-				: ordinarySurface!;
-			if (!rexTarget) {
-				await new Promise<void>((resolve) => setTimeout(resolve, runtime.getShellReadyDelayMs()));
-				sendShellCommand(surface, command);
-			}
+			const surface = createRexCommandSurface(surfaceName, argv, resumeCwd ?? process.cwd(), {
+				policy: resolveResumeRexPlacementPolicy(invocationMetadata, process.env.PI_SUBAGENT_REX_PLACEMENT),
+			});
 			running.surface = surface;
 			running.doneSentinelFile = doneSentinelFile;
-			running.rexTarget = rexTarget ? rexChildTarget(rexTarget, surface) : undefined;
+			running.rexTarget = rexChildTarget(rexTarget, surface);
 		} catch (error) {
 			// Nothing consumed the capsule; do not leave credentials behind.
 			dispose();

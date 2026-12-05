@@ -1,7 +1,7 @@
 import { assert, describe, it, writeFileSync } from "../support/index.ts";
 import { getMuxBackend, requireMuxBackend } from "../../src/mux/core.ts";
-import { closeSurface, closeSurfaceAsync, readScreen, readScreenAsync, sendCommand, sendShellCommand } from "../../src/mux/io.ts";
-import { createSurface, createSurfaceSplit, renameCurrentTab, renameWorkspace } from "../../src/mux/surfaces.ts";
+import { closeSurface, closeSurfaceAsync, readScreen, readScreenAsync, sendCommand } from "../../src/mux/io.ts";
+import { renameCurrentTab } from "../../src/mux/surfaces.ts";
 import { createRexCommandSurface, focusRexChild, RexPaneGoneError, rexCaller, waitForRexExit, rexChildTarget } from "../../src/mux/rex.ts";
 import { pollForExit } from "../../src/mux/poll.ts";
 import { REX_CHILD, REX_PARENT, REX_SESSION, useFakeRex } from "../support/rex.ts";
@@ -26,11 +26,10 @@ describe("native Rex backend", () => {
 		assert.equal(getMuxBackend(), "rex");
 	});
 
-	it("fails closed for mixed, incomplete, invalid, forced-conflicting and absent contexts", () => {
+	it("fails closed for incomplete, invalid, forced-conflicting and absent contexts", () => {
 		for (const changes of [
 			{ REX_BLOCK: undefined }, { REX_BLOCK: "focused" },
-			{ REX_SESSION: "work" }, { REX_SESSION: "session:55555555-5555-4555-8555-555555555555" }, { PI_SUBAGENT_MUX: "tmux" },
-			{ PI_SUBAGENT_MUX: "typo" }, { TMUX: "outer" },
+			{ REX_SESSION: "work" }, { REX_SESSION: "session:55555555-5555-4555-8555-555555555555" }, { PI_SUBAGENT_MUX: "typo" },
 			{ REX_SESSION: undefined, REX_BLOCK: undefined },
 		]) {
 			const f = useFakeRex();
@@ -70,14 +69,6 @@ describe("native Rex backend", () => {
 		}
 	});
 
-	it("refuses shell-staged and pre-created surface paths rather than launching elsewhere", async () => {
-		const f = useFakeRex();
-		await assert.rejects(createSurface("Child"), /native command/);
-		assert.throws(() => createSurfaceSplit("Child", "right"), /native command/);
-		assert.throws(() => sendShellCommand(REX_CHILD, "pi"), /native argv/);
-		assert.deepEqual(mutations(f.calls()), []);
-	});
-
 	it("scopes capture, input and close to child block and refuses parent control", async () => {
 		const f = useFakeRex();
 		assert.match(readScreen(REX_CHILD), /line two/);
@@ -97,7 +88,7 @@ describe("native Rex backend", () => {
 
 	it("protects shared window/session names and only names an identified child block", () => {
 		const f = useFakeRex();
-		renameCurrentTab("Do not change manual parent title");renameWorkspace("Never rename project");
+		renameCurrentTab("Do not change manual parent title");
 		assert.deepEqual(mutations(f.calls()), []);
 		process.env.PI_SUBAGENT_NAME = "test-child";
 		process.env.PI_SUBAGENT_SURFACE = REX_PARENT;

@@ -19,7 +19,7 @@ import { buildInteractiveShellCommand } from "../launch/shell-command.ts";
 import { getSkillVisibilitySpec, PI_SUBAGENT_SKILL_VISIBILITY } from "../launch/skill-visibility.ts";
 import { createRexCommandSurface, requireRexCaller, rexChildTarget } from "../mux/rex.ts";
 import { closeSurfaceAsync } from "../mux/io.ts";
-import { createSurface, getMuxBackend, sendShellCommand } from "../mux.ts";
+import { getMuxBackend, requireMuxBackend } from "../mux.ts";
 import { clearSubagentExitSidecar } from "../session/exit-sidecar.ts";
 import { getDoneSentinelFile } from "../session/session-files.ts";
 import { PI_SUBAGENT_CONTEXT_WARN_STEP, PI_SUBAGENT_CONTEXT_WARN_THRESHOLD } from "../tools/context-reminders.ts";
@@ -42,25 +42,6 @@ export interface TimeoutWrapUpRuntime {
 function throwIfAborted(signal?: AbortSignal): void {
 	if (!signal?.aborted) return;
 	throw signal.reason instanceof Error ? signal.reason : new Error("Timeout wrap-up restart aborted.");
-}
-
-function waitForDelay(ms: number, signal?: AbortSignal): Promise<void> {
-	if (ms <= 0) {
-		throwIfAborted(signal);
-		return Promise.resolve();
-	}
-	return new Promise((resolve, reject) => {
-		const onAbort = () => {
-			clearTimeout(timer);
-			reject(signal?.reason instanceof Error ? signal.reason : new Error("Timeout wrap-up restart aborted."));
-		};
-		const timer = setTimeout(() => {
-			signal?.removeEventListener("abort", onAbort);
-			resolve();
-		}, ms);
-		if (signal?.aborted) onAbort();
-		else signal?.addEventListener("abort", onAbort, { once: true });
-	});
 }
 
 function rememberTail(current: string | undefined, chunk: Buffer | string): string {
@@ -151,7 +132,7 @@ async function getWrapUpLaunchParts(running: RunningSubagent, signal?: AbortSign
 /** Replace the killed generation with a report-only continuation of the same session. */
 export async function restartSubagentForTimeoutWrapUp(
 	running: RunningSubagent,
-	runtime: TimeoutWrapUpRuntime,
+	_runtime: TimeoutWrapUpRuntime,
 	signal?: AbortSignal,
 ): Promise<void> {
 	disposeSubagentLaunchCapsule(running); // Previous generation has already been stopped.
@@ -196,20 +177,16 @@ export async function restartSubagentForTimeoutWrapUp(
 	if (metadata.muxBackend && metadata.muxBackend !== backend && (metadata.muxBackend === "rex" || backend === "rex")) {
 		throw new Error(`Cannot restart ${metadata.muxBackend} child in ${backend ?? "unknown"} context`);
 	}
-	const rexTarget = backend === "rex" ? requireRexCaller() : undefined;
-	if (metadata.rexSessionId && metadata.rexSessionId !== rexTarget?.sessionId) {
+	requireMuxBackend(backend);
+	const rexTarget = requireRexCaller();
+	if (metadata.rexSessionId && metadata.rexSessionId !== rexTarget.sessionId) {
 		throw new Error("Cannot restart Rex child in a different Rex session");
 	}
-	if (rexTarget) launch.env.PI_SUBAGENT_INITIAL_TITLE = metadata.sessionTitle ?? running.title ?? running.name;
+	launch.env.PI_SUBAGENT_INITIAL_TITLE = metadata.sessionTitle ?? running.title ?? running.name;
 	throwIfAborted(signal);
 	let surface: string | undefined;
 	let disposeCapsule: (() => void) | undefined;
 	try {
-		if (!rexTarget) {
-			surface = await createSurface(metadata.sessionTitle ?? running.title ?? running.name);
-			running.surface = surface;
-			throwIfAborted(signal);
-		}
 		const doneSentinelFile = getDoneSentinelFile(running.sessionFile, `${running.id}-wrap-up`);
 		const piArgs = buildResumePiArgs(running.sessionFile, "interactive");
 		piArgs.push(...launch.args);
@@ -220,29 +197,22 @@ export async function restartSubagentForTimeoutWrapUp(
 			launch.cwd ?? process.cwd(),
 		);
 		piArgs.push(`@${taskPath}`);
-		if (surface) launch.env.PI_SUBAGENT_SURFACE = surface;
-		const { command, argv, dispose } = buildInteractiveShellCommand({
+		const { argv, dispose } = buildInteractiveShellCommand({
 			cwd: launch.cwd ?? undefined,
 			piArgs,
 			envOverrides: launch.env,
 			denyEnv: metadata.denyEnv,
 			doneSentinelFile,
-			...(rexTarget ? { rexParent: rexTarget } : {}),
+			rexParent: rexTarget,
 		});
 		disposeCapsule = dispose;
 		running.disposeLaunchCapsule = dispose;
-		if (rexTarget) {
-			surface = createRexCommandSurface(metadata.sessionTitle ?? running.title ?? running.name, argv, launch.cwd ?? process.cwd(), {
-				policy: metadata.rexPlacementPolicy,
-			});
-			running.surface = surface;
-			running.rexTarget = rexChildTarget(rexTarget, surface);
-			throwIfAborted(signal);
-		} else {
-			await waitForDelay(runtime.getShellReadyDelayMs(), signal);
-			throwIfAborted(signal);
-			sendShellCommand(surface!, command);
-		}
+		surface = createRexCommandSurface(metadata.sessionTitle ?? running.title ?? running.name, argv, launch.cwd ?? process.cwd(), {
+			policy: metadata.rexPlacementPolicy,
+		});
+		running.surface = surface;
+		running.rexTarget = rexChildTarget(rexTarget, surface);
+		throwIfAborted(signal);
 		running.doneSentinelFile = doneSentinelFile;
 		refreshRexChildRecord(running);
 	} catch (error) {

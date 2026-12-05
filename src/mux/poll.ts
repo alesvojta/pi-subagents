@@ -1,8 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
 import { clearSubagentExitSidecar, getSubagentExitSidecarPath } from "../session/exit-sidecar.ts";
-import { getInteractiveProcessFile } from "../session/interactive-process.ts";
-import { readScreenAsync } from "./io.ts";
-import { getMuxBackend } from "./core.ts";
 import { waitForRexExit, type RexChildTarget } from "./rex.ts";
 
 export interface PollResult {
@@ -99,152 +96,46 @@ export function consumeSubagentExitSignal(sessionFile: string): PollResult | nul
 	}
 }
 
-async function waitForNextPoll(interval: number, signal: AbortSignal) {
-	await new Promise<void>((resolve, reject) => {
-		if (signal.aborted) return reject(new Error("Aborted"));
-		const timer = setTimeout(() => {
-			signal.removeEventListener("abort", onAbort);
-			resolve();
-		}, interval);
-		function onAbort() {
-			clearTimeout(timer);
-			reject(new Error("Aborted"));
-		}
-		signal.addEventListener("abort", onAbort, { once: true });
-	});
-}
-
-function hasErrorCode(error: unknown, code: string): boolean {
-	return typeof error === "object" && error !== null && "code" in error && error.code === code;
-}
-
-function readDoneSentinel(doneSentinelFile: string): PollResult | null {
-	if (!existsSync(doneSentinelFile)) return null;
-	let fileText: string;
-	try {
-		fileText = readFileSync(doneSentinelFile, "utf8");
-	} catch (error) {
-		if (hasErrorCode(error, "ENOENT")) return null;
-		throw error;
-	}
-	const fileMatch = fileText.match(/__SUBAGENT_DONE_(\d+)__/);
-	return fileMatch ? { reason: "sentinel", exitCode: parseInt(fileMatch[1], 10) } : null;
-}
-
-function readInteractiveProcessId(processIdFile: string): number | null {
-	if (!existsSync(processIdFile)) return null;
-	try {
-		const pid = Number(readFileSync(processIdFile, "utf8").trim());
-		return Number.isInteger(pid) && pid > 0 ? pid : null;
-	} catch (error) {
-		if (hasErrorCode(error, "ENOENT")) return null;
-		throw error;
-	}
-}
-
-function hasInteractiveProcessExited(doneSentinelFile: string): boolean {
-	const processIdFile = getInteractiveProcessFile(doneSentinelFile);
-	const pid = readInteractiveProcessId(processIdFile);
-	if (pid === null) return false;
-	try {
-		process.kill(pid, 0);
-		return false;
-	} catch (error) {
-		// Only ESRCH proves that the launcher is absent. Permission and unknown
-		// probe failures leave the child supervised.
-		if (!hasErrorCode(error, "ESRCH")) return false;
-		// Normal launcher completion removes the marker before the shell publishes
-		// its sentinel. Re-read it so that transition does not look abrupt.
-		return readInteractiveProcessId(processIdFile) === pid;
-	}
-}
-
 export async function pollForExit(
 	surface: string,
 	signal: AbortSignal,
 	options: {
 		interval: number;
 		sessionFile?: string;
-		doneSentinelFile?: string;
 		onTick?: (elapsed: number) => void;
 		rexTarget?: RexChildTarget;
 	},
 ): Promise<PollResult> {
 	const start = Date.now();
-	if (options.rexTarget || getMuxBackend() === "rex") {
-		if (signal.aborted) throw new Error("Aborted while waiting for subagent to finish");
-		const readOutcome = () => options.sessionFile ? consumeSubagentExitSignal(options.sessionFile) : null;
-		const ready = readOutcome();
-		if (ready) return ready;
-		const waiterAbort = new AbortController();
-		const waiter = waitForRexExit(surface, waiterAbort.signal, options.rexTarget).then(
-			(exitCode): PollResult => readOutcome() ?? { reason: "sentinel", exitCode },
-			(error): PollResult => { const outcome = readOutcome(); if (outcome) return outcome; throw error; },
-		);
-		let timer: ReturnType<typeof setInterval> | undefined;
-		let onAbort: () => void = () => {};
-		const sidecar = new Promise<PollResult>((resolve, reject) => {
-			onAbort = () => reject(new Error("Aborted while waiting for subagent to finish"));
-			signal.addEventListener("abort", onAbort, { once: true });
-			if (signal.aborted) onAbort();
-			timer = setInterval(() => {
-				try {
-					const outcome = readOutcome();
-					if (outcome) resolve(outcome);
-					else options.onTick?.(Math.floor((Date.now() - start) / 1000));
-				} catch (error) { reject(error); }
-			}, Math.max(1, options.interval));
-		});
-		try {
-			return await Promise.race([waiter, sidecar]);
-		} finally {
-			clearInterval(timer);
-			signal.removeEventListener("abort", onAbort);
-			waiterAbort.abort();
-			await waiter.catch(() => {});
-		}
-	}
-
-	while (true) {
-		if (signal.aborted) {
-			throw new Error("Aborted while waiting for subagent to finish");
-		}
-
-		if (options.sessionFile) {
-			const exitSignal = consumeSubagentExitSignal(options.sessionFile);
-			if (exitSignal) return exitSignal;
-		}
-
-		if (options.doneSentinelFile) {
-			const sentinel = readDoneSentinel(options.doneSentinelFile);
-			if (sentinel) return sentinel;
-			if (hasInteractiveProcessExited(options.doneSentinelFile)) {
-				return {
-					reason: "error",
-					exitCode: 1,
-					errorMessage: "Interactive child process exited without a completion signal.",
-				};
-			}
-		}
-
-		try {
-			const screen = await readScreenAsync(surface, 5);
-			const match = screen.match(/__SUBAGENT_DONE_(\d+)__/);
-			if (match) return { reason: "sentinel", exitCode: parseInt(match[1], 10) };
-		} catch {
-			if (options.sessionFile) {
-				const exitSignal = consumeSubagentExitSignal(options.sessionFile);
-				if (exitSignal) return exitSignal;
-			}
-			if (options.doneSentinelFile) {
-				const sentinel = readDoneSentinel(options.doneSentinelFile);
-				if (sentinel) return sentinel;
-			}
-			throw new Error("Failed to read subagent surface while polling for exit");
-		}
-
-		const elapsed = Math.floor((Date.now() - start) / 1000);
-		options.onTick?.(elapsed);
-		await waitForNextPoll(options.interval, signal);
+	if (signal.aborted) throw new Error("Aborted while waiting for subagent to finish");
+	const readOutcome = () => options.sessionFile ? consumeSubagentExitSignal(options.sessionFile) : null;
+	const ready = readOutcome();
+	if (ready) return ready;
+	const waiterAbort = new AbortController();
+	const waiter = waitForRexExit(surface, waiterAbort.signal, options.rexTarget).then(
+		(exitCode): PollResult => readOutcome() ?? { reason: "sentinel", exitCode },
+		(error): PollResult => { const outcome = readOutcome(); if (outcome) return outcome; throw error; },
+	);
+	let timer: ReturnType<typeof setInterval> | undefined;
+	let onAbort: () => void = () => {};
+	const sidecar = new Promise<PollResult>((resolve, reject) => {
+		onAbort = () => reject(new Error("Aborted while waiting for subagent to finish"));
+		signal.addEventListener("abort", onAbort, { once: true });
+		if (signal.aborted) onAbort();
+		timer = setInterval(() => {
+			try {
+				const outcome = readOutcome();
+				if (outcome) resolve(outcome);
+				else options.onTick?.(Math.floor((Date.now() - start) / 1000));
+			} catch (error) { reject(error); }
+		}, Math.max(1, options.interval));
+	});
+	try {
+		return await Promise.race([waiter, sidecar]);
+	} finally {
+		clearInterval(timer);
+		signal.removeEventListener("abort", onAbort);
+		waiterAbort.abort();
+		await waiter.catch(() => {});
 	}
 }

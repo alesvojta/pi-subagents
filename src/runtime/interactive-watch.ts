@@ -261,7 +261,6 @@ async function watchInteractiveGeneration(
 		const pollResult = await (runtime.pollForExit ?? pollForExit)(surface, signal, {
 			interval: 1000,
 			sessionFile,
-			doneSentinelFile: running.doneSentinelFile,
 			rexTarget: running.rexTarget,
 			onTick: updateStats,
 		});

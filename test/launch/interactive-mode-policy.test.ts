@@ -20,10 +20,9 @@ describe("interactive mode invalid-context policy", () => {
 		assert.equal(shouldUseBackgroundLaunch({}, { mode: "interactive", llmAsVerifier: true }, true), true);
 	});
 
-	it("rejects partial, mixed, stale, malformed, missing CLI and invalid explicit preference", () => {
+	it("rejects partial, stale, malformed, missing CLI and invalid explicit preference", () => {
 		for (const setup of [
 			() => { noMux();process.env.REX_BLOCK = "partial"; },
-			() => { useFakeRex();process.env.TMUX = "outer"; },
 			() => { useFakeRex().setState({ lookupFail: true }); },
 			() => { useFakeRex();process.env.REX_BLOCK = "focused"; },
 			() => { useFakeRex();process.env.PATH = createTestDir(); },

@@ -260,9 +260,8 @@ function getInteractiveLaunchRuntime(): InteractiveLaunchRuntime {
 export async function launchSubagent(
 	params: SubagentParamsInput,
 	ctx: SubagentLaunchContext,
-	options?: { surface?: string },
 ): Promise<RunningSubagent> {
-	const running = await launchInteractiveSubagent(params, ctx, getInteractiveLaunchRuntime(), options);
+	const running = await launchInteractiveSubagent(params, ctx, getInteractiveLaunchRuntime());
 	runningSubagents.set(running.id, running);
 	return running;
 }

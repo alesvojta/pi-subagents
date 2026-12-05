@@ -12,21 +12,16 @@ export {
 } from "../../src/auto-exit.ts";
 export {
 	closeSurface,
-	createSurface,
-	createSurfaceSplit,
 	exitStatusVar,
 	getMuxBackend,
 	isFishShell,
 	isMuxAvailable,
-	isTmuxAvailable,
 	muxSetupHint,
 	pollForExit,
 	readScreen,
 	readScreenAsync,
 	renameCurrentTab,
-	renameWorkspace,
 	sendCommand,
-	sendShellCommand,
 	shellEscape,
 } from "../../src/mux.ts";
 export {

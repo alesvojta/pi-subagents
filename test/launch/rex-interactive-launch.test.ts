@@ -9,7 +9,7 @@ import { restartSubagentForTimeoutWrapUp } from "../../src/runtime/timeout-wrap-
 import { disposeEnvCapsule } from "../../src/launch/env-capsule.ts";
 import { buildInteractiveShellCommand } from "../../src/launch/shell-command.ts";
 import { assert, describe, it, createTestDir, createSessionFile, SESSION_HEADER, MODEL_CHANGE, USER_MSG,
-	ASSISTANT_MSG, join, readFileSync, writeFileSync, writeExecutable, existsSync, readSubagentLaunchMetadataForTest } from "../support/index.ts";
+	ASSISTANT_MSG, join, readFileSync, writeFileSync, existsSync, readSubagentLaunchMetadataForTest } from "../support/index.ts";
 import { REX_CHILD, REX_PARENT, REX_SECOND_CHILD, REX_SESSION, useFakeRex } from "../support/rex.ts";
 import "../support/ambient-spawn-grant.ts";
 
@@ -80,8 +80,8 @@ describe("Rex interactive launch integration", () => {
 			assert.ok(data.args.includes(first.sessionFile));
 		} finally { await stopRunningSubagent(resumed); }
 		assert.equal(existsSync(capsule.path), false);
-		process.env.PI_SUBAGENT_MUX = "tmux";
-		await assert.rejects(resumeSubagentSession({ sessionFile: first.sessionFile }, resumeRuntime()), /Cannot resume rex child/);
+		delete process.env.REX_SESSION;delete process.env.REX_BLOCK;
+		await assert.rejects(resumeSubagentSession({ sessionFile: first.sessionFile }, resumeRuntime()), /Cannot resume rex child in unknown context/);
 	});
 
 	it("applies and persists the agent's Rex placement over the parent default", async () => {
@@ -113,8 +113,8 @@ describe("Rex interactive launch integration", () => {
 		const resumed = await resumeSubagentSession({ sessionFile: first.sessionFile, task: "Continue." }, resumeRuntime());
 		assert.equal(resumed.rexTarget?.sessionId, REX_SESSION);
 		disposeEnvCapsule(capsuleFrom(f.calls()).path);
-		process.env.PI_SUBAGENT_MUX = "tmux";
-		await assert.rejects(resumeSubagentSession({ sessionFile: first.sessionFile }, resumeRuntime()), /Cannot resume rex child/);
+		delete process.env.REX_SESSION;delete process.env.REX_BLOCK;
+		await assert.rejects(resumeSubagentSession({ sessionFile: first.sessionFile }, resumeRuntime()), /Cannot resume rex child in unknown context/);
 	});
 
 	it("refuses resuming a saved Rex child from another project session", async () => {
@@ -130,28 +130,20 @@ describe("Rex interactive launch integration", () => {
 		assert.equal(f.calls().filter((call) => call[1] === "split").length, before);
 	});
 
-	it("allows saved tmux resumes and timeout restarts in tmux but blocks entry into Rex", async () => {
+	it("blocks resuming a child saved under another backend in Rex", async () => {
 		const f = launchFixture();
 		const first = await launchInteractiveSubagent(params, f.ctx, runtime);
 		first.disposeLaunchCapsule?.();
 		const entries = readFileSync(first.sessionFile, "utf8").trim().split("\n").map((line) => JSON.parse(line));
 		for (const entry of entries) {
 			if (entry.customType === "pi-subagents_launch_metadata") {
-				entry.data.muxBackend = "tmux";delete entry.data.rexSessionId;
+				entry.data.muxBackend = "legacy-mux";delete entry.data.rexSessionId;
 			}
 		}
 		writeFileSync(first.sessionFile, entries.map((entry) => JSON.stringify(entry)).join("\n") + "\n");
-		await assert.rejects(resumeSubagentSession({ sessionFile: first.sessionFile }, resumeRuntime()), /Cannot resume tmux child in rex/);
-		delete process.env.REX_SESSION;delete process.env.REX_BLOCK;
-		process.env.PI_SUBAGENT_MUX = "tmux";process.env.TMUX = "fake";delete process.env.TMUX_PANE;
-		writeExecutable(f.dir, "tmux", "#!/bin/sh\nprintf '%%9\\n'\n");
-		const resumed = await resumeSubagentSession({ sessionFile: first.sessionFile }, { ...resumeRuntime(), getShellReadyDelayMs: () => 0 });
-		assert.equal(resumed.surface, "%9");
-		assert.equal(resumed.rexTarget, undefined);
-		resumed.timeoutWrapUp = { kind: "timeout", seconds: 10, threshold: 80 };
-		await restartSubagentForTimeoutWrapUp(resumed, { getShellReadyDelayMs: () => 0 });
-		assert.equal(resumed.surface, "%9");
-		await stopRunningSubagent(resumed);
+		const before = f.calls().filter((call) => call[1] === "split").length;
+		await assert.rejects(resumeSubagentSession({ sessionFile: first.sessionFile }, resumeRuntime()), /Cannot resume legacy-mux child in rex/);
+		assert.equal(f.calls().filter((call) => call[1] === "split").length, before);
 	});
 
 	it("runtime kill closes recorded child after parent block disappears", async () => {

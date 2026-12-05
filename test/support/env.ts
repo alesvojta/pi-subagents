@@ -2,8 +2,6 @@ import { afterEach, beforeEach } from "node:test";
 
 export const TRACKED_ENV_KEYS = [
 	"DEEPSEEK_API_KEY",
-	"FAKE_TMUX_GEOMETRY",
-	"FAKE_TMUX_LOG",
 	"REX_SESSION",
 	"REX_BLOCK",
 	"PATH",
@@ -27,11 +25,8 @@ export const TRACKED_ENV_KEYS = [
 	"PI_SUBAGENT_VF_MOCK_VERIFIER",
 	"PI_SUBAGENT_VF_RUN_DIR",
 	"PI_SUBAGENT_DISABLE_COORDINATOR_ONLY_TURN",
-	"PI_SUBAGENT_RENAME_TMUX_SESSION",
-	"PI_SUBAGENT_RENAME_TMUX_WINDOW",
 	"SHELL",
 	"TMUX",
-	"TMUX_PANE",
 ] as const;
 
 export const ORIGINAL_ENV = Object.fromEntries(TRACKED_ENV_KEYS.map((key) => [key, process.env[key]])) as Record<

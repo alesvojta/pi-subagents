@@ -20,10 +20,10 @@ import {
 	resetSubagentStateForTest,
 	setRunningSubagentForTest,
 	subagentsExtension,
-	writeExecutable,
 	writeFileSync,
 } from "../support/index.ts";
 import "../support/ambient-spawn-grant.ts";
+import { useFakeRex } from "../support/rex.ts";
 import { gitRun, setupVerifiedRunFixture } from "../support/verified-runs.ts";
 
 type LaunchRecord = {
@@ -95,25 +95,10 @@ function makeLaunchRuntime(
 	};
 }
 
-async function withFakeTmux<T>(available: boolean, run: () => Promise<T>): Promise<T> {
-	const dir = createTestDir();
-	if (available) writeExecutable(dir, "tmux", "#!/bin/sh\nexit 0\n");
-	const savedPath = process.env.PATH;
-	const savedMux = process.env.PI_SUBAGENT_MUX;
-	const savedTmux = process.env.TMUX;
-	process.env.PATH = available ? `${dir}:${savedPath ?? ""}` : dir;
-	process.env.PI_SUBAGENT_MUX = "tmux";
-	process.env.TMUX = "fake-tmux";
-	try {
-		return await run();
-	} finally {
-		if (savedPath === undefined) delete process.env.PATH;
-		else process.env.PATH = savedPath;
-		if (savedMux === undefined) delete process.env.PI_SUBAGENT_MUX;
-		else process.env.PI_SUBAGENT_MUX = savedMux;
-		if (savedTmux === undefined) delete process.env.TMUX;
-		else process.env.TMUX = savedTmux;
-	}
+async function withRexCaller<T>(available: boolean, run: () => Promise<T>): Promise<T> {
+	const rex = useFakeRex();
+	if (!available) rex.setState({ lookupFail: true });
+	return run();
 }
 
 function registerCoreTool(runtime: SubagentToolRuntime) {
@@ -138,7 +123,7 @@ describe("coordinator-turn launch hardening", () => {
 	afterEach(() => resetSubagentStateForTest());
 
 	it("separates explicit background, verifier, UI, and mux launch causes", async () => {
-		await withFakeTmux(true, async () => {
+		await withRexCaller(true, async () => {
 			assert.equal(shouldUseBackgroundLaunch({ background: false }, { mode: "background" }, true), false);
 			assert.equal(shouldUseBackgroundLaunch({ background: true }, { mode: "interactive" }, true), true);
 			assert.equal(
@@ -148,7 +133,7 @@ describe("coordinator-turn launch hardening", () => {
 			assert.equal(shouldUseBackgroundLaunch({}, { mode: "interactive" }, true), false);
 			assert.equal(shouldUseBackgroundLaunch({}, { mode: "interactive" }, false), true);
 		});
-		await withFakeTmux(false, async () => {
+		await withRexCaller(false, async () => {
 			assert.throws(() => shouldUseBackgroundLaunch({}, { mode: "interactive" }, true), /no background fallback/);
 		});
 	});
@@ -196,7 +181,7 @@ describe("coordinator-turn launch hardening", () => {
 			sessionManager: { getSessionFile: () => "/tmp/parent.jsonl", getSessionId: () => "parent" },
 		};
 
-		await withFakeTmux(true, async () => {
+		await withRexCaller(true, async () => {
 			const result = (await tool.execute(
 				"interactive-call",
 				{ agent: "ui-child", name: "ui-child", title: "UI child", task: "Use the pane" },
@@ -217,14 +202,14 @@ describe("coordinator-turn launch hardening", () => {
 		const unavailableRecords: LaunchRecord[] = [];
 		const unavailableWatchKinds: Array<"background" | "interactive"> = [];
 		const unavailableTool = registerCoreTool(makeLaunchRuntime(defs, unavailableRecords, unavailableWatchKinds));
-		await withFakeTmux(false, async () => {
+		await withRexCaller(false, async () => {
 			await assert.rejects(unavailableTool.execute(
 				"invalid-context", { agent: "ui-child", name: "ui-child", title: "Invalid context", task: "Do not launch" },
 				undefined, undefined, context,
 			), /no background fallback/);
 			assert.equal(unavailableRecords.length, 0);
-			delete process.env.PI_SUBAGENT_MUX;
-			delete process.env.TMUX;
+			delete process.env.REX_BLOCK;
+			delete process.env.REX_SESSION;
 			const result = (await unavailableTool.execute(
 				"fallback-call",
 				{ agent: "ui-child", name: "ui-child", title: "Fallback child", task: "Use the background fallback" },

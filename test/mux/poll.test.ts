@@ -1,215 +1,68 @@
-import fs from "node:fs";
-import { spawn } from "node:child_process";
-import { once } from "node:events";
-import { syncBuiltinESMExports } from "node:module";
 import { join } from "node:path";
 import { __pollForExitTest__, pollForExit } from "../../src/mux/poll.ts";
-import {
-	assert,
-	createTestDir,
-	describe,
-	existsSync,
-	it,
-	ORIGINAL_ENV,
-	rmSync,
-	writeExecutable,
-	writeFileSync,
-} from "../support/index.ts";
-
-function configureFakeTmux(dir: string): void {
-	writeExecutable(
-		dir,
-		"tmux",
-		`#!/bin/sh
-if [ "$1" = "capture-pane" ]; then printf '__SUBAGENT_DONE_0__\n'; fi
-`,
-	);
-	process.env.PATH = `${dir}:${ORIGINAL_ENV.PATH ?? ""}`;
-	process.env.PI_SUBAGENT_MUX = "tmux";
-	process.env.TMUX = "fake-tmux-socket";
-}
+import { assert, createTestDir, describe, existsSync, it, rmSync, writeFileSync } from "../support/index.ts";
+import { REX_CHILD, useFakeRex } from "../support/rex.ts";
 
 describe("pollForExit", () => {
-	it("does not fail when the PID marker is removed between existence check and read", async () => {
-		const dir = createTestDir();
-		const doneSentinelFile = join(dir, "done.txt");
-		const processIdFile = `${doneSentinelFile}.pid`;
-		configureFakeTmux(dir);
-		writeFileSync(processIdFile, `${process.pid}\n`);
-
-		const originalExistsSync = fs.existsSync;
-		let removed = false;
-		fs.existsSync = (path: Parameters<typeof fs.existsSync>[0]) => {
-			const exists = originalExistsSync(path);
-			if (!removed && exists && path === processIdFile) {
-				removed = true;
-				rmSync(processIdFile, { force: true });
-			}
-			return exists;
-		};
-		syncBuiltinESMExports();
-
-		try {
-			const result = await pollForExit("%pid-removal-race", new AbortController().signal, {
-				interval: 10,
-				doneSentinelFile,
-			});
-			assert.deepEqual(result, { reason: "sentinel", exitCode: 0 });
-		} finally {
-			fs.existsSync = originalExistsSync;
-			syncBuiltinESMExports();
-			rmSync(dir, { recursive: true, force: true });
-		}
-	});
-
-	it("does not treat a normal launcher unlink after PID read as abrupt death", async () => {
-		const dir = createTestDir();
-		const doneSentinelFile = join(dir, "done.txt");
-		const processIdFile = `${doneSentinelFile}.pid`;
-		const pid = 42_424_242;
-		configureFakeTmux(dir);
-		writeFileSync(processIdFile, `${pid}\n`);
-
-		const originalKill = process.kill;
-		process.kill = (candidatePid: Parameters<typeof process.kill>[0], signal?: Parameters<typeof process.kill>[1]) => {
-			if (candidatePid === pid && signal === 0) {
-				rmSync(processIdFile, { force: true });
-				throw Object.assign(new Error("No such process"), { code: "ESRCH" });
-			}
-			return originalKill(candidatePid, signal);
-		};
-
-		try {
-			const result = await pollForExit("%pid-exit-race", new AbortController().signal, {
-				interval: 10,
-				doneSentinelFile,
-			});
-			assert.deepEqual(result, { reason: "sentinel", exitCode: 0 });
-		} finally {
-			process.kill = originalKill;
-			rmSync(dir, { recursive: true, force: true });
-		}
-	});
-
-	it("reports a child process that died without publishing a completion signal", async () => {
-		const dir = createTestDir();
-		const doneSentinelFile = join(dir, "done.txt");
-		writeExecutable(
-			dir,
-			"tmux",
-			`#!/bin/sh
-if [ "$1" = "capture-pane" ]; then printf 'clean pane output\\n'; fi
-`,
-		);
-		process.env.PATH = `${dir}:${ORIGINAL_ENV.PATH}`;
-		process.env.PI_SUBAGENT_MUX = "tmux";
-		process.env.TMUX = "fake-tmux-socket";
-
-		const child = spawn(process.execPath, ["-e", "process.exit(23)"]);
-		await once(child, "exit");
-		writeFileSync(`${doneSentinelFile}.pid`, `${child.pid}\n`);
-		const controller = new AbortController();
-		const abortTimer = setTimeout(() => controller.abort(), 250);
-		try {
-			const result = await pollForExit("%dead-child", controller.signal, {
-				interval: 10,
-				doneSentinelFile,
-			});
-			assert.deepEqual(result, {
-				reason: "error",
-				exitCode: 1,
-				errorMessage: "Interactive child process exited without a completion signal.",
-			});
-		} finally {
-			clearTimeout(abortTimer);
-			rmSync(dir, { recursive: true, force: true });
-		}
-	});
-
-	it("keeps supervising a live process marker", async () => {
-		const dir = createTestDir();
-		const doneSentinelFile = join(dir, "done.txt");
-		configureFakeTmux(dir);
-		writeFileSync(`${doneSentinelFile}.pid`, `${process.pid}\n`);
-
-		try {
-			const result = await pollForExit("%live-child", new AbortController().signal, {
-				interval: 10,
-				doneSentinelFile,
-			});
-			assert.deepEqual(result, { reason: "sentinel", exitCode: 0 });
-		} finally {
-			rmSync(dir, { recursive: true, force: true });
-		}
-	});
-
-	for (const probe of [
-		{ name: "EPERM", error: () => Object.assign(new Error("permission denied"), { code: "EPERM" }) },
-		{ name: "an unknown error", error: () => new Error("liveness probe unavailable") },
-	]) {
-		it(`keeps supervising when the process probe returns ${probe.name}`, async () => {
-			const dir = createTestDir();
-			const doneSentinelFile = join(dir, "done.txt");
-			const pid = 42_424_243;
-			configureFakeTmux(dir);
-			writeFileSync(`${doneSentinelFile}.pid`, `${pid}\n`);
-
-			const originalKill = process.kill;
-			process.kill = (candidatePid: Parameters<typeof process.kill>[0], signal?: Parameters<typeof process.kill>[1]) => {
-				if (candidatePid === pid && signal === 0) throw probe.error();
-				return originalKill(candidatePid, signal);
-			};
-
-			try {
-				const result = await pollForExit(`%probe-${probe.name}`, new AbortController().signal, {
-					interval: 10,
-					doneSentinelFile,
-				});
-				assert.deepEqual(result, { reason: "sentinel", exitCode: 0 });
-			} finally {
-				process.kill = originalKill;
-				rmSync(dir, { recursive: true, force: true });
-			}
-		});
-	}
-
-	it("keeps the session exit sidecar ahead of sentinel and PID signals", async () => {
+	it("returns a done result from the session exit sidecar", async () => {
 		const dir = createTestDir();
 		const sessionFile = join(dir, "child.jsonl");
-		const doneSentinelFile = join(dir, "done.txt");
 		writeFileSync(sessionFile, "");
 		writeFileSync(`${sessionFile}.exit`, JSON.stringify({ type: "done" }));
-		writeFileSync(doneSentinelFile, "__SUBAGENT_DONE_7__\n");
-		writeFileSync(`${doneSentinelFile}.pid`, "42424244\n");
 
 		try {
-			const result = await pollForExit("%sidecar-priority", new AbortController().signal, {
+			const result = await pollForExit("ignored", new AbortController().signal, {
 				interval: 10,
 				sessionFile,
-				doneSentinelFile,
 			});
-			assert.deepEqual(result, { reason: "done", exitCode: 0 });
+			assert.equal(result.reason, "done");
+			assert.equal(result.exitCode, 0);
 			assert.equal(existsSync(`${sessionFile}.exit`), false);
 		} finally {
 			rmSync(dir, { recursive: true, force: true });
 		}
 	});
 
-	it("keeps the done sentinel ahead of a dead PID marker", async () => {
+	it("returns a ping result from the session exit sidecar", async () => {
 		const dir = createTestDir();
-		const doneSentinelFile = join(dir, "done.txt");
-		writeFileSync(doneSentinelFile, "__SUBAGENT_DONE_7__\n");
-		writeFileSync(`${doneSentinelFile}.pid`, "42424245\n");
+		const sessionFile = join(dir, "child.jsonl");
+		writeFileSync(sessionFile, "");
+		writeFileSync(
+			`${sessionFile}.exit`,
+			JSON.stringify({
+				type: "ping",
+				name: "Ping Child",
+				message: "Need input",
+			}),
+		);
 
 		try {
-			const result = await pollForExit("%sentinel-priority", new AbortController().signal, {
+			const result = await pollForExit("ignored", new AbortController().signal, {
 				interval: 10,
-				doneSentinelFile,
+				sessionFile,
 			});
-			assert.deepEqual(result, { reason: "sentinel", exitCode: 7 });
+			assert.equal(result.reason, "ping");
+			assert.equal(result.exitCode, 0);
+			assert.deepEqual(result.ping, {
+				name: "Ping Child",
+				message: "Need input",
+			});
+			assert.equal(existsSync(`${sessionFile}.exit`), false);
 		} finally {
 			rmSync(dir, { recursive: true, force: true });
 		}
+	});
+
+	it("keeps the session exit sidecar ahead of the Rex block exit status", async () => {
+		const f = useFakeRex();
+		f.setState({ lastExit: { [REX_CHILD]: { exit_code: 42 } } });
+		const sessionFile = join(f.dir, "child.jsonl");
+		writeFileSync(sessionFile, "");
+		writeFileSync(`${sessionFile}.exit`, JSON.stringify({ type: "done" }));
+
+		const result = await pollForExit(REX_CHILD, new AbortController().signal, { interval: 10, sessionFile });
+		assert.deepEqual(result, { reason: "done", exitCode: 0 });
+		assert.equal(existsSync(`${sessionFile}.exit`), false);
 	});
 });
 

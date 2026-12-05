@@ -13,15 +13,15 @@ describe("mux runtime probe", () => {
 			},
 		});
 
-		assert.equal(probe.hasCommand("tmux"), false);
-		assert.equal(probe.hasCommand("tmux"), false);
+		assert.equal(probe.hasCommand("rex"), false);
+		assert.equal(probe.hasCommand("rex"), false);
 		path = "/second";
-		assert.equal(probe.hasCommand("tmux"), true);
-		assert.equal(probe.hasCommand("tmux"), true);
+		assert.equal(probe.hasCommand("rex"), true);
+		assert.equal(probe.hasCommand("rex"), true);
 
 		assert.deepEqual(calls, [
-			{ command: "tmux", path: "/first" },
-			{ command: "tmux", path: "/second" },
+			{ command: "rex", path: "/first" },
+			{ command: "rex", path: "/second" },
 		]);
 	});
 });

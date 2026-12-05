@@ -2,7 +2,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { getSubagentDisplayTitle, isSetTabTitleToolEnabled } from "../agents/titles.ts";
 import { createRexCommandSurface, requireRexCaller, rexChildTarget } from "../mux/rex.ts";
-import { createSurface, getMuxBackend, sendShellCommand } from "../mux.ts";
+import { requireMuxBackend } from "../mux.ts";
 import { clearSubagentExitSidecar } from "../session/exit-sidecar.ts";
 import { buildPiPromptArgs, getDoneSentinelFile } from "../session/session-files.ts";
 import { getSubagentToolLaunchArgs } from "../tools/policy.ts";
@@ -46,7 +46,6 @@ export async function launchInteractiveSubagent(
 	params: SubagentParamsInput,
 	ctx: SubagentLaunchContext,
 	runtime: InteractiveLaunchRuntime,
-	options?: { surface?: string },
 ): Promise<RunningSubagent> {
 	const id = Math.random().toString(16).slice(2, 10);
 	const launch = await coordinateSubagentLaunch(params, ctx, {
@@ -66,7 +65,6 @@ export async function launchInteractiveSubagent(
 	});
 	resolveRuntimeExecutable(); // Fail before creating a pane or writing a private capsule.
 	getPiInvocation([]);
-	const surfacePreCreated = !!options?.surface;
 	const surfaceName = prepared.sessionTitle ?? params.name;
 	const doneSentinelFile = getDoneSentinelFile(prepared.subagentSessionFile, id);
 	const modeHint = prepared.agentDefs?.autoExit
@@ -135,14 +133,11 @@ export async function launchInteractiveSubagent(
 	}
 
 	const startTime = Date.now();
-	const backend = getMuxBackend();
-	const rexTarget = backend === "rex" ? requireRexCaller() : undefined;
-	if (rexTarget && surfacePreCreated) throw new Error("Rex launches require a new native command block, not a pre-created shell");
-	const ordinarySurface = rexTarget ? undefined : (options?.surface ?? (await createSurface(surfaceName)));
+	requireMuxBackend();
+	const rexTarget = requireRexCaller();
 	const envVars = {
 		...launch.envVars,
-		...(rexTarget ? { PI_SUBAGENT_INITIAL_TITLE: surfaceName } : {}),
-		...(ordinarySurface ? { PI_SUBAGENT_SURFACE: ordinarySurface } : {}),
+		PI_SUBAGENT_INITIAL_TITLE: surfaceName,
 		// The child receives the parent's clock, not its own: pane startup time
 		// belongs to the same deadline the watcher enforces.
 		...(prepared.agentDefs?.timeout || prepared.agentDefs?.idleTimeout
@@ -163,30 +158,24 @@ export async function launchInteractiveSubagent(
 
 	const { launchEntryCount } = launch;
 	clearSubagentExitSidecar(prepared.subagentSessionFile);
-	const { command, argv, capsulePath, dispose } = buildInteractiveShellCommand({
+	const { argv, capsulePath, dispose } = buildInteractiveShellCommand({
 		cwd: launch.forcedCwd ?? prepared.runtimePaths.effectiveCwd ?? undefined,
 		piArgs,
 		envOverrides: envVars,
 		denyEnv: prepared.agentDefs?.denyEnv,
 		doneSentinelFile,
-		...(rexTarget ? { rexParent: rexTarget } : {}),
+		rexParent: rexTarget,
 	});
 	let surface: string;
 	try {
-		surface = rexTarget
-			? createRexCommandSurface(surfaceName, argv, launch.forcedCwd ?? prepared.runtimePaths.effectiveCwd ?? ctx.cwd, {
-				policy: launch.launchMetadata.rexPlacementPolicy,
-			})
-			: ordinarySurface!;
+		surface = createRexCommandSurface(surfaceName, argv, launch.forcedCwd ?? prepared.runtimePaths.effectiveCwd ?? ctx.cwd, {
+			policy: launch.launchMetadata.rexPlacementPolicy,
+		});
 		traceSubagentLaunch("interactive.surface", {
 			id,
 			name: params.name,
 			surface,
-			surfacePreCreated,
 		});
-		if (!surfacePreCreated && !rexTarget) {
-			await new Promise<void>((resolve) => setTimeout(resolve, runtime.getShellReadyDelayMs()));
-		}
 		traceSubagentLaunch("interactive.send", {
 			id,
 			name: params.name,
@@ -197,9 +186,8 @@ export async function launchInteractiveSubagent(
 			capsulePath,
 			envKeys: Object.keys(envVars).sort(),
 		});
-		if (!rexTarget) sendShellCommand(surface, command);
 	} catch (error) {
-		// The pane never received the command, so nothing will consume the
+		// The block never started the runner, so nothing will consume the
 		// capsule. Delete it rather than leaving credentials on disk.
 		dispose();
 		throw error;
@@ -229,6 +217,6 @@ export async function launchInteractiveSubagent(
 		launchMetadata: launch.launchMetadata,
 		doneSentinelFile,
 		disposeLaunchCapsule: dispose,
-		rexTarget: rexTarget ? rexChildTarget(rexTarget, surface) : undefined,
+		rexTarget: rexChildTarget(rexTarget, surface),
 	};
 }

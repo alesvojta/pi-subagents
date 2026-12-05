@@ -3,8 +3,8 @@ export {
 	getMuxBackend,
 	isFishShell,
 	isMuxAvailable,
-	isTmuxAvailable,
 	muxSetupHint,
+	requireMuxBackend,
 	shellEscape,
 } from "./mux/core.ts";
 export {
@@ -13,14 +13,8 @@ export {
 	readScreen,
 	readScreenAsync,
 	sendCommand,
-	sendShellCommand,
 } from "./mux/io.ts";
 export { createRexCommandSurface, requireRexCaller, rexChildTarget, type RexChildTarget } from "./mux/rex.ts";
 export { resolveRexPlacementPolicy } from "./mux/rex-placement.ts";
 export { consumeSubagentExitSignal, pollForExit } from "./mux/poll.ts";
-export {
-	createSurface,
-	createSurfaceSplit,
-	renameCurrentTab,
-	renameWorkspace,
-} from "./mux/surfaces.ts";
+export { renameCurrentTab } from "./mux/surfaces.ts";
