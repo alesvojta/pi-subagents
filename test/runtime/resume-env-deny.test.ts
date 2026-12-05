@@ -1,6 +1,8 @@
 import { mkdirSync, readdirSync, rmSync } from "node:fs";
+import { disposeEnvCapsule } from "../../src/launch/env-capsule.ts";
 import { resumeSubagentSession } from "../../src/runtime/resume-service.ts";
 import { readSubagentLaunchMetadataEntries } from "../../src/session/session-files.ts";
+import type { RunningSubagent } from "../../src/types.ts";
 import {
 	assert,
 	createTestDir,
@@ -14,6 +16,7 @@ import {
 	writeSubagentLaunchMetadataEntryForTest,
 } from "../support/index.ts";
 import "../support/ambient-spawn-grant.ts";
+import { lastRexLaunch, REX_SESSION, useFakeRex } from "../support/rex.ts";
 
 async function readNonEmptyFileEventually(path: string): Promise<string> {
 	let lastText = "";
@@ -25,6 +28,32 @@ async function readNonEmptyFileEventually(path: string): Promise<string> {
 		await new Promise((resolve) => setTimeout(resolve, 10));
 	}
 	throw new Error(`Timed out waiting for ${path}; last content: ${lastText}`);
+}
+
+const quietResult = async () => ({ name: "", task: "", summary: "", exitCode: 0, elapsed: 0 });
+const resumeRuntime = () => ({
+	isMuxAvailable: () => true,
+	getShellReadyDelayMs: () => 0,
+	watchBackgroundSubagent: quietResult,
+	watchSubagent: quietResult,
+	getWatcherSignal: (_running: unknown, controller: AbortController) => controller.signal,
+	startWidgetRefresh: () => {},
+	getContextWindow: () => undefined,
+	runningSubagents: new Map<string, RunningSubagent>(),
+});
+
+/** A saved interactive Rex child, ready for `subagent_resume` from the fake Rex parent block. */
+async function writeRexChildSession(dir: string, extra: Record<string, unknown> = {}): Promise<string> {
+	const sessionFile = join(dir, "child.jsonl");
+	writeFileSync(sessionFile, `${JSON.stringify({ type: "session", version: 3, id: "child-session",
+		timestamp: new Date().toISOString(), cwd: dir })}\n`);
+	await writeSubagentLaunchMetadataEntryForTest(sessionFile, {
+		version: 1, timestamp: new Date().toISOString(), name: "resume-child", agent: "scout", mode: "interactive",
+		sessionMode: "fork", parentClosePolicy: "terminate", async: true, denyTools: [], noContextFiles: false,
+		noSession: false, agentConfigDir: dir, cwd: dir, boundarySystemPrompt: false,
+		muxBackend: "rex", rexSessionId: REX_SESSION, ...extra,
+	});
+	return sessionFile;
 }
 
 describe("subagent_resume env filtering", () => {
@@ -388,5 +417,50 @@ esac
 			if (originalCapsuleDir === undefined) delete process.env.PI_SUBAGENT_ENV_CAPSULE_DIR;
 			else process.env.PI_SUBAGENT_ENV_CAPSULE_DIR = originalCapsuleDir;
 		}
+	});
+
+	it("applies persisted deny-env to interactive Rex resumes", async () => {
+		const rex = useFakeRex();
+		const dir = createTestDir();
+		process.env.PI_ARTIFACT_PROJECT_ROOT = join(dir, "artifacts");
+		process.env.RESUME_TEST_AGENT_DENY = "agent-denied";
+		process.env.RESUME_TEST_KEEP = "kept";
+		try {
+			const sessionFile = await writeRexChildSession(dir, { denyEnv: "RESUME_TEST_AGENT_DENY, RESUME_TEST_MISSING_*" });
+			const running = await resumeSubagentSession({ sessionFile, task: "Interactive deny-env probe." }, resumeRuntime());
+			try {
+				assert.equal(running.autoExit, true, "interactive resumes default auto-exit to true when metadata omits it");
+				assert.equal(running.launchMetadata?.autoExit, undefined,
+					"interactive resumes must not persist a synthesized auto-exit override");
+				const capsule = JSON.parse(readFileSync(lastRexLaunch(rex.calls()).capsulePath, "utf8"));
+				assert.equal(capsule.parentEnv.RESUME_TEST_AGENT_DENY, undefined, "persisted deny-env must filter the resumed child env");
+				assert.equal(capsule.parentEnv.RESUME_TEST_KEEP, "kept", "non-denied env must still flow");
+				assert.equal(capsule.overrides.PI_SUBAGENT_NAME, "resume-child", "controlled overrides must survive");
+			} finally {
+				running.disposeLaunchCapsule?.();
+			}
+		} finally {
+			delete process.env.RESUME_TEST_AGENT_DENY;
+			delete process.env.RESUME_TEST_KEEP;
+		}
+	});
+
+	it("deletes the capsule when an interactive Rex resume cannot create its block", async () => {
+		const rex = useFakeRex();
+		const dir = createTestDir();
+		process.env.PI_ARTIFACT_PROJECT_ROOT = join(dir, "artifacts");
+		const root = process.env.PI_SUBAGENT_ENV_CAPSULE_DIR ?? assert.fail("the test capsule root is not set");
+		const before = new Set(readdirSync(root));
+		const sessionFile = await writeRexChildSession(dir, { autoExit: true });
+		rex.setState({ splitFail: true, windowFail: true });
+		const runningSubagents = new Map<string, RunningSubagent>();
+		await assert.rejects(resumeSubagentSession({ sessionFile, task: "Failure probe." },
+			{ ...resumeRuntime(), runningSubagents }), /Command failed|rex/i);
+		const creation = lastRexLaunch(rex.calls()).argv;
+		const leftover = readdirSync(root).filter((name) => !before.has(name));
+		for (const name of leftover) disposeEnvCapsule(join(root, name));
+		assert.equal(creation.length, 3, "the failed creation must still have received a capsule to dispose");
+		assert.deepEqual(leftover, [], "an unconsumed capsule must not survive a failed Rex resume");
+		assert.equal(runningSubagents.size, 0, "a failed resume must not register a running child");
 	});
 });

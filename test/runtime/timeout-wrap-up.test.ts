@@ -16,6 +16,7 @@ import {
 	writeExecutable,
 	writeFileSync,
 } from "../support/index.ts";
+import { lastRexLaunch, REX_CHILD, REX_SESSION, useFakeRex } from "../support/rex.ts";
 
 const savedPiCommand = process.env.PI_SUBAGENT_PI_COMMAND;
 
@@ -77,6 +78,17 @@ function makeRunning(dir: string, sessionFile: string): RunningSubagent {
 		modelRef: "test/model:off",
 		launchMetadata: makeMetadata(dir),
 	};
+}
+
+/** An interactive child that Rex launched in the fake parent session and that must now restart for wrap-up. */
+function makeRexRunning(dir: string, extra: Partial<PersistedSubagentLaunchMetadata> = {}): RunningSubagent {
+	const sessionFile = join(dir, "rex-child.jsonl");
+	writeFileSync(sessionFile,
+		`${JSON.stringify({ type: "session", version: 3, id: "child", timestamp: new Date().toISOString(), cwd: dir })}\n`);
+	const running = makeRunning(dir, sessionFile);
+	running.mode = "interactive";
+	running.launchMetadata = { ...makeMetadata(dir), mode: "interactive", muxBackend: "rex", rexSessionId: REX_SESSION, ...extra };
+	return running;
 }
 
 describe("timeout wrap-up restart", () => {
@@ -263,6 +275,51 @@ esac
 			if (originalCapsuleDir === undefined) delete process.env.PI_SUBAGENT_ENV_CAPSULE_DIR;
 			else process.env.PI_SUBAGENT_ENV_CAPSULE_DIR = originalCapsuleDir;
 			rmSync(capsuleRoot, { recursive: true, force: true });
+		}
+	});
+
+	it("closes the Rex block when wrap-up restart fails after the block was created", async () => {
+		const rex = useFakeRex();
+		const dir = createTestDir();
+		process.env.PI_ARTIFACT_PROJECT_ROOT = join(dir, "artifacts");
+		const root = process.env.PI_SUBAGENT_ENV_CAPSULE_DIR ?? assert.fail("the test capsule root is not set");
+		const before = new Set(readdirSync(root));
+		const running = makeRexRunning(dir);
+		// Rex creates the block and starts the runner in one call, so the only failure left after
+		// creation is the restart being cancelled. Cancel as soon as the block exists.
+		const created = () => rex.calls().some((call) => call[1] === "split" || (call[1] === "window" && call[2] === "new"));
+		const signal = { get aborted() { return created(); }, reason: new Error("wrap-up cancelled after block creation") };
+
+		await assert.rejects(restartSubagentForTimeoutWrapUp(running, { getShellReadyDelayMs: () => 0 }, signal as AbortSignal),
+			/cancelled after block creation/);
+
+		const closed = JSON.parse(readFileSync(rex.state, "utf8")).closeCalls ?? [];
+		assert.deepEqual(closed.map(([block]: string[]) => block), [REX_CHILD], "a created wrap-up block must be closed on launch failure");
+		assert.equal(running.surface, undefined);
+		assert.equal(running.rexTarget, undefined);
+		assert.equal(running.timeoutKillFailed, undefined);
+		assert.deepEqual(readdirSync(root).filter((name) => !before.has(name)), [],
+			"an unconsumed launch capsule must not survive a failed wrap-up delivery");
+	});
+
+	it("applies persisted deny-env to interactive Rex wrap-up children", async () => {
+		const rex = useFakeRex();
+		const dir = createTestDir();
+		process.env.PI_ARTIFACT_PROJECT_ROOT = join(dir, "artifacts");
+		process.env.WRAP_TEST_KEEP = "kept";
+		process.env.WRAP_TEST_DENIED = "secret";
+		const running = makeRexRunning(dir, { denyEnv: "WRAP_TEST_DENIED" });
+		try {
+			await restartSubagentForTimeoutWrapUp(running, { getShellReadyDelayMs: () => 0 });
+			assert.equal(running.surface, REX_CHILD);
+			const capsule = JSON.parse(readFileSync(lastRexLaunch(rex.calls()).capsulePath, "utf8"));
+			assert.equal(capsule.parentEnv.WRAP_TEST_DENIED, undefined, "persisted deny-env must filter the wrap-up child env");
+			assert.equal(capsule.parentEnv.WRAP_TEST_KEEP, "kept", "non-denied env must still flow");
+			assert.equal(capsule.overrides.PI_SUBAGENT_AUTO_EXIT, "1", "wrap-up overrides must survive");
+		} finally {
+			running.disposeLaunchCapsule?.();
+			delete process.env.WRAP_TEST_KEEP;
+			delete process.env.WRAP_TEST_DENIED;
 		}
 	});
 });

@@ -88,6 +88,7 @@ import "./runtime/wait.test.ts";
 import "./runtime/shutdown-policy.test.ts";
 import "./runtime/rex-reattach.test.ts";
 import "./runtime/resume-tool.test.ts";
+import "./runtime/resume-follow-up-task.test.ts";
 import "./runtime/resume-env-deny.test.ts";
 import "./runtime/resume-parent-session.test.ts";
 import "./runtime/skill-visibility-env.test.ts";

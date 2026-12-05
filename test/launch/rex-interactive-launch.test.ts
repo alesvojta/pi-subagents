@@ -296,7 +296,8 @@ describe("Rex interactive launch integration", () => {
 		const f = launchFixture();f.setState({ splitFail: true });
 		const root = process.env.PI_SUBAGENT_ENV_CAPSULE_DIR!;
 		const before = new Set(readdirSync(root));
-		await assert.rejects(launchInteractiveSubagent(params, f.ctx, runtime));
+		await assert.rejects(launchInteractiveSubagent(params, f.ctx, runtime), /Command failed|rex/i);
+		assert.equal(capsuleFrom(f.calls()).argv.length, 3, "the failed creation must still have received a capsule to dispose");
 		assert.deepEqual(readdirSync(root).filter((name) => !before.has(name)), []);
 	});
 

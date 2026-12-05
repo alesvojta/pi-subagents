@@ -155,3 +155,14 @@ if (op === 'block' && args[2] === 'inspect') {
 			writeFileSync(state, JSON.stringify({ ...current, ...patch(current) }));
 		} };
 }
+
+/**
+ * The runner the last Rex block creation started: everything after `--` in `rex split` or `rex window new`.
+ * The argv is `[node, run-child.mjs, capsule]`.
+ */
+export function lastRexLaunch(calls: string[][]): { argv: string[]; capsulePath: string } {
+	const creation = calls.filter((call) => call[1] === "split" || (call[1] === "window" && call[2] === "new")).at(-1);
+	if (!creation) throw new Error("Expected a Rex block creation");
+	const argv = creation.slice(creation.indexOf("--") + 1);
+	return { argv, capsulePath: argv.at(-1) ?? "" };
+}
