@@ -4,7 +4,7 @@
 
 It began as a fork of [HazAT/pi-interactive-subagents](https://github.com/HazAT/pi-interactive-subagents), then grew into a monumental refactor: named agents, interactive panes, background workers, async parallelism, blocking agents, child-to-parent communication, forked context, a beautiful TUI widget, orchestrator mode, and much more!
 
-Use it when one agent should hand work to another agent instead of trying to do everything in one transcript. Interactive children open in Rex or tmux; background children run headlessly.
+Use it when one agent should hand work to another agent instead of trying to do everything in one transcript. Interactive children open in Rex; background children run headlessly.
 
 https://github.com/user-attachments/assets/e0b97493-6c9b-4710-ba26-a6c08230ba28
 
@@ -31,7 +31,7 @@ Two axes matter:
 - `interactive` or `background`: where the child runs
 - async or sync: whether the parent waits
 
-`interactive` means foreground. Pi opens a visible surface through Rex or tmux. Normal launches use a backend-specific surface, such as a tab, window, split, or stacked pane.
+`interactive` means foreground. Pi opens a visible Rex block, as a split beside the parent or in a new tab.
 
 `background` means headless. Pi starts a `pi -p` child process without opening a pane.
 
@@ -39,15 +39,13 @@ Async means the parent gets a “started” result and the child answer comes ba
 
 ### Interactive mux backends
 
-Interactive children open in your current terminal backend. `pi-subagents` supports Rex and tmux.
+Interactive children open in Rex.
 
-Start `pi` inside the backend you want to use. Leave `PI_SUBAGENT_MUX` unset to detect it, or set it to `rex` or `tmux` to select one.
+Start `pi` inside a Rex terminal. Leave `PI_SUBAGENT_MUX` unset to detect Rex, or set it to `rex`.
 
 For an interactive UI launch, the backend command must exist and Pi must have a valid caller identity. Rex requires `REX_BLOCK`, which Rex terminals set; the owning session is looked up from that block. An explicit `REX_SESSION` is still accepted but must name the block's own session. Mixed, incomplete, stale, or conflicting identities and invalid explicit backend preferences produce an error instead of a background child. Rex never falls back to another backend, including when the Rex CLI is missing or a launch fails.
 
 Explicit background agents, headless parents, and verifier runs retain their background behavior. A UI without any mux identity or preference retains the existing headless fallback.
-
-Normal launches use a backend-specific surface, such as a window, split, or stacked pane.
 
 ### Orchestrator mode
 
@@ -920,7 +918,7 @@ User-facing knobs:
 | --- | --- |
 | `PI_ORCHESTRATOR_MODE` | Set `1` to turn the parent into an orchestrator (delegation-only tools, replacement system prompt) |
 | `PI_SUBAGENT_PI_COMMAND` | Launch children through a wrapper command |
-| `PI_SUBAGENT_MUX` | Select `rex` or `tmux`; conflicting caller identities fail |
+| `PI_SUBAGENT_MUX` | Select `rex`; any other value fails |
 | `PI_CODING_AGENT_DIR` | Use a different Pi agent config root |
 | `PI_SUBAGENT_DISABLE_COORDINATOR_ONLY_TURN` | Set `1` to let the parent keep running after async launches |
 | `PI_SUBAGENT_DISABLE_CHILD_CONTEXT_BOUNDARY` | Set `1` for raw forks with no boundary marker |
@@ -928,8 +926,6 @@ User-facing knobs:
 | `PI_ARTIFACT_PROJECT_ROOT` | Override internal artifact storage root |
 | `PI_SUBAGENT_SHELL_READY_DELAY_MS` | Change the fixed pane startup delay before Pi sends the child command (default: 500ms) |
 | `PI_SUBAGENT_ENABLE_SET_TAB_TITLE` | Register the optional `set_tab_title` tool |
-| `PI_SUBAGENT_RENAME_TMUX_WINDOW` | Let `set_tab_title` rename the tmux window |
-| `PI_SUBAGENT_RENAME_TMUX_SESSION` | Let `set_tab_title` rename the tmux session |
 | `PI_SUBAGENT_REX_PLACEMENT` | Rex policy: `auto`, `right`, `down`, or `tab` |
 | `PI_SUBAGENT_REX_MIN_COLUMNS` | Minimum columns preserved by Rex `auto` placement (default: `50`) |
 | `PI_SUBAGENT_REX_MIN_ROWS` | Minimum rows preserved by Rex `auto` placement (default: `12`) |
@@ -955,7 +951,6 @@ Live test knobs:
 - `PI_SUBAGENT_ALLOW_LIVE_WINDOWS`
 - `PI_SUBAGENT_LIVE_MODEL`
 - `PI_SUBAGENT_KEEP_E2E_TMP`
-- `PI_SUBAGENT_LIVE_LOCK_PATH`
 - `PI_SUBAGENT_ALLOW_VERIFIED_E2E` (llm-as-a-verifier live e2e; also needs `DEEPSEEK_API_KEY`)
 - `PI_SUBAGENT_PROVIDER_RECOVERY_DELAYS_MS` — override the provider-error recovery backoff windows (comma-separated ms, e.g. `10000,11000,12000`) so a live Pi process can exercise the wait → nudge → kill path without waiting the full 30/60/90s. Values below 10000ms are clamped so recovery does not race Pi's own default auto-retry backoff. Defaults to the production `30000,60000,90000`.
 
@@ -1055,15 +1050,11 @@ Live tests:
 
 ```bash
 PI_SUBAGENT_ALLOW_VERIFIED_E2E=1 DEEPSEEK_API_KEY=... npm run test:e2e-live-verified-fanout
-PI_SUBAGENT_ALLOW_LIVE_WINDOWS=1 npm run test:e2e-live-blocking
-PI_SUBAGENT_ALLOW_LIVE_WINDOWS=1 npm run test:e2e-live-mix-blocking
 npm run test:e2e-live-deny-tools
 npm run test:e2e-live-tools
 npm run test:e2e-live-extensions
 npm run test:e2e-live-stop-after-turn
 ```
-
-The live window tests require an explicit opt-in because they open real terminal windows.
 
 ### Rex backend validation record
 

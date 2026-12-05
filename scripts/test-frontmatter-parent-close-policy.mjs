@@ -11,8 +11,8 @@
  *   - Verify the launch metadata and result details reflect the correct policy
  *   - Verify the child session files are persisted (not cleaned up) for continue policy
  *
- * Note: Full OS-level process survival verification requires tmux/ghostty
- * window sessions and is tested separately. This test validates that
+ * Note: Full OS-level process survival verification requires live Rex
+ * blocks and is tested separately. This test validates that
  * the frontmatter is parsed, applied in launch metadata, and the correct
  * environment/args are generated.
  */

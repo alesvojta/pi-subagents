@@ -1,7 +1,7 @@
 {
 	"name": "pi-subagents",
 	"version": "2.9.2",
-	"description": "Power-user multi-agent framework for Pi: named agents, interactive sessions via Rex/tmux, background workers, async/sync coordination, fork/resume, child-to-parent messaging, orchestrator mode, and a live TUI",
+	"description": "Power-user multi-agent framework for Pi: named agents, interactive sessions in Rex, background workers, async/sync coordination, fork/resume, child-to-parent messaging, orchestrator mode, and a live TUI",
 	"keywords": [
 		"pi-package"
 	],
@@ -13,9 +13,7 @@
 	},
 	"type": "module",
 	"scripts": {
-		"test": "node --test test/test.ts test/system-prompt-mode.test.ts test/runtime/widget.test.ts test/live-test-guard.test.ts",
-		"test:e2e-live-blocking": "node scripts/test-e2e-live-blocking.mjs",
-		"test:e2e-live-mix-blocking": "node scripts/test-e2e-live-mix-blocking.mjs",
+		"test": "node --test test/test.ts test/system-prompt-mode.test.ts test/runtime/widget.test.ts",
 		"test:e2e-live-deny-tools": "node scripts/test-e2e-live-deny-tools.mjs",
 		"test:e2e-live-tools": "node scripts/test-e2e-live-tools.mjs",
 		"test:e2e-live-extensions": "node scripts/test-e2e-live-extensions.mjs",
@@ -52,8 +50,6 @@
 	},
 	"knip": {
 		"ignoreBinaries": [
-			"ghostty",
-			"pkill",
 			"rex",
 			"where.exe"
 		],
