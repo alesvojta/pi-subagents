@@ -4,7 +4,7 @@
 
 It began as a fork of [HazAT/pi-interactive-subagents](https://github.com/HazAT/pi-interactive-subagents), then grew into a monumental refactor: named agents, interactive panes, background workers, async parallelism, blocking agents, child-to-parent communication, forked context, a beautiful TUI widget, orchestrator mode, and much more!
 
-Use it when one agent should hand work to another agent instead of trying to do everything in one transcript. Interactive children open in Rex, cmux, tmux, zellij, or WezTerm; background children run headlessly.
+Use it when one agent should hand work to another agent instead of trying to do everything in one transcript. Interactive children open in Rex, cmux, tmux, or WezTerm; background children run headlessly.
 
 https://github.com/user-attachments/assets/e0b97493-6c9b-4710-ba26-a6c08230ba28
 
@@ -31,7 +31,7 @@ Two axes matter:
 - `interactive` or `background`: where the child runs
 - async or sync: whether the parent waits
 
-`interactive` means foreground. Pi opens a visible surface through Rex, cmux, tmux, zellij, or WezTerm. Normal launches use a backend-specific surface, such as a tab, window, split, or stacked pane.
+`interactive` means foreground. Pi opens a visible surface through Rex, cmux, tmux, or WezTerm. Normal launches use a backend-specific surface, such as a tab, window, split, or stacked pane.
 
 `background` means headless. Pi starts a `pi -p` child process without opening a pane.
 
@@ -39,9 +39,9 @@ Async means the parent gets a “started” result and the child answer comes ba
 
 ### Interactive mux backends
 
-Interactive children open in your current terminal backend. `pi-subagents` supports Rex, cmux, tmux, zellij, and WezTerm.
+Interactive children open in your current terminal backend. `pi-subagents` supports Rex, cmux, tmux, and WezTerm.
 
-Start `pi` inside the backend you want to use. Leave `PI_SUBAGENT_MUX` unset to detect it, or set it to `rex`, `cmux`, `tmux`, `zellij`, or `wezterm` to select one.
+Start `pi` inside the backend you want to use. Leave `PI_SUBAGENT_MUX` unset to detect it, or set it to `rex`, `cmux`, `tmux`, or `wezterm` to select one.
 
 For an interactive UI launch, the backend command must exist and Pi must have a valid caller identity. Rex requires `REX_BLOCK`, which Rex terminals set; the owning session is looked up from that block. An explicit `REX_SESSION` is still accepted but must name the block's own session. Mixed, incomplete, stale, or conflicting identities and invalid explicit backend preferences produce an error instead of a background child. Rex never falls back to another backend, including when the Rex CLI is missing or a launch fails.
 
@@ -204,7 +204,7 @@ env: |
   SOME_VALUE=value,with,commas
 ```
 
-Pi splits `env` by line. It does not split values by comma. When you set `PI_CODING_AGENT_DIR`, the child uses that directory for its Pi config and sessions. For per-agent Rex or Zellij placement, set `PI_SUBAGENT_REX_PLACEMENT` or `PI_SUBAGENT_ZELLIJ_PLACEMENT` here. The parent reads placement before the child pane exists. See [Rex placement](#rex-placement-and-lifecycle) and [Zellij placement](#zellij-placement).
+Pi splits `env` by line. It does not split values by comma. When you set `PI_CODING_AGENT_DIR`, the child uses that directory for its Pi config and sessions. For per-agent Rex placement, set `PI_SUBAGENT_REX_PLACEMENT` here. The parent reads placement before the child pane exists. See [Rex placement](#rex-placement-and-lifecycle).
 
 Children inherit every environment variable from the parent Pi process, in every launch mode. This includes API keys and tokens that you exported before you started Pi. `deny-env` in an agent file removes names from this inheritance. You can also set `PI_SUBAGENT_ENV_DENY` in the parent environment. Both lists apply.
 
@@ -920,7 +920,7 @@ User-facing knobs:
 | --- | --- |
 | `PI_ORCHESTRATOR_MODE` | Set `1` to turn the parent into an orchestrator (delegation-only tools, replacement system prompt) |
 | `PI_SUBAGENT_PI_COMMAND` | Launch children through a wrapper command |
-| `PI_SUBAGENT_MUX` | Select `rex`, `cmux`, `tmux`, `zellij`, or `wezterm`; conflicting caller identities fail |
+| `PI_SUBAGENT_MUX` | Select `rex`, `cmux`, `tmux`, or `wezterm`; conflicting caller identities fail |
 | `PI_CODING_AGENT_DIR` | Use a different Pi agent config root |
 | `PI_SUBAGENT_DISABLE_COORDINATOR_ONLY_TURN` | Set `1` to let the parent keep running after async launches |
 | `PI_SUBAGENT_DISABLE_CHILD_CONTEXT_BOUNDARY` | Set `1` for raw forks with no boundary marker |
@@ -933,9 +933,6 @@ User-facing knobs:
 | `PI_SUBAGENT_REX_PLACEMENT` | Rex policy: `auto`, `right`, `down`, or `tab` |
 | `PI_SUBAGENT_REX_MIN_COLUMNS` | Minimum columns preserved by Rex `auto` placement (default: `50`) |
 | `PI_SUBAGENT_REX_MIN_ROWS` | Minimum rows preserved by Rex `auto` placement (default: `12`) |
-| `PI_SUBAGENT_ZELLIJ_PLACEMENT` | Zellij policy: `auto`, `right-stack`, `down-stack`, `floating`, or `tab-stack` |
-| `PI_SUBAGENT_ZELLIJ_MIN_COLUMNS` | Minimum usable columns for each side of a Zellij split (default: `50`) |
-| `PI_SUBAGENT_ZELLIJ_MIN_ROWS` | Minimum usable rows for each side of a Zellij split (default: `10`) |
 | `PI_SUBAGENT_LLM_VERIFIER_CANDIDATES` | Default candidate count for `llm-as-a-verifier` agents that do not set `llm-as-a-verifier-candidates` |
 
 Runtime internals you may see while debugging:
@@ -1028,28 +1025,6 @@ Jobs of the current session can be listed, read, and stopped, whether they are r
 | — | `/jobs focus <id> [--zoom]` | Moves your Rex client to the job's pane, often in a `Jobs` window. `--zoom` makes the pane fill its window until you turn zoom off in Rex. A job that ended has no pane anymore, and the command says so. |
 
 Only jobs in the current session's artifact directory are reachable; job IDs from another session and other panes are rejected. Before it sends a signal, stop checks that the recorded pid still belongs to that job's runner. If it does not, stop closes only that job's own pane. Stopping a job that no parent watches yet starts watching it again, so its result is still delivered once. Each tool can be denied through `PI_DENY_TOOLS` like the others.
-
-## Zellij placement
-
-Zellij groups children by their immediate parent session. The first child splits that parent; later siblings stack on the same pane. Set `PI_SUBAGENT_ZELLIJ_PLACEMENT`:
-
-- `auto` (default): split the parent pane when there is room, otherwise open a dedicated tab. Later siblings stack on the first pane owned by that parent.
-- `right-stack`: first child goes right, siblings stack there.
-- `down-stack`: first child goes below, siblings stack there.
-- `floating`: each child opens as a pinned floating pane.
-- `tab-stack`: first child opens a dedicated tab, siblings stack in that tab.
-
-`right-stack`, `down-stack`, and `auto` fall back to a dedicated tab when a split would fall below `PI_SUBAGENT_ZELLIJ_MIN_COLUMNS` or `PI_SUBAGENT_ZELLIJ_MIN_ROWS`.
-
-The parent environment sets the default for all interactive subagents. An agent can override it for its own launches through the existing [`env`](#agent-definitions) frontmatter:
-
-```yaml
-env: PI_SUBAGENT_ZELLIJ_PLACEMENT=down-stack
-```
-
-This is a parent-read exception to the usual child-environment contract because placement must be resolved before the child pane exists. The agent value overrides the parent default. Placement groups are scoped by immediate parent and resolved policy, so agents with different policies do not overwrite each other's stack anchors. On resume, a persisted per-agent `env` value still wins; without one, the current parent default wins, then the originally persisted policy is the fallback.
-
-Zellij 0.44.x needs a short focus transaction for directional and stacked placement, and stacked insertion changes client focus. Those policies require exactly one attached Zellij client. With more clients, use `floating` or detach the extras.
 
 ## Testing
 

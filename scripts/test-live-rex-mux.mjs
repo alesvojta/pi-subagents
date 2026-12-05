@@ -35,7 +35,7 @@ try {
     "--shell=none", "--json", "--", process.execPath, "-e", "setInterval(()=>{},1000)");
   session = created.session_id;
   anchor = created.initial_windows[0].block_ids[0];
-  for (const key of ["TMUX", "CMUX_SOCKET_PATH", "ZELLIJ", "ZELLIJ_SESSION_NAME", "WEZTERM_UNIX_SOCKET", "PI_SUBAGENT_MUX"]) delete process.env[key];
+  for (const key of ["TMUX", "CMUX_SOCKET_PATH", "WEZTERM_UNIX_SOCKET", "PI_SUBAGENT_MUX"]) delete process.env[key];
   // Rex terminals set only REX_BLOCK; the session is resolved from it.
   delete process.env.REX_SESSION;
   process.env.REX_BLOCK = anchor;
