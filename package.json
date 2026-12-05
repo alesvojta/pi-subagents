@@ -1,7 +1,7 @@
 {
 	"name": "pi-subagents",
 	"version": "2.9.2",
-	"description": "Power-user multi-agent framework for Pi: named agents, interactive sessions via Rex/cmux/tmux/WezTerm, background workers, async/sync coordination, fork/resume, child-to-parent messaging, orchestrator mode, and a live TUI",
+	"description": "Power-user multi-agent framework for Pi: named agents, interactive sessions via Rex/tmux, background workers, async/sync coordination, fork/resume, child-to-parent messaging, orchestrator mode, and a live TUI",
 	"keywords": [
 		"pi-package"
 	],
@@ -52,12 +52,10 @@
 	},
 	"knip": {
 		"ignoreBinaries": [
-			"cmux",
 			"ghostty",
 			"pkill",
 			"rex",
-			"where.exe",
-			"wezterm"
+			"where.exe"
 		],
 		"ignoreFiles": [
 			"scripts/live-vf-candidate-router.mjs",

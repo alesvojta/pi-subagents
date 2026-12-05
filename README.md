@@ -4,7 +4,7 @@
 
 It began as a fork of [HazAT/pi-interactive-subagents](https://github.com/HazAT/pi-interactive-subagents), then grew into a monumental refactor: named agents, interactive panes, background workers, async parallelism, blocking agents, child-to-parent communication, forked context, a beautiful TUI widget, orchestrator mode, and much more!
 
-Use it when one agent should hand work to another agent instead of trying to do everything in one transcript. Interactive children open in Rex, cmux, tmux, or WezTerm; background children run headlessly.
+Use it when one agent should hand work to another agent instead of trying to do everything in one transcript. Interactive children open in Rex or tmux; background children run headlessly.
 
 https://github.com/user-attachments/assets/e0b97493-6c9b-4710-ba26-a6c08230ba28
 
@@ -31,7 +31,7 @@ Two axes matter:
 - `interactive` or `background`: where the child runs
 - async or sync: whether the parent waits
 
-`interactive` means foreground. Pi opens a visible surface through Rex, cmux, tmux, or WezTerm. Normal launches use a backend-specific surface, such as a tab, window, split, or stacked pane.
+`interactive` means foreground. Pi opens a visible surface through Rex or tmux. Normal launches use a backend-specific surface, such as a tab, window, split, or stacked pane.
 
 `background` means headless. Pi starts a `pi -p` child process without opening a pane.
 
@@ -39,9 +39,9 @@ Async means the parent gets a “started” result and the child answer comes ba
 
 ### Interactive mux backends
 
-Interactive children open in your current terminal backend. `pi-subagents` supports Rex, cmux, tmux, and WezTerm.
+Interactive children open in your current terminal backend. `pi-subagents` supports Rex and tmux.
 
-Start `pi` inside the backend you want to use. Leave `PI_SUBAGENT_MUX` unset to detect it, or set it to `rex`, `cmux`, `tmux`, or `wezterm` to select one.
+Start `pi` inside the backend you want to use. Leave `PI_SUBAGENT_MUX` unset to detect it, or set it to `rex` or `tmux` to select one.
 
 For an interactive UI launch, the backend command must exist and Pi must have a valid caller identity. Rex requires `REX_BLOCK`, which Rex terminals set; the owning session is looked up from that block. An explicit `REX_SESSION` is still accepted but must name the block's own session. Mixed, incomplete, stale, or conflicting identities and invalid explicit backend preferences produce an error instead of a background child. Rex never falls back to another backend, including when the Rex CLI is missing or a launch fails.
 
@@ -920,7 +920,7 @@ User-facing knobs:
 | --- | --- |
 | `PI_ORCHESTRATOR_MODE` | Set `1` to turn the parent into an orchestrator (delegation-only tools, replacement system prompt) |
 | `PI_SUBAGENT_PI_COMMAND` | Launch children through a wrapper command |
-| `PI_SUBAGENT_MUX` | Select `rex`, `cmux`, `tmux`, or `wezterm`; conflicting caller identities fail |
+| `PI_SUBAGENT_MUX` | Select `rex` or `tmux`; conflicting caller identities fail |
 | `PI_CODING_AGENT_DIR` | Use a different Pi agent config root |
 | `PI_SUBAGENT_DISABLE_COORDINATOR_ONLY_TURN` | Set `1` to let the parent keep running after async launches |
 | `PI_SUBAGENT_DISABLE_CHILD_CONTEXT_BOUNDARY` | Set `1` for raw forks with no boundary marker |
