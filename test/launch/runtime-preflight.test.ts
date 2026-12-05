@@ -39,12 +39,12 @@ describe("child runtime preflight", () => {
 		delete process.env.PI_SUBAGENT_PI_COMMAND;
 		try {
 			process.execPath = "/removed/pi";
-			assert.throws(() => buildInteractiveShellCommand({ piArgs: [], envOverrides: {}, doneSentinelFile: "/tmp/unused" }), /runtime is unavailable/);
+			assert.throws(() => buildInteractiveShellCommand({ piArgs: [], envOverrides: {} }), /runtime is unavailable/);
 			assert.deepEqual(readdirSync(root), before);
 			process.execPath = "/removed/node";process.env.PATH = dir;
 			const args = ["--model", "provider/model", "quoted ' argument"];
 			const expected = getPiInvocation(args);
-			const built = buildInteractiveShellCommand({ piArgs: args, envOverrides: {}, doneSentinelFile: "/tmp/unused" });
+			const built = buildInteractiveShellCommand({ piArgs: args, envOverrides: {} });
 			try {
 				assert.equal(built.argv[0], runtime);
 				const capsule = JSON.parse(readFileSync(built.capsulePath, "utf8"));
@@ -69,7 +69,7 @@ describe("child runtime preflight", () => {
 		try {
 			process.execPath = "/removed/pi";
 			assert.deepEqual(getPiInvocation(["task"]), { command: "wrapper path", args: ["pi", "task"] });
-			assert.throws(() => buildInteractiveShellCommand({ piArgs: [], envOverrides: {}, doneSentinelFile: "/tmp/unused" }), /Restart Pi/);
+			assert.throws(() => buildInteractiveShellCommand({ piArgs: [], envOverrides: {} }), /Restart Pi/);
 		} finally { process.execPath = old; }
 	});
 });

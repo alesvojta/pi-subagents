@@ -44,7 +44,6 @@ const RECORDED_FIELDS = [
 	"launchEntryCount",
 	"modelRef",
 	"launchMetadata",
-	"doneSentinelFile",
 	"rexTarget",
 ] as const satisfies readonly (keyof RunningSubagent)[];
 

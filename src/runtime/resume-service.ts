@@ -34,7 +34,6 @@ import { clearSubagentExitSidecar } from "../session/exit-sidecar.ts";
 import { clearSubagentTimeoutSidecar, readSubagentTimeoutSidecar } from "../session/timeout-sidecar.ts";
 import { getEntryCount } from "../session/session.ts";
 import {
-	getDoneSentinelFile,
 	isResumeMode,
 	type PersistedSubagentLaunchMetadata,
 	readSubagentExtensionEntry,
@@ -484,7 +483,6 @@ async function resumeSubagentSessionWithoutWidth(
 			throw new Error("Cannot resume Rex child in a different Rex session");
 		}
 		resumeEnvVars.PI_SUBAGENT_INITIAL_TITLE = surfaceName;
-		const doneSentinelFile = getDoneSentinelFile(sessionFile, id);
 		const piArgs = buildResumePiArgs(sessionFile, "interactive");
 		piArgs.push(...extensionArgs, ...parityArgs);
 		if (expandedTask !== undefined) {
@@ -496,7 +494,6 @@ async function resumeSubagentSessionWithoutWidth(
 			piArgs,
 			envOverrides: resumeEnvVars,
 			denyEnv: invocationMetadata?.denyEnv,
-			doneSentinelFile,
 			rexParent: rexTarget,
 		});
 		running.disposeLaunchCapsule = dispose;
@@ -505,7 +502,6 @@ async function resumeSubagentSessionWithoutWidth(
 				policy: resolveResumeRexPlacementPolicy(invocationMetadata, process.env.PI_SUBAGENT_REX_PLACEMENT),
 			});
 			running.surface = surface;
-			running.doneSentinelFile = doneSentinelFile;
 			running.rexTarget = rexChildTarget(rexTarget, surface);
 		} catch (error) {
 			// Nothing consumed the capsule; do not leave credentials behind.

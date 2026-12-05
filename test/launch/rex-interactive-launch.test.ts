@@ -302,7 +302,7 @@ describe("Rex interactive launch integration", () => {
 		try {
 			const launch = buildInteractiveShellCommand({ cwd: f.dir, piArgs: ["quoted ' value", "$(not shell)"],
 				envOverrides: { TEST_VALUE: "value with spaces", REX_BLOCK: REX_PARENT, TMUX: "outer", PI_SUBAGENT_SURFACE: REX_PARENT },
-				doneSentinelFile: join(f.dir, "done"), rexParent: { sessionId: REX_SESSION, blockId: REX_PARENT } });
+				rexParent: { sessionId: REX_SESSION, blockId: REX_PARENT } });
 			const result = spawnSync(launch.argv[0], launch.argv.slice(1), { encoding: "utf8", env: { PATH: f.dir, REX_SESSION, REX_BLOCK: REX_CHILD } });
 			assert.equal(result.status, 0, result.stderr);
 			assert.deepEqual(JSON.parse(readFileSync(output, "utf8")), { cwd: realpathSync(f.dir), args: ["quoted ' value", "$(not shell)"],
@@ -317,7 +317,7 @@ describe("Rex interactive launch integration", () => {
 	it("runner refuses inherited parent block or wrong session before starting Pi", () => {
 		const f = useFakeRex();
 		for (const env of [{ REX_SESSION, REX_BLOCK: REX_PARENT }, { REX_SESSION: "other", REX_BLOCK: REX_CHILD }]) {
-			const launch = buildInteractiveShellCommand({ cwd: f.dir, piArgs: [], envOverrides: {}, doneSentinelFile: join(f.dir, "done"),
+			const launch = buildInteractiveShellCommand({ cwd: f.dir, piArgs: [], envOverrides: {},
 				rexParent: { sessionId: REX_SESSION, blockId: REX_PARENT } });
 			const result = spawnSync(launch.argv[0], launch.argv.slice(1), { encoding: "utf8", env });
 			assert.equal(result.status, 2);

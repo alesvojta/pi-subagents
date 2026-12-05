@@ -4,7 +4,7 @@ import { getSubagentDisplayTitle, isSetTabTitleToolEnabled } from "../agents/tit
 import { createRexCommandSurface, requireRexCaller, rexChildTarget } from "../mux/rex.ts";
 import { requireMuxBackend } from "../mux.ts";
 import { clearSubagentExitSidecar } from "../session/exit-sidecar.ts";
-import { buildPiPromptArgs, getDoneSentinelFile } from "../session/session-files.ts";
+import { buildPiPromptArgs } from "../session/session-files.ts";
 import { getSubagentToolLaunchArgs } from "../tools/policy.ts";
 import { SET_TAB_TITLE_TOOL_NAME } from "../tools/tool-names.ts";
 import type { RunningSubagent, SubagentParamsInput } from "../types.ts";
@@ -65,7 +65,6 @@ export async function launchInteractiveSubagent(
 	resolveRuntimeExecutable(); // Fail before creating a pane or writing a private capsule.
 	getPiInvocation([]);
 	const surfaceName = prepared.sessionTitle ?? params.name;
-	const doneSentinelFile = getDoneSentinelFile(prepared.subagentSessionFile, id);
 	const modeHint = prepared.agentDefs?.autoExit
 		? "Complete your task autonomously."
 		: "Manual lifecycle: the operator must close this foreground pane when done. Stay in this pane and wait for the operator to interact with you. Do not exit on your own. The operator can interact with you at any time.";
@@ -162,7 +161,6 @@ export async function launchInteractiveSubagent(
 		piArgs,
 		envOverrides: envVars,
 		denyEnv: prepared.agentDefs?.denyEnv,
-		doneSentinelFile,
 		rexParent: rexTarget,
 	});
 	let surface: string;
@@ -180,7 +178,6 @@ export async function launchInteractiveSubagent(
 			name: params.name,
 			surface,
 			sessionFile: prepared.subagentSessionFile,
-			doneSentinelFile,
 			piArgs,
 			capsulePath,
 			envKeys: Object.keys(envVars).sort(),
@@ -214,7 +211,6 @@ export async function launchInteractiveSubagent(
 		modelContextWindow: runtime.getContextWindow(prepared.effectiveModelRef),
 		modelRef: prepared.effectiveModelRef,
 		launchMetadata: launch.launchMetadata,
-		doneSentinelFile,
 		disposeLaunchCapsule: dispose,
 		rexTarget: rexChildTarget(rexTarget, surface),
 	};

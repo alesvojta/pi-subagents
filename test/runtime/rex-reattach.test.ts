@@ -27,6 +27,7 @@ import {
 	existsSync,
 	it,
 	join,
+	readFileSync,
 	resetSubagentStateForTest,
 	SESSION_HEADER,
 	writeFileSync,
@@ -266,6 +267,25 @@ describe("Rex child reattach", () => {
 		assert.equal(runningSubagents.size, 0);
 		assert.deepEqual(reattachRexChildren(pi, { cwd, sessionId: PARENT }, wiredRuntime), []);
 		assert.equal(messages.length, 1);
+	});
+
+	it("still reattaches and delivers a record written with the retired doneSentinelFile field", async () => {
+		const f = useFakeRex();
+		const cwd = useParentScope();
+		const recorded = rexChild();
+		recordRexChild(recorded);
+		const file = recordOf(recorded);
+		const legacy = JSON.parse(readFileSync(file, "utf8"));
+		legacy.child.doneSentinelFile = "/tmp/pi-subagent-done-legacy-abcd1234.txt";
+		writeFileSync(file, JSON.stringify(legacy));
+		f.setState({ lastExit: { [REX_CHILD]: { exit_code: 0, error: null } } });
+		const { pi, messages } = fakePi();
+		const [running] = reattachRexChildren(pi, { cwd, sessionId: PARENT }, wiredRuntime);
+		assert.ok(running, "the legacy record is adopted");
+		await running.completionPromise;
+		await until(() => messages.length === 1, "the delivery");
+		assert.match(messages[0].content, /completed/);
+		assert.deepEqual(readRexChildRecords(cwd, PARENT), []);
 	});
 
 	it("reports a pane that disappeared only from Rex's exact not-found answer", async () => {

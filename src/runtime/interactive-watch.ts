@@ -1,10 +1,9 @@
-import { existsSync, rmSync, statSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { traceSubagentLaunch } from "../launch/trace.ts";
 import type { PollResult } from "../mux/poll.ts";
 import { disposeSubagentLaunchCapsule } from "../launch/env-capsule.ts";
 import { consumeSubagentExitSignal, pollForExit, readScreenAsync } from "../mux.ts";
 import { hasSubagentExitSidecar } from "../session/exit-sidecar.ts";
-import { getInteractiveProcessFile } from "../session/interactive-process.ts";
 import { findLastSubagentOutputWithSource, getEntryCount, getNewEntries } from "../session/session.ts";
 import { writeSubagentTimeoutSidecar } from "../session/timeout-sidecar.ts";
 import type { RunningSubagent, SubagentResult, SubagentSummarySource } from "../types.ts";
@@ -283,7 +282,6 @@ async function watchInteractiveGeneration(
 			pollResult.reason !== "ping" &&
 			exitSignal?.reason !== "ping"
 		) {
-			cleanupDoneSentinel(running);
 			try {
 				await runtime.closeRunningSurface(running);
 			} catch {}
@@ -302,7 +300,6 @@ async function watchInteractiveGeneration(
 		const errorMessage = pollResult.reason === "error" ? pollResult.errorMessage : undefined;
 		const finalContextUsage = resolveFinalContextUsage(running, pickFinalUsageSource(pollResult, exitSignal));
 		const timeoutFields = recordTimeoutOutcome(running, pollResult);
-		cleanupDoneSentinel(running);
 		try {
 			await runtime.closeRunningSurface(running);
 		} catch {}
@@ -336,7 +333,6 @@ async function watchInteractiveGeneration(
 			signalAborted: signal.aborted,
 		});
 		if (running.rexHandedOff && signal.aborted) return { kind: "result", result: buildInteractiveCancellationResult(running) };
-		cleanupDoneSentinel(running);
 		try {
 			await runtime.closeRunningSurface(running);
 		} catch {}
@@ -420,12 +416,4 @@ function getSummary(
 				: "Sub-agent exited without output",
 		summarySource: "runtime",
 	};
-}
-
-function cleanupDoneSentinel(running: RunningSubagent): void {
-	if (!running.doneSentinelFile) return;
-	try {
-		rmSync(running.doneSentinelFile, { force: true });
-		rmSync(getInteractiveProcessFile(running.doneSentinelFile), { force: true });
-	} catch {}
 }

@@ -19,7 +19,6 @@ describe("interactive shell command builder", () => {
 				cwd: "/some/cwd",
 				piArgs: ["--session", "/tmp/s.jsonl", "@/tmp/task.md"],
 				envOverrides: { PI_SUBAGENT_NAME: "child", SECRET_OVERRIDE: "override-secret" },
-				doneSentinelFile: "/tmp/done.txt",
 			});
 
 			assert.deepEqual(argv.slice(1), [getRunChildLauncherPath(), capsulePath]);
@@ -36,7 +35,6 @@ describe("interactive shell command builder", () => {
 			assert.equal(capsule.command, fakePi);
 			assert.deepEqual(capsule.args, ["--session", "/tmp/s.jsonl", "@/tmp/task.md"]);
 			assert.equal(capsule.cwd, "/some/cwd");
-			assert.equal(capsule.processIdFile, "/tmp/done.txt.pid");
 			assert.equal(capsule.overrides.PI_SUBAGENT_NAME, "child");
 			assert.equal(capsule.overrides.SECRET_OVERRIDE, "override-secret");
 			assert.equal(capsule.parentEnv.LEAK_PROBE, "leaky-secret-value");
@@ -58,7 +56,6 @@ describe("interactive shell command builder", () => {
 			const { capsulePath } = buildInteractiveShellCommand({
 				piArgs: [],
 				envOverrides: {},
-				doneSentinelFile: "/tmp/done.txt",
 				denyEnv: "TEST_KEEP_B, NONEXISTENT_*",
 			});
 			const capsule = JSON.parse(readFileSync(capsulePath, "utf8"));

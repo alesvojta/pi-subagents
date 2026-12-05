@@ -1,6 +1,5 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { getInteractiveProcessFile } from "../session/interactive-process.ts";
 import { getPiInvocation, resolveRuntimeExecutable } from "./child-command.ts";
 import { buildParentEnvSnapshot, PANE_IDENTITY_ENV_PATTERNS, resolveDenyEnvPatterns } from "./child-env.ts";
 import { disposeEnvCapsule, writeEnvCapsule } from "./env-capsule.ts";
@@ -13,7 +12,6 @@ export interface InteractiveShellCommandInput {
 	envOverrides: Record<string, string>;
 	/** Agent frontmatter `deny-env` spec; unioned with PI_SUBAGENT_ENV_DENY. */
 	denyEnv?: string;
-	doneSentinelFile: string;
 	rexParent?: { sessionId: string; blockId: string };
 }
 
@@ -52,7 +50,6 @@ export function buildInteractiveShellCommand(input: InteractiveShellCommandInput
 		parentEnv: buildParentEnvSnapshot(process.env, resolveDenyEnvPatterns(input.denyEnv)),
 		overrides: input.envOverrides,
 		paneIdentityKeys: [...PANE_IDENTITY_ENV_PATTERNS],
-		processIdFile: getInteractiveProcessFile(input.doneSentinelFile),
 		...(input.rexParent ? { rexParent: input.rexParent } : {}),
 	});
 	return { argv: [runtime, getRunChildLauncherPath(), capsulePath], capsulePath,

@@ -23,7 +23,6 @@ export interface EnvCapsule {
 	overrides: Record<string, string>;
 	/** Env name patterns whose values must come from the child pane, not the parent. */
 	paneIdentityKeys: string[];
-	processIdFile?: string;
 	/** Validate native Rex identity, then derive the child's surface from its new block. */
 	rexParent?: { sessionId: string; blockId: string };
 }

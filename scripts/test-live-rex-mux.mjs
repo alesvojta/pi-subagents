@@ -105,8 +105,7 @@ try {
   writeFileSync(childScript, `import fs from 'node:fs';fs.writeFileSync(process.env.PI_TEST_PROBE_FILE,JSON.stringify({cwd:process.cwd(),session:process.env.REX_SESSION,block:process.env.REX_BLOCK,surface:process.env.PI_SUBAGENT_SURFACE,args:process.argv.slice(2)}));process.exit(0);`);
   process.env.PI_SUBAGENT_PI_COMMAND = `'${process.execPath.replaceAll("'", "'\\''")}' '${childScript.replaceAll("'", "'\\''")}'`;
   const launch = buildInteractiveShellCommand({ cwd: root, piArgs: ["quotes ' and --literal"],
-    envOverrides: { PI_TEST_PROBE_FILE: resultFile, PI_SUBAGENT_SURFACE: anchor },
-    doneSentinelFile: join(root, "done"), rexParent: parent });
+    envOverrides: { PI_TEST_PROBE_FILE: resultFile, PI_SUBAGENT_SURFACE: anchor }, rexParent: parent });
   try {
     const block = create(launch.argv, "Capsule child");
     assert.equal(await waitForRexExit(block, new AbortController().signal, children.get(block)), 0);
@@ -126,7 +125,7 @@ try {
     process.argv[1] = childScript;
     delete process.env.PI_SUBAGENT_PI_COMMAND;
     recovered = buildInteractiveShellCommand({ cwd: root, piArgs: ["runtime recovered"],
-      envOverrides: { PI_TEST_PROBE_FILE: resultFile }, doneSentinelFile: join(root, "recovered-done"), rexParent: parent });
+      envOverrides: { PI_TEST_PROBE_FILE: resultFile }, rexParent: parent });
   } finally {
     process.execPath = originalRuntime;
     process.argv[1] = originalScript;
@@ -149,15 +148,14 @@ try {
   let failed;
   try {
     process.execPath = failedRuntime;
-    failed = buildInteractiveShellCommand({ cwd: root, piArgs: [], envOverrides: {},
-      doneSentinelFile: join(root, "failed-done"), rexParent: parent });
+    failed = buildInteractiveShellCommand({ cwd: root, piArgs: [], envOverrides: {}, rexParent: parent });
   } finally { process.execPath = originalRuntime; }
   try {
     const block = create(failed.argv, "Pre-runner failure child");
     assert.ok(existsSync(failed.capsulePath));
     const state = { name: "failure-probe", task: "Check cleanup", mode: "interactive", startTime: Date.now(),
       sessionFile: join(root, "failure-session.jsonl"), surface: block, rexTarget: children.get(block),
-      doneSentinelFile: join(root, "failed-done"), disposeLaunchCapsule: failed.dispose };
+      disposeLaunchCapsule: failed.dispose };
     const result = await watchSubagent(state, {
       closeRunningSurface: async () => close(block), cleanupNoSessionSessionFile: () => {},
     }, new AbortController().signal);

@@ -1,4 +1,4 @@
-import { readFileSync, rmdirSync, unlinkSync, writeFileSync, writeSync } from "node:fs";
+import { readFileSync, rmdirSync, unlinkSync, writeSync } from "node:fs";
 import { dirname } from "node:path";
 import { execFileSync, spawn } from "node:child_process";
 
@@ -128,16 +128,6 @@ if (capsule.rexParent) {
 	env.PI_SUBAGENT_MUX = "rex";
 }
 
-if (typeof capsule.processIdFile === "string" && capsule.processIdFile) {
-	writeFileSync(capsule.processIdFile, `${process.pid}\n`, "utf8");
-}
-const clearProcessId = () => {
-	if (typeof capsule.processIdFile !== "string" || !capsule.processIdFile) return;
-	try {
-		unlinkSync(capsule.processIdFile);
-	} catch {}
-};
-
 // Pi reports its own Rex program status (OSC 7501) while it runs, but a crash or
 // a timeout kill ends it before it can report the failure. This launcher is the
 // pane's own process, so it reports that ending in the same root record.
@@ -167,14 +157,12 @@ for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
 }
 
 child.on("error", (error) => {
-	clearProcessId();
 	process.stderr.write(`run-child: ${error?.message ?? error}\n`);
 	reportRexError(`${childName} failed to start`);
 	process.exit(1);
 });
 
 child.on("exit", (code, signal) => {
-	clearProcessId();
 	// A forwarded stop is a failure even if the child then exits cleanly.
 	if (signal || stopSignal) reportRexError(`${childName} was stopped by ${signal ?? stopSignal}`);
 	else if (code !== 0) reportRexError(`${childName} exited with code ${code ?? "unknown"}`);

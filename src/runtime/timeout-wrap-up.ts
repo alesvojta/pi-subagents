@@ -21,7 +21,6 @@ import { createRexCommandSurface, requireRexCaller, rexChildTarget } from "../mu
 import { closeSurfaceAsync } from "../mux/io.ts";
 import { getMuxBackend, requireMuxBackend } from "../mux.ts";
 import { clearSubagentExitSidecar } from "../session/exit-sidecar.ts";
-import { getDoneSentinelFile } from "../session/session-files.ts";
 import { PI_SUBAGENT_CONTEXT_WARN_STEP, PI_SUBAGENT_CONTEXT_WARN_THRESHOLD } from "../tools/context-reminders.ts";
 import {
 	formatTimeoutWarning,
@@ -182,7 +181,6 @@ export async function restartSubagentForTimeoutWrapUp(
 	let surface: string | undefined;
 	let disposeCapsule: (() => void) | undefined;
 	try {
-		const doneSentinelFile = getDoneSentinelFile(running.sessionFile, `${running.id}-wrap-up`);
 		const piArgs = buildResumePiArgs(running.sessionFile, "interactive");
 		piArgs.push(...launch.args);
 		const taskPath = writeResumeTaskArtifact(
@@ -197,7 +195,6 @@ export async function restartSubagentForTimeoutWrapUp(
 			piArgs,
 			envOverrides: launch.env,
 			denyEnv: metadata.denyEnv,
-			doneSentinelFile,
 			rexParent: rexTarget,
 		});
 		disposeCapsule = dispose;
@@ -208,7 +205,6 @@ export async function restartSubagentForTimeoutWrapUp(
 		running.surface = surface;
 		running.rexTarget = rexChildTarget(rexTarget, surface);
 		throwIfAborted(signal);
-		running.doneSentinelFile = doneSentinelFile;
 		refreshRexChildRecord(running);
 	} catch (error) {
 		// Nothing consumed the capsule; do not leave credentials behind.
@@ -222,7 +218,6 @@ export async function restartSubagentForTimeoutWrapUp(
 			}
 			if (running.surface === surface) running.surface = undefined;
 		}
-		running.doneSentinelFile = undefined;
 		running.rexTarget = undefined;
 		throw error;
 	}

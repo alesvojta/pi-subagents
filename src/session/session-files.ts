@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { basename, dirname, join } from "node:path";
+import { dirname, join } from "node:path";
 import { SessionManager } from "@earendil-works/pi-coding-agent";
 import type { AgentDefaults } from "../agents/definitions.ts";
 import type { MuxBackend } from "../mux/core.ts";
@@ -102,11 +101,6 @@ export function generateSubagentSessionFile(sessionDir: string): string {
 		Math.random().toString(16).slice(2, 6),
 	].join("-");
 	return join(sessionDir, `${ts}_${uuid}.jsonl`);
-}
-
-export function getDoneSentinelFile(sessionFile: string, id: string): string {
-	const base = basename(sessionFile, ".jsonl");
-	return join(tmpdir(), `pi-subagent-done-${base}-${id}.txt`);
 }
 
 function writeHeaderOnlySubagentSessionFile(

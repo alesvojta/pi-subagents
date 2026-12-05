@@ -58,35 +58,6 @@ describe("run-child launcher", () => {
 		rmSync(root, { recursive: true, force: true });
 	});
 
-	it("records the launcher pid while the child runs and removes it afterwards", () => {
-		const dir = createTestDir();
-		const outFile = join(dir, "env.json");
-		const processIdFile = join(dir, "launcher.pid");
-		const { result, root } = runLauncher(
-			{
-				command: process.execPath,
-				args: [
-					"-e",
-					"const fs=require('node:fs'); fs.writeFileSync(process.argv[1], JSON.stringify({ env: process.env, launcherPid: fs.readFileSync(process.argv[2], 'utf8') }))",
-					outFile,
-					processIdFile,
-				],
-				parentEnv: {},
-				overrides: {},
-				paneIdentityKeys: [...PANE_IDENTITY_ENV_PATTERNS],
-				processIdFile,
-			},
-			{ PATH: process.env.PATH ?? "/usr/bin" },
-		);
-
-		assert.equal(result.status, 0, result.stderr);
-		const observed = JSON.parse(readFileSync(outFile, "utf8"));
-		assert.match(observed.launcherPid, /^\d+\n$/);
-		assert.equal(existsSync(processIdFile), false);
-		rmSync(dir, { recursive: true, force: true });
-		rmSync(root, { recursive: true, force: true });
-	});
-
 	it("propagates the child exit code", () => {
 		const { result, root } = runLauncher(
 			{ command: process.execPath, args: ["-e", "process.exit(42)"], parentEnv: {}, overrides: {}, paneIdentityKeys: [] },
