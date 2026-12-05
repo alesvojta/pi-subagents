@@ -8,11 +8,8 @@ import {
 	requireMuxBackend,
 	shellEscape,
 	tailLines,
-	zellijActionSync,
-	zellijPaneId,
 } from "./core.ts";
 import { closeRexSurface, readRexScreen, readRexScreenAsync, sendRexCommand, type RexChildTarget } from "./rex.ts";
-import { closeZellijSurface } from "./zellij-runtime.ts";
 
 export function sendCommand(surface: string, command: string, rexTarget?: RexChildTarget): void {
 	if (rexTarget) return sendRexCommand(surface, command, rexTarget);
@@ -44,11 +41,6 @@ export function sendCommand(surface: string, command: string, rexTarget?: RexChi
 		execFileSync("wezterm", ["cli", "send-text", "--pane-id", surface, "--no-paste", `${command}\n`], {
 			encoding: "utf8",
 		});
-		return;
-	}
-	if (backend === "zellij") {
-		zellijActionSync(["write-chars", command], surface);
-		zellijActionSync(["write", "13"], surface);
 		return;
 	}
 	throw new Error("Unsupported mux backend");
@@ -103,12 +95,6 @@ export function readScreen(surface: string, lines = 50, rexTarget?: RexChildTarg
 		});
 		return tailLines(raw, lines);
 	}
-	if (backend === "zellij") {
-		const raw = execFileSync("zellij", ["action", "dump-screen", "--pane-id", zellijPaneId(surface)], {
-			encoding: "utf8",
-		});
-		return tailLines(raw, lines);
-	}
 	throw new Error("Unsupported mux backend");
 }
 
@@ -134,25 +120,11 @@ export async function readScreenAsync(surface: string, lines = 50, rexTarget?: R
 		const { stdout } = await execFileAsync("wezterm", ["cli", "get-text", "--pane-id", surface], { encoding: "utf8" });
 		return tailLines(stdout, lines);
 	}
-	if (backend === "zellij") {
-		const { stdout } = await execFileAsync("zellij", ["action", "dump-screen", "--pane-id", zellijPaneId(surface)], {
-			encoding: "utf8",
-		});
-		return tailLines(stdout, lines);
-	}
 	throw new Error("Unsupported mux backend");
 }
 
-export async function closeSurfaceAsync(
-	surface: string,
-	zellijTarget?: { sessionName: string; parentPaneId: number },
-	rexTarget?: RexChildTarget,
-): Promise<void> {
+export async function closeSurfaceAsync(surface: string, rexTarget?: RexChildTarget): Promise<void> {
 	if (rexTarget) return closeRexSurface(surface, rexTarget);
-	if (zellijTarget || requireMuxBackend() === "zellij") {
-		await closeZellijSurface(surface, zellijTarget);
-		return;
-	}
 	closeSurface(surface);
 }
 
@@ -174,10 +146,6 @@ export function closeSurface(surface: string, rexTarget?: RexChildTarget): void 
 		execFileSync("wezterm", ["cli", "kill-pane", "--pane-id", surface], {
 			encoding: "utf8",
 		});
-		return;
-	}
-	if (backend === "zellij") {
-		void closeZellijSurface(surface).catch(() => {});
 		return;
 	}
 	throw new Error("Unsupported mux backend");

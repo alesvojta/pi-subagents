@@ -88,10 +88,6 @@ const env = mergeEnv([capsule.parentEnv, pickPaneIdentity(process.env, capsule.p
 // got it would register itself for the terminal to restart, so no source, frontmatter env included,
 // may hand it on.
 delete env.OSC7577_TOKEN;
-if (capsule.deriveZellijPaneSurface && typeof process.env.ZELLIJ_PANE_ID === "string" && process.env.ZELLIJ_PANE_ID) {
-	env.PI_SUBAGENT_SURFACE = `pane:${process.env.ZELLIJ_PANE_ID}`;
-}
-
 if (capsule.rexParent) {
 	const block = process.env.REX_BLOCK;
 	const uuid = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";

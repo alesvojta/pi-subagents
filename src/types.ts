@@ -190,7 +190,6 @@ export interface RunningSubagent {
 	/** Verified fan-out: this session observes the run but is not an
 	 * authorized recipient, so it may not cancel the run. */
 	verifiedRunCancelDenied?: boolean;
-	zellijTarget?: { sessionName: string; parentPaneId: number };
 	/** Captured child ownership; cleanup must not depend on the parent block remaining live. */
 	rexTarget?: import("./mux/rex.ts").RexChildTarget;
 	/** Durable record that lets a reloaded or restarted parent watch this Rex child again. */

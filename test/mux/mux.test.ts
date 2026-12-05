@@ -1,4 +1,3 @@
-import { closeSurfaceAsync } from "../../src/mux/io.ts";
 import {
 	assert,
 	closeSurface,
@@ -14,7 +13,6 @@ import {
 	isFishShell,
 	isMuxAvailable,
 	isTmuxAvailable,
-	isZellijAvailable,
 	it,
 	join,
 	muxSetupHint,
@@ -76,8 +74,6 @@ describe("mux.ts", async () => {
 			process.env.TMUX = "test-tmux-socket";
 			delete process.env.CMUX_SOCKET_PATH;
 			delete process.env.WEZTERM_UNIX_SOCKET;
-			delete process.env.ZELLIJ;
-			delete process.env.ZELLIJ_SESSION_NAME;
 
 			assert.equal(getMuxBackend(), "tmux");
 			assert.equal(isMuxAvailable(), true);
@@ -88,8 +84,6 @@ describe("mux.ts", async () => {
 			delete process.env.CMUX_SOCKET_PATH;
 			delete process.env.TMUX;
 			delete process.env.WEZTERM_UNIX_SOCKET;
-			delete process.env.ZELLIJ;
-			delete process.env.ZELLIJ_SESSION_NAME;
 
 			assert.equal(getMuxBackend(), null);
 			assert.equal(isMuxAvailable(), false);
@@ -98,9 +92,6 @@ describe("mux.ts", async () => {
 		it("returns a setup hint for the selected preference", async () => {
 			process.env.PI_SUBAGENT_MUX = "tmux";
 			assert.match(muxSetupHint(), /tmux new -A -s pi 'pi'/);
-
-			process.env.PI_SUBAGENT_MUX = "zellij";
-			assert.match(muxSetupHint(), /zellij --session pi/);
 
 			process.env.PI_SUBAGENT_MUX = "wezterm";
 			assert.match(muxSetupHint(), /WezTerm/);
@@ -522,72 +513,6 @@ fi
 			assert.match(log, /send-text/);
 			assert.match(log, /get-text/);
 			assert.match(log, /kill-pane/);
-		});
-
-		it("exercises the zellij backend with a fake zellij binary", async () => {
-			const dir = createTestDir();
-			const logFile = join(dir, "zellij.log");
-			const screenFile = join(dir, "zellij-screen.txt");
-			writeFileSync(screenFile, "z1\nz2\nz3\nz4\n");
-			writeExecutable(
-				dir,
-				"zellij",
-				`#!/bin/sh
-printf '%s | pane=%s\n' "$*" "\${ZELLIJ_PANE_ID:-}" >> "$FAKE_ZELLIJ_LOG"
-if [ "$1" = "list-sessions" ]; then
-  printf 'fake-zellij\n'
-  exit 0
-fi
-if [ "$1" = "--session" ]; then shift 2; fi
-[ "$1" = "action" ] || exit 0
-action="$2"
-if [ "$action" = "list-panes" ]; then
-  printf '[{"id":3,"is_plugin":false,"exited":false,"pane_command":"pi"}]\n'
-  exit 0
-fi
-if [ "$action" = "new-pane" ]; then
-  printf 'terminal_%s\n' "\${FAKE_ZELLIJ_PANE_ID:-7}"
-elif [ "$action" = "write-chars" ]; then
-  if [ "$3" = "--pane-id" ]; then
-    text="$5"
-  else
-    text="$3"
-  fi
-  printf '%s' "$text" > "$FAKE_ZELLIJ_SCREEN"
-elif [ "$action" = "dump-screen" ]; then
-  cat "$FAKE_ZELLIJ_SCREEN"
-fi
-`,
-			);
-
-			process.env.PATH = `${dir}:${ORIGINAL_ENV.PATH}`;
-			process.env.PI_SUBAGENT_MUX = "zellij";
-			process.env.ZELLIJ_SESSION_NAME = "fake-zellij";
-			process.env.FAKE_ZELLIJ_LOG = logFile;
-			process.env.FAKE_ZELLIJ_SCREEN = screenFile;
-			process.env.FAKE_ZELLIJ_PANE_ID = "7";
-			process.env.ZELLIJ_PANE_ID = "3";
-
-			assert.equal(isZellijAvailable(), true);
-			const surface = createSurfaceSplit("Fake Zellij", "up", "pane:3");
-			assert.equal(surface, "pane:7");
-			renameCurrentTab("Zellij Tab");
-			renameWorkspace("Ignored for zellij");
-			sendCommand(surface, "echo zellij");
-			assert.match(readScreen(surface, 1), /echo zellij/);
-			assert.match(await readScreenAsync(surface, 1), /echo zellij/);
-			await closeSurfaceAsync(surface);
-
-			const log = readFileSync(logFile, "utf8");
-			assert.match(log, /new-pane/);
-			assert.match(log, /--pane-id 3/);
-			assert.match(log, /move-pane --pane-id 7/);
-			assert.match(log, /rename-pane --pane-id 7/);
-			assert.match(log, /rename-pane --pane-id 3 Zellij Tab/);
-			assert.doesNotMatch(log, /write-chars.*echo "\$ZELLIJ_PANE_ID"/);
-			assert.doesNotMatch(log, /rename-tab/);
-			assert.match(log, /dump-screen --pane-id 7/);
-			assert.match(log, /close-pane --pane-id 7/);
 		});
 	});
 });

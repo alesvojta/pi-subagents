@@ -1,8 +1,7 @@
 import { execFileSync, execSync } from "node:child_process";
 import { renameRexChild } from "./rex.ts";
 import { createCmuxSplit, createCmuxSurface } from "./cmux-surfaces.ts";
-import { getMuxBackend, requireMuxBackend, shellEscape, zellijActionSync } from "./core.ts";
-import { createZellijSurface, type ZellijPlacementContext } from "./zellij-placement.ts";
+import { getMuxBackend, requireMuxBackend, shellEscape } from "./core.ts";
 
 const DEFAULT_INTERACTIVE_MIN_COLUMNS = 50;
 const DEFAULT_INTERACTIVE_MIN_ROWS = 10;
@@ -14,11 +13,7 @@ function positiveNumber(value: unknown): number | undefined {
 
 // ── Surface creation ───────────────────────────────────────────────────────
 
-export interface SurfaceCreationOptions {
-	zellij?: ZellijPlacementContext;
-}
-
-export async function createSurface(name: string, options?: SurfaceCreationOptions): Promise<string> {
+export async function createSurface(name: string): Promise<string> {
 	const backend = getMuxBackend();
 	if (backend === "rex") throw new Error("Rex requires native command launch; shell staging is not supported");
 
@@ -32,10 +27,6 @@ export async function createSurface(name: string, options?: SurfaceCreationOptio
 
 	if (backend === "wezterm") {
 		return createWezTermSurface(name);
-	}
-
-	if (backend === "zellij") {
-		return createZellijSurface(name, options?.zellij);
 	}
 
 	return createSurfaceSplit(name, "right");
@@ -211,35 +202,6 @@ function createWezTermSplit(name: string, direction: "left" | "right" | "up" | "
 	return paneId;
 }
 
-function createZellijSplit(name: string, direction: "left" | "right" | "up" | "down", fromSurface?: string): string {
-	const directionArg = direction === "left" || direction === "right" ? "right" : "down";
-	const args = ["new-pane", "--direction", directionArg, "--name", name, "--cwd", process.cwd()];
-
-	let paneOut = "";
-	try {
-		paneOut = zellijActionSync(args, fromSurface);
-	} catch {
-		if (!fromSurface) throw new Error("Failed to create zellij pane");
-		paneOut = zellijActionSync(args);
-	}
-
-	const paneId = paneOut.match(/(?:terminal_)?(\d+)/)?.[1] ?? "";
-	if (!paneId || !/^\d+$/.test(paneId)) {
-		throw new Error(`Unexpected zellij pane id: ${paneOut.trim() || "(empty)"}`);
-	}
-
-	const surface = `pane:${paneId}`;
-	if (direction === "left" || direction === "up") {
-		try {
-			zellijActionSync(["move-pane", direction], surface);
-		} catch {}
-	}
-	try {
-		zellijActionSync(["rename-pane", name], surface);
-	} catch {}
-	return surface;
-}
-
 export function createSurfaceSplit(
 	name: string,
 	direction: "left" | "right" | "up" | "down",
@@ -250,7 +212,6 @@ export function createSurfaceSplit(
 	if (backend === "cmux") return createCmuxSplit(name, direction, fromSurface);
 	if (backend === "tmux") return createTmuxSplit(name, direction, fromSurface);
 	if (backend === "wezterm") return createWezTermSplit(name, direction, fromSurface);
-	if (backend === "zellij") return createZellijSplit(name, direction, fromSurface);
 	throw new Error("Unsupported mux backend");
 }
 
@@ -285,12 +246,6 @@ export function renameCurrentTab(title: string): boolean | void {
 		execFileSync("wezterm", args, { encoding: "utf8" });
 		return;
 	}
-	if (backend === "zellij") {
-		const paneId = process.env.ZELLIJ_PANE_ID;
-		if (paneId) zellijActionSync(["rename-pane", title], `pane:${paneId}`);
-		else zellijActionSync(["rename-tab", title]);
-		return;
-	}
 	throw new Error("Unsupported mux backend");
 }
 
@@ -323,6 +278,5 @@ export function renameWorkspace(title: string): void {
 		} catch {}
 		return;
 	}
-	if (backend === "zellij") return;
 	throw new Error("Unsupported mux backend");
 }

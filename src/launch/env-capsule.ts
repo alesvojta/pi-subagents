@@ -24,8 +24,6 @@ export interface EnvCapsule {
 	/** Env name patterns whose values must come from the child pane, not the parent. */
 	paneIdentityKeys: string[];
 	processIdFile?: string;
-	/** Derive PI_SUBAGENT_SURFACE as `pane:$ZELLIJ_PANE_ID` in the child pane. */
-	deriveZellijPaneSurface?: boolean;
 	/** Validate native Rex identity, then derive the child's surface from its new block. */
 	rexParent?: { sessionId: string; blockId: string };
 }

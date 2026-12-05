@@ -1,9 +1,7 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { getSubagentDisplayTitle, isSetTabTitleToolEnabled } from "../agents/titles.ts";
-import { createZellijCommandSurface } from "../mux/zellij-placement.ts";
 import { createRexCommandSurface, requireRexCaller, rexChildTarget } from "../mux/rex.ts";
-import { getZellijShellCommand, resolveZellijTarget } from "../mux/zellij-runtime.ts";
 import { createSurface, getMuxBackend, sendShellCommand } from "../mux.ts";
 import { clearSubagentExitSidecar } from "../session/exit-sidecar.ts";
 import { buildPiPromptArgs, getDoneSentinelFile } from "../session/session-files.ts";
@@ -70,15 +68,6 @@ export async function launchInteractiveSubagent(
 	getPiInvocation([]);
 	const surfacePreCreated = !!options?.surface;
 	const surfaceName = prepared.sessionTitle ?? params.name;
-	const parentPaneId = Number(process.env.ZELLIJ_PANE_ID);
-	const zellijContext =
-		launch.launchMetadata.zellijPlacementGroupKey && Number.isInteger(parentPaneId)
-			? {
-					groupKey: launch.launchMetadata.zellijPlacementGroupKey,
-					parentPaneId,
-					policy: launch.launchMetadata.zellijPlacementPolicy,
-				}
-			: undefined;
 	const doneSentinelFile = getDoneSentinelFile(prepared.subagentSessionFile, id);
 	const modeHint = prepared.agentDefs?.autoExit
 		? "Complete your task autonomously."
@@ -149,17 +138,10 @@ export async function launchInteractiveSubagent(
 	const backend = getMuxBackend();
 	const rexTarget = backend === "rex" ? requireRexCaller() : undefined;
 	if (rexTarget && surfacePreCreated) throw new Error("Rex launches require a new native command block, not a pre-created shell");
-	const zellijTarget = !surfacePreCreated && backend === "zellij" ? await resolveZellijTarget() : undefined;
-	const ordinarySurface = zellijTarget || rexTarget
-		? undefined
-		: (options?.surface ??
-			(await createSurface(surfaceName, {
-				zellij: zellijContext,
-			})));
+	const ordinarySurface = rexTarget ? undefined : (options?.surface ?? (await createSurface(surfaceName)));
 	const envVars = {
 		...launch.envVars,
 		...(rexTarget ? { PI_SUBAGENT_INITIAL_TITLE: surfaceName } : {}),
-		...(zellijTarget ? { ZELLIJ_SESSION_NAME: zellijTarget.sessionName } : {}),
 		...(ordinarySurface ? { PI_SUBAGENT_SURFACE: ordinarySurface } : {}),
 		// The child receives the parent's clock, not its own: pane startup time
 		// belongs to the same deadline the watcher enforces.
@@ -187,7 +169,6 @@ export async function launchInteractiveSubagent(
 		envOverrides: envVars,
 		denyEnv: prepared.agentDefs?.denyEnv,
 		doneSentinelFile,
-		...(zellijTarget ? { deriveZellijPaneSurface: true } : {}),
 		...(rexTarget ? { rexParent: rexTarget } : {}),
 	});
 	let surface: string;
@@ -196,15 +177,14 @@ export async function launchInteractiveSubagent(
 			? createRexCommandSurface(surfaceName, argv, launch.forcedCwd ?? prepared.runtimePaths.effectiveCwd ?? ctx.cwd, {
 				policy: launch.launchMetadata.rexPlacementPolicy,
 			})
-			: ordinarySurface ??
-			(await createZellijCommandSurface(surfaceName, zellijTarget!, getZellijShellCommand(command), zellijContext));
+			: ordinarySurface!;
 		traceSubagentLaunch("interactive.surface", {
 			id,
 			name: params.name,
 			surface,
 			surfacePreCreated,
 		});
-		if (!surfacePreCreated && !zellijTarget && !rexTarget) {
+		if (!surfacePreCreated && !rexTarget) {
 			await new Promise<void>((resolve) => setTimeout(resolve, runtime.getShellReadyDelayMs()));
 		}
 		traceSubagentLaunch("interactive.send", {
@@ -217,7 +197,7 @@ export async function launchInteractiveSubagent(
 			capsulePath,
 			envKeys: Object.keys(envVars).sort(),
 		});
-		if (!zellijTarget && !rexTarget) sendShellCommand(surface, command);
+		if (!rexTarget) sendShellCommand(surface, command);
 	} catch (error) {
 		// The pane never received the command, so nothing will consume the
 		// capsule. Delete it rather than leaving credentials on disk.
@@ -249,7 +229,6 @@ export async function launchInteractiveSubagent(
 		launchMetadata: launch.launchMetadata,
 		doneSentinelFile,
 		disposeLaunchCapsule: dispose,
-		zellijTarget,
 		rexTarget: rexTarget ? rexChildTarget(rexTarget, surface) : undefined,
 	};
 }

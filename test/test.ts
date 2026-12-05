@@ -105,8 +105,6 @@ import "./launch/helpers.test.ts";
 import "./mux/mux.test.ts";
 import "./mux/poll.test.ts";
 import "./mux/runtime-probe.test.ts";
-import "./mux/zellij-placement.test.ts";
-import "./mux/zellij-owned-placement.test.ts";
 import "./agents/roster-filtering.test.ts";
 import "./agents/roster-limit-fields.test.ts";
 import "./agents/registration-gating.test.ts";

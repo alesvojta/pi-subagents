@@ -77,16 +77,4 @@ describe("interactive shell command builder", () => {
 		}
 	});
 
-	it("marks the capsule for zellij pane surface derivation", () => {
-		const { capsulePath } = buildInteractiveShellCommand({
-			piArgs: [],
-			envOverrides: {},
-			doneSentinelFile: "/tmp/done.txt",
-			deriveZellijPaneSurface: true,
-		});
-		const capsule = JSON.parse(readFileSync(capsulePath, "utf8"));
-		assert.equal(capsule.deriveZellijPaneSurface, true);
-		assert.ok(Array.isArray(capsule.paneIdentityKeys) && capsule.paneIdentityKeys.length > 0);
-		rmSync(capsulePath.slice(0, capsulePath.lastIndexOf("/")), { recursive: true, force: true });
-	});
 });

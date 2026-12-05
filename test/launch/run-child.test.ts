@@ -38,7 +38,7 @@ describe("run-child launcher", () => {
 				paneIdentityKeys: [...PANE_IDENTITY_ENV_PATTERNS],
 			},
 			{
-				ZELLIJ_PANE_ID: "9",
+				TMUX_PANE: "%9",
 				TERM: "screen-256color",
 				DAEMON_VAR: "daemon",
 				PATH: process.env.PATH ?? "/usr/bin",
@@ -50,7 +50,7 @@ describe("run-child launcher", () => {
 		const childEnv = JSON.parse(readFileSync(outFile, "utf8"));
 		assert.equal(childEnv.PARENT_VAR, "overridden", "overrides must beat the parent snapshot");
 		assert.equal(childEnv.OPENCODE_API_KEY, "sk-parent", "ambient parent env must reach the child");
-		assert.equal(childEnv.ZELLIJ_PANE_ID, "9", "pane identity must come from the pane shell env");
+		assert.equal(childEnv.TMUX_PANE, "%9", "pane identity must come from the pane shell env");
 		assert.equal(childEnv.TERM, "screen-256color");
 		assert.equal(childEnv.DAEMON_VAR, undefined, "non-identity pane env must not leak into the child");
 		assert.equal(childEnv.PI_SUBAGENT_NAME, "child");
@@ -58,7 +58,7 @@ describe("run-child launcher", () => {
 		rmSync(root, { recursive: true, force: true });
 	});
 
-	it("derives PI_SUBAGENT_SURFACE from the child pane when asked", () => {
+	it("records the launcher pid while the child runs and removes it afterwards", () => {
 		const dir = createTestDir();
 		const outFile = join(dir, "env.json");
 		const processIdFile = join(dir, "launcher.pid");
@@ -75,14 +75,12 @@ describe("run-child launcher", () => {
 				overrides: {},
 				paneIdentityKeys: [...PANE_IDENTITY_ENV_PATTERNS],
 				processIdFile,
-				deriveZellijPaneSurface: true,
 			},
-			{ ZELLIJ_PANE_ID: "42", PATH: process.env.PATH ?? "/usr/bin" },
+			{ PATH: process.env.PATH ?? "/usr/bin" },
 		);
 
 		assert.equal(result.status, 0, result.stderr);
 		const observed = JSON.parse(readFileSync(outFile, "utf8"));
-		assert.equal(observed.env.PI_SUBAGENT_SURFACE, "pane:42");
 		assert.match(observed.launcherPid, /^\d+\n$/);
 		assert.equal(existsSync(processIdFile), false);
 		rmSync(dir, { recursive: true, force: true });

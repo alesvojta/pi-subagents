@@ -5,7 +5,6 @@ export {
 	isFishShell,
 	isMuxAvailable,
 	isTmuxAvailable,
-	isZellijAvailable,
 	muxSetupHint,
 	shellEscape,
 } from "./mux/core.ts";
@@ -26,4 +25,3 @@ export {
 	renameCurrentTab,
 	renameWorkspace,
 } from "./mux/surfaces.ts";
-export { resolveZellijPlacementPolicy } from "./mux/zellij-placement.ts";

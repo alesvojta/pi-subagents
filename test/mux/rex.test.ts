@@ -137,7 +137,7 @@ describe("native Rex backend", () => {
 		assert.match(readScreen(REX_CHILD, 50, owned), /line two/);
 		sendCommand(REX_CHILD, "message", owned);
 		assert.equal((await pollForExit(REX_CHILD, new AbortController().signal, { interval: 10, rexTarget: owned })).exitCode, 0);
-		await closeSurfaceAsync(REX_CHILD, undefined, owned);
+		await closeSurfaceAsync(REX_CHILD, owned);
 		assert.throws(() => closeSurface(REX_PARENT, owned), /match saved ownership/);
 		assert.throws(() => rexChildTarget({ sessionId: REX_SESSION, blockId: REX_PARENT }, REX_PARENT), /ownership/);
 		assert.ok(!f.calls().some((args) => args.includes(REX_PARENT)));

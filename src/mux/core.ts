@@ -6,7 +6,7 @@ import { isRexRuntimeAvailable } from "./rex.ts";
 
 export const execFileAsync = promisify(execFile);
 
-export type MuxBackend = "cmux" | "tmux" | "zellij" | "wezterm" | "rex";
+export type MuxBackend = "cmux" | "tmux" | "wezterm" | "rex";
 
 function hasCommand(command: string): boolean {
 	return defaultMuxRuntimeProbe.hasCommand(command);
@@ -14,7 +14,7 @@ function hasCommand(command: string): boolean {
 
 function muxPreference(): MuxBackend | null {
 	const pref = (process.env.PI_SUBAGENT_MUX ?? "").trim().toLowerCase();
-	if (pref === "cmux" || pref === "tmux" || pref === "zellij" || pref === "wezterm" || pref === "rex") {
+	if (pref === "cmux" || pref === "tmux" || pref === "wezterm" || pref === "rex") {
 		return pref;
 	}
 	return null;
@@ -26,10 +26,6 @@ function isCmuxRuntimeAvailable(): boolean {
 
 function isTmuxRuntimeAvailable(): boolean {
 	return !!process.env.TMUX && hasCommand("tmux");
-}
-
-function isZellijRuntimeAvailable(): boolean {
-	return !!(process.env.ZELLIJ || process.env.ZELLIJ_SESSION_NAME) && hasCommand("zellij");
 }
 
 function isWezTermRuntimeAvailable(): boolean {
@@ -44,28 +40,21 @@ export function isTmuxAvailable(): boolean {
 	return isTmuxRuntimeAvailable();
 }
 
-export function isZellijAvailable(): boolean {
-	return isZellijRuntimeAvailable();
-}
-
 export function getMuxBackend(): MuxBackend | null {
 	const pref = muxPreference();
 	if (process.env.PI_SUBAGENT_MUX?.trim() && !pref) return null;
 	const rex = ["REX_SESSION", "REX_BLOCK"].some((key) => process.env[key] !== undefined);
-	const other = !!(process.env.CMUX_SOCKET_PATH || process.env.TMUX || process.env.ZELLIJ ||
-		process.env.ZELLIJ_SESSION_NAME || process.env.WEZTERM_UNIX_SOCKET);
+	const other = !!(process.env.CMUX_SOCKET_PATH || process.env.TMUX || process.env.WEZTERM_UNIX_SOCKET);
 	// Caller identity wins over server availability. Partial or mixed contexts fail closed.
 	if (rex && other) return null;
 	if (rex) return (!pref || pref === "rex") && isRexRuntimeAvailable(hasCommand) ? "rex" : null;
 	if (pref === "rex") return null;
 	if (pref === "cmux") return isCmuxRuntimeAvailable() ? "cmux" : null;
 	if (pref === "tmux") return isTmuxRuntimeAvailable() ? "tmux" : null;
-	if (pref === "zellij") return isZellijRuntimeAvailable() ? "zellij" : null;
 	if (pref === "wezterm") return isWezTermRuntimeAvailable() ? "wezterm" : null;
 
 	if (isCmuxRuntimeAvailable()) return "cmux";
 	if (isTmuxRuntimeAvailable()) return "tmux";
-	if (isZellijRuntimeAvailable()) return "zellij";
 	if (isWezTermRuntimeAvailable()) return "wezterm";
 	return null;
 }
@@ -80,12 +69,9 @@ export function muxSetupHint(): string {
 	if (pref === "tmux") {
 		return "Start pi inside tmux (`tmux new -A -s pi 'pi'`).";
 	}
-	if (pref === "zellij") {
-		return "Start pi inside zellij (`zellij --session pi`, then run `pi`).";
-	}
 	if (pref === "wezterm") return "Start pi inside WezTerm.";
 	if (pref === "rex") return "Start pi inside a Rex terminal (it sets REX_BLOCK); do not mix multiplexer identities.";
-	return "Start pi inside a Rex terminal (it sets REX_BLOCK), cmux (`cmux pi`), tmux (`tmux new -A -s pi 'pi'`), zellij (`zellij --session pi`, then run `pi`), or WezTerm.";
+	return "Start pi inside a Rex terminal (it sets REX_BLOCK), cmux (`cmux pi`), tmux (`tmux new -A -s pi 'pi'`), or WezTerm.";
 }
 
 export function requireMuxBackend(): MuxBackend {
@@ -113,37 +99,4 @@ export function tailLines(text: string, lines: number): string {
 	const split = text.split("\n");
 	if (split.length <= lines) return text;
 	return split.slice(-lines).join("\n");
-}
-
-export function zellijPaneId(surface: string): string {
-	return surface.startsWith("pane:") ? surface.slice("pane:".length) : surface;
-}
-
-function zellijEnv(surface?: string): NodeJS.ProcessEnv {
-	const env: NodeJS.ProcessEnv = { ...process.env };
-	if (surface) env.ZELLIJ_PANE_ID = zellijPaneId(surface);
-	return env;
-}
-
-const ZELLIJ_PANE_SCOPED_ACTIONS = new Set([
-	"close-pane",
-	"dump-screen",
-	"move-pane",
-	"rename-pane",
-	"write",
-	"write-chars",
-]);
-
-function zellijActionArgs(args: string[], surface?: string): string[] {
-	if (!surface || args.includes("--pane-id")) return args;
-	const [action] = args;
-	if (!action || !ZELLIJ_PANE_SCOPED_ACTIONS.has(action)) return args;
-	return [action, "--pane-id", zellijPaneId(surface), ...args.slice(1)];
-}
-
-export function zellijActionSync(args: string[], surface?: string): string {
-	return execFileSync("zellij", ["action", ...zellijActionArgs(args, surface)], {
-		encoding: "utf8",
-		env: zellijEnv(surface),
-	});
 }

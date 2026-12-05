@@ -2,7 +2,7 @@ import { shouldUseBackgroundLaunch } from "../../src/launch/policy.ts";
 import { assert, describe, it, createTestDir } from "../support/index.ts";
 import { useFakeRex } from "../support/rex.ts";
 
-const identities = ["REX_SESSION", "REX_BLOCK", "CMUX_SOCKET_PATH", "TMUX", "ZELLIJ", "ZELLIJ_SESSION_NAME", "WEZTERM_UNIX_SOCKET"];
+const identities = ["REX_SESSION", "REX_BLOCK", "CMUX_SOCKET_PATH", "TMUX", "WEZTERM_UNIX_SOCKET"];
 function noMux() {
 	for (const key of identities) delete process.env[key];
 	delete process.env.PI_SUBAGENT_MUX;

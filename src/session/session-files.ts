@@ -6,7 +6,6 @@ import { SessionManager } from "@earendil-works/pi-coding-agent";
 import type { AgentDefaults } from "../agents/definitions.ts";
 import type { MuxBackend } from "../mux/core.ts";
 import type { RexPlacementPolicy } from "../mux/rex-placement.ts";
-import type { ZellijPlacementPolicy } from "../mux/zellij-placement.ts";
 import type { ParentClosePolicy, SubagentParamsInput } from "../types.ts";
 import { getEntries } from "./session.ts";
 
@@ -82,8 +81,6 @@ export interface PersistedSubagentLaunchMetadata {
 	contextWarnStep?: string;
 	reportContextUsage?: boolean;
 	rexPlacementPolicy?: RexPlacementPolicy;
-	zellijPlacementPolicy?: ZellijPlacementPolicy;
-	zellijPlacementGroupKey?: string;
 
 	flags?: string;
 	env?: string;

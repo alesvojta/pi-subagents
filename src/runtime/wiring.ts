@@ -109,7 +109,7 @@ async function closeRunningSurface(running: RunningSubagent): Promise<void> {
 	if (running.surfaceClosePromise) return running.surfaceClosePromise;
 	if (!running.surface) { disposeSubagentLaunchCapsule(running); return; }
 	const surface = running.surface;
-	const closePromise = closeSurfaceAsync(surface, running.zellijTarget, running.rexTarget);
+	const closePromise = closeSurfaceAsync(surface, running.rexTarget);
 	running.surfaceClosePromise = closePromise;
 	try {
 		await closePromise;

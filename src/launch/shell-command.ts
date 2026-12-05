@@ -17,8 +17,6 @@ export interface InteractiveShellCommandInput {
 	/** Agent frontmatter `deny-env` spec; unioned with PI_SUBAGENT_ENV_DENY. */
 	denyEnv?: string;
 	doneSentinelFile: string;
-	/** Derive PI_SUBAGENT_SURFACE from the child pane's ZELLIJ_PANE_ID. */
-	deriveZellijPaneSurface?: boolean;
 	rexParent?: { sessionId: string; blockId: string };
 }
 
@@ -60,7 +58,6 @@ export function buildInteractiveShellCommand(input: InteractiveShellCommandInput
 		overrides: input.envOverrides,
 		paneIdentityKeys: [...PANE_IDENTITY_ENV_PATTERNS],
 		processIdFile: getInteractiveProcessFile(input.doneSentinelFile),
-		...(input.deriveZellijPaneSurface ? { deriveZellijPaneSurface: true } : {}),
 		...(input.rexParent ? { rexParent: input.rexParent } : {}),
 	});
 	const sentinel = buildInteractiveSentinelShellCommands(input.doneSentinelFile);

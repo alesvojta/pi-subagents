@@ -1,7 +1,6 @@
 import { existsSync, readFileSync, rmSync, statSync } from "node:fs";
 import { traceSubagentLaunch } from "../launch/trace.ts";
 import type { PollResult } from "../mux/poll.ts";
-import { isZellijSurfaceLive } from "../mux/zellij-runtime.ts";
 import { disposeSubagentLaunchCapsule } from "../launch/env-capsule.ts";
 import { consumeSubagentExitSignal, getMuxBackend, pollForExit, readScreenAsync } from "../mux.ts";
 import { hasSubagentExitSidecar } from "../session/exit-sidecar.ts";
@@ -259,16 +258,13 @@ async function watchInteractiveGeneration(
 			sessionFile,
 			signalAborted: signal.aborted,
 		});
-		const pollResult =
-			!running.rexTarget && (running.zellijTarget || getMuxBackend() === "zellij")
-				? await pollForZellijFiles(running, signal, updateStats)
-				: await (runtime.pollForExit ?? pollForExit)(surface, signal, {
-						interval: 1000,
-						sessionFile,
-						doneSentinelFile: running.doneSentinelFile,
-						rexTarget: running.rexTarget,
-						onTick: updateStats,
-					});
+		const pollResult = await (runtime.pollForExit ?? pollForExit)(surface, signal, {
+			interval: 1000,
+			sessionFile,
+			doneSentinelFile: running.doneSentinelFile,
+			rexTarget: running.rexTarget,
+			onTick: updateStats,
+		});
 
 		traceSubagentLaunch("interactive.watch.pollResult", {
 			name,
@@ -425,35 +421,6 @@ function getSummary(
 				: "Sub-agent exited without output",
 		summarySource: "runtime",
 	};
-}
-
-async function pollForZellijFiles(
-	running: RunningSubagent,
-	signal: AbortSignal,
-	onTick: () => void,
-): Promise<PollResult> {
-	while (!signal.aborted) {
-		const exit = consumeSubagentExitSignal(running.sessionFile);
-		if (exit) return exit;
-		if (running.doneSentinelFile && existsSync(running.doneSentinelFile)) {
-			const match = readFileSync(running.doneSentinelFile, "utf8").match(/__SUBAGENT_DONE_(\d+)__/);
-			if (match) return { reason: "sentinel", exitCode: Number(match[1]) };
-		}
-		if (
-			running.zellijTarget &&
-			running.surface &&
-			!(await isZellijSurfaceLive(running.zellijTarget, running.surface))
-		) {
-			return {
-				reason: "error",
-				exitCode: 1,
-				errorMessage: "Zellij child pane exited without a completion signal.",
-			};
-		}
-		onTick();
-		await waitForPoll(1000, signal);
-	}
-	throw new Error("Aborted while waiting for subagent to finish");
 }
 
 function waitForPoll(interval: number, signal: AbortSignal): Promise<void> {

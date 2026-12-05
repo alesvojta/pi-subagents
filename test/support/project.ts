@@ -20,7 +20,6 @@ export {
 	isFishShell,
 	isMuxAvailable,
 	isTmuxAvailable,
-	isZellijAvailable,
 	muxSetupHint,
 	pollForExit,
 	readScreen,

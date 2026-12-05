@@ -29,8 +29,6 @@ import { expandSubagentTask } from "../launch/task-expansion.ts";
 import { resolveSubagentCwd } from "../launch/runtime-paths.ts";
 import { buildInteractiveShellCommand } from "../launch/shell-command.ts";
 import { createRexCommandSurface, requireRexCaller, rexChildTarget } from "../mux/rex.ts";
-import { createZellijCommandSurface } from "../mux/zellij-placement.ts";
-import { getZellijShellCommand, resolveZellijTarget } from "../mux/zellij-runtime.ts";
 import {
 	createSurface,
 	getMuxBackend,
@@ -63,10 +61,7 @@ import {
 	PI_SUBAGENT_TIMEOUT_WARN_THRESHOLD,
 } from "../tools/timeout-reminders.ts";
 import type { RunningSubagent, SubagentResult } from "../types.ts";
-import {
-	resolveResumeRexPlacementPolicy,
-	resolveResumeZellijPlacementPolicy,
-} from "./resume-placement.ts";
+import { resolveResumeRexPlacementPolicy } from "./resume-placement.ts";
 import {
 	claimSpawnWidthSlot,
 	getLiveSlotCount,
@@ -494,25 +489,7 @@ async function resumeSubagentSessionWithoutWidth(
 			throw new Error("Cannot resume Rex child in a different Rex session");
 		}
 		if (rexTarget) resumeEnvVars.PI_SUBAGENT_INITIAL_TITLE = surfaceName;
-		const parentPaneId = Number(process.env.ZELLIJ_PANE_ID);
-		const configuredZellijPolicy = resolveResumeZellijPlacementPolicy(
-			invocationMetadata,
-			process.env.PI_SUBAGENT_ZELLIJ_PLACEMENT,
-		);
-		const zellijContext =
-			invocationMetadata?.zellijPlacementGroupKey && Number.isInteger(parentPaneId)
-				? {
-						groupKey: invocationMetadata.zellijPlacementGroupKey,
-						parentPaneId,
-						policy: configuredZellijPolicy,
-					}
-				: undefined;
-		const zellijTarget = backend === "zellij" ? await resolveZellijTarget() : undefined;
-		const ordinarySurface = zellijTarget || rexTarget
-			? undefined
-			: await createSurface(surfaceName, {
-					zellij: zellijContext,
-				});
+		const ordinarySurface = rexTarget ? undefined : await createSurface(surfaceName);
 		const doneSentinelFile = getDoneSentinelFile(sessionFile, id);
 		const piArgs = buildResumePiArgs(sessionFile, "interactive");
 		piArgs.push(...extensionArgs, ...parityArgs);
@@ -520,7 +497,6 @@ async function resumeSubagentSessionWithoutWidth(
 			const taskPath = writeResumeTaskArtifact(name, expandedTask, sessionFile, resumeCwd ?? process.cwd());
 			piArgs.push(`@${taskPath}`);
 		}
-		if (zellijTarget) resumeEnvVars.ZELLIJ_SESSION_NAME = zellijTarget.sessionName;
 		if (ordinarySurface) resumeEnvVars.PI_SUBAGENT_SURFACE = ordinarySurface;
 		const { command, argv, dispose } = buildInteractiveShellCommand({
 			cwd: resumeCwd ?? undefined,
@@ -528,7 +504,6 @@ async function resumeSubagentSessionWithoutWidth(
 			envOverrides: resumeEnvVars,
 			denyEnv: invocationMetadata?.denyEnv,
 			doneSentinelFile,
-			...(zellijTarget ? { deriveZellijPaneSurface: true } : {}),
 			...(rexTarget ? { rexParent: rexTarget } : {}),
 		});
 		running.disposeLaunchCapsule = dispose;
@@ -537,15 +512,13 @@ async function resumeSubagentSessionWithoutWidth(
 				? createRexCommandSurface(surfaceName, argv, resumeCwd ?? process.cwd(), {
 					policy: resolveResumeRexPlacementPolicy(invocationMetadata, process.env.PI_SUBAGENT_REX_PLACEMENT),
 				})
-				: ordinarySurface ??
-				(await createZellijCommandSurface(surfaceName, zellijTarget!, getZellijShellCommand(command), zellijContext));
-			if (!zellijTarget && !rexTarget) {
+				: ordinarySurface!;
+			if (!rexTarget) {
 				await new Promise<void>((resolve) => setTimeout(resolve, runtime.getShellReadyDelayMs()));
 				sendShellCommand(surface, command);
 			}
 			running.surface = surface;
 			running.doneSentinelFile = doneSentinelFile;
-			running.zellijTarget = zellijTarget;
 			running.rexTarget = rexTarget ? rexChildTarget(rexTarget, surface) : undefined;
 		} catch (error) {
 			// Nothing consumed the capsule; do not leave credentials behind.

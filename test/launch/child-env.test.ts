@@ -103,7 +103,6 @@ describe("child env policy", () => {
 	describe("pickPaneIdentityEnv", () => {
 		it("extracts only mux/terminal context from the pane shell env", () => {
 			const picked = pickPaneIdentityEnv({
-				ZELLIJ_PANE_ID: "7",
 				TMUX: "/tmp/tmux-1000/default,123,0",
 				TMUX_PANE: "%3",
 				TERM: "screen-256color",
@@ -114,7 +113,6 @@ describe("child env policy", () => {
 				PATH: "/usr/bin",
 			});
 			assert.deepEqual(picked, {
-				ZELLIJ_PANE_ID: "7",
 				TMUX: "/tmp/tmux-1000/default,123,0",
 				TMUX_PANE: "%3",
 				TERM: "screen-256color",

@@ -3,7 +3,6 @@ import {
 	getMuxBackend,
 	requireRexCaller,
 	resolveRexPlacementPolicy,
-	resolveZellijPlacementPolicy,
 } from "../mux.ts";
 import { ChildSessionStorage } from "../session/child-session-storage.ts";
 import { getEntryCount } from "../session/session.ts";
@@ -83,16 +82,6 @@ export async function coordinateSubagentLaunch(
 		options.mode === "interactive" && getMuxBackend() === "rex"
 			? resolveRexPlacementPolicy(agentEnv.PI_SUBAGENT_REX_PLACEMENT ?? process.env.PI_SUBAGENT_REX_PLACEMENT)
 			: undefined;
-	const zellijPlacementPolicy =
-		options.mode === "interactive" && process.env.ZELLIJ_PANE_ID
-			? resolveZellijPlacementPolicy(agentEnv.PI_SUBAGENT_ZELLIJ_PLACEMENT ?? process.env.PI_SUBAGENT_ZELLIJ_PLACEMENT)
-			: undefined;
-	const zellijPlacement = zellijPlacementPolicy
-		? {
-				zellijPlacementPolicy,
-				zellijPlacementGroupKey: prepared.sessionFile ?? `session:${ctx.sessionManager.getSessionId()}`,
-			}
-		: undefined;
 	const launchMetadata = buildPersistedSubagentLaunchMetadata(
 		prepared,
 		params,
@@ -100,10 +89,7 @@ export async function coordinateSubagentLaunch(
 		sessionMode,
 		boundarySystemPrompt,
 		systemPrompt?.text ?? (prepared.identityInSystemPrompt ? prepared.identity : options.systemPrompt),
-		{
-			...(rexPlacementPolicy ? { rexPlacementPolicy } : {}),
-			...zellijPlacement,
-		},
+		rexPlacementPolicy ? { rexPlacementPolicy } : undefined,
 	);
 	if (options.mode === "interactive") launchMetadata.muxBackend = getMuxBackend() ?? undefined;
 	if (launchMetadata.muxBackend === "rex") launchMetadata.rexSessionId = requireRexCaller().sessionId;

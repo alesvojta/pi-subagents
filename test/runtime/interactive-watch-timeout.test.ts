@@ -7,7 +7,6 @@ import type { RunningSubagent } from "../../src/types.ts";
 import {
 	afterEach,
 	assert,
-	beforeEach,
 	createSessionFile,
 	createTestDir,
 	describe,
@@ -17,7 +16,6 @@ import {
 } from "../support/index.ts";
 
 const dirs: string[] = [];
-let savedMux: string | undefined;
 
 function settleWithin<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
 	return Promise.race([
@@ -70,16 +68,7 @@ function makeRunning(sessionFile: string, overrides: Partial<RunningSubagent> = 
  * not by this file. Do not read a green run here as proof the pane dies.
  */
 describe("interactive watcher timeout outcome", () => {
-	beforeEach(() => {
-		savedMux = process.env.PI_SUBAGENT_MUX;
-		// Pin the backend away from zellij so the file-polling branch is not taken
-		// on a machine that happens to have zellij installed.
-		process.env.PI_SUBAGENT_MUX = "tmux";
-	});
-
 	afterEach(() => {
-		if (savedMux == null) delete process.env.PI_SUBAGENT_MUX;
-		else process.env.PI_SUBAGENT_MUX = savedMux;
 		for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 	});
 

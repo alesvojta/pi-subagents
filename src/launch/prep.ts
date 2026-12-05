@@ -335,10 +335,7 @@ export function buildPersistedSubagentLaunchMetadata(
 	sessionMode: SubagentSessionMode,
 	boundarySystemPrompt: boolean,
 	systemPrompt?: string,
-	placement?: Pick<
-		PersistedSubagentLaunchMetadata,
-		"rexPlacementPolicy" | "zellijPlacementPolicy" | "zellijPlacementGroupKey"
-	>,
+	placement?: Pick<PersistedSubagentLaunchMetadata, "rexPlacementPolicy">,
 ): PersistedSubagentLaunchMetadata {
 	const allowModelOverride = prepared.agentDefs?.allowModelOverride !== false;
 	const modelSource =
@@ -411,8 +408,6 @@ export function buildPersistedSubagentLaunchMetadata(
 				}
 			: {}),
 		...(placement?.rexPlacementPolicy ? { rexPlacementPolicy: placement.rexPlacementPolicy } : {}),
-		...(placement?.zellijPlacementPolicy ? { zellijPlacementPolicy: placement.zellijPlacementPolicy } : {}),
-		...(placement?.zellijPlacementGroupKey ? { zellijPlacementGroupKey: placement.zellijPlacementGroupKey } : {}),
 
 		...(prepared.agentDefs?.flags ? { flags: prepared.agentDefs.flags } : {}),
 		...(prepared.agentDefs?.env ? { env: prepared.agentDefs.env } : {}),
