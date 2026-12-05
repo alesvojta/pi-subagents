@@ -130,6 +130,20 @@ describe("Rex interactive launch integration", () => {
 		assert.equal(f.calls().filter((call) => call[1] === "split").length, before);
 	});
 
+	it("fails resuming an interactive child outside Rex before the backend check and leaves the session unchanged", async () => {
+		const f = launchFixture();
+		const first = await launchInteractiveSubagent(params, f.ctx, runtime);
+		first.disposeLaunchCapsule?.();
+		const before = readFileSync(first.sessionFile, "utf8");
+		const splits = f.calls().filter((call) => call[1] === "split").length;
+		delete process.env.REX_BLOCK;delete process.env.REX_SESSION;
+		const outsideRex = /^Error: Interactive child "rex-worker" needs Pi running inside Rex\. Start Pi in a Rex block, or set "mode: background" for this agent\.$/;
+		await assert.rejects(resumeSubagentSession({ sessionFile: first.sessionFile }, { ...resumeRuntime(), isMuxAvailable: () => false }), outsideRex);
+		await assert.rejects(resumeSubagentSession({ sessionFile: first.sessionFile, agent: "rex-worker" }, { ...resumeRuntime(), isMuxAvailable: () => false }), outsideRex);
+		assert.equal(readFileSync(first.sessionFile, "utf8"), before);
+		assert.equal(f.calls().filter((call) => call[1] === "split").length, splits);
+	});
+
 	it("blocks resuming a child saved under another backend in Rex", async () => {
 		const f = launchFixture();
 		const first = await launchInteractiveSubagent(params, f.ctx, runtime);
@@ -296,7 +310,7 @@ describe("Rex interactive launch integration", () => {
 		const f = useFakeRex();
 		const output = join(f.dir, "child-output.json");
 		const script = join(f.dir, "child.mjs");
-		writeFileSync(script, `import fs from 'node:fs'; fs.writeFileSync(${JSON.stringify(output)}, JSON.stringify({cwd:process.cwd(), args:process.argv.slice(2), block:process.env.REX_BLOCK, session:process.env.REX_SESSION, surface:process.env.PI_SUBAGENT_SURFACE, mux:process.env.PI_SUBAGENT_MUX, tmux:process.env.TMUX, value:process.env.TEST_VALUE}));`);
+		writeFileSync(script, `import fs from 'node:fs'; fs.writeFileSync(${JSON.stringify(output)}, JSON.stringify({cwd:process.cwd(), args:process.argv.slice(2), block:process.env.REX_BLOCK, session:process.env.REX_SESSION, surface:process.env.PI_SUBAGENT_SURFACE, tmux:process.env.TMUX, value:process.env.TEST_VALUE}));`);
 		const previous = process.env.PI_SUBAGENT_PI_COMMAND;
 		process.env.PI_SUBAGENT_PI_COMMAND = `${process.execPath} ${script}`;
 		try {
@@ -306,7 +320,7 @@ describe("Rex interactive launch integration", () => {
 			const result = spawnSync(launch.argv[0], launch.argv.slice(1), { encoding: "utf8", env: { PATH: f.dir, REX_SESSION, REX_BLOCK: REX_CHILD } });
 			assert.equal(result.status, 0, result.stderr);
 			assert.deepEqual(JSON.parse(readFileSync(output, "utf8")), { cwd: realpathSync(f.dir), args: ["quoted ' value", "$(not shell)"],
-				block: REX_CHILD, session: REX_SESSION, surface: REX_CHILD, mux: "rex", value: "value with spaces" });
+				block: REX_CHILD, session: REX_SESSION, surface: REX_CHILD, value: "value with spaces" });
 			assert.equal(existsSync(launch.capsulePath), false);
 		} finally {
 			if (previous === undefined) delete process.env.PI_SUBAGENT_PI_COMMAND; else process.env.PI_SUBAGENT_PI_COMMAND = previous;

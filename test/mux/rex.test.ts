@@ -13,8 +13,6 @@ describe("native Rex backend", () => {
 	it("selects Rex with only Rex caller markers", () => {
 		useFakeRex();
 		assert.equal(getMuxBackend(), "rex");
-		process.env.PI_SUBAGENT_MUX = "rex";
-		assert.equal(getMuxBackend(), "rex");
 	});
 
 	it("resolves the caller's session from REX_BLOCK and still honors a matching explicit REX_SESSION", () => {
@@ -26,10 +24,10 @@ describe("native Rex backend", () => {
 		assert.equal(getMuxBackend(), "rex");
 	});
 
-	it("fails closed for incomplete, invalid, forced-conflicting and absent contexts", () => {
+	it("fails closed for incomplete, invalid and absent contexts", () => {
 		for (const changes of [
 			{ REX_BLOCK: undefined }, { REX_BLOCK: "focused" },
-			{ REX_SESSION: "work" }, { REX_SESSION: "session:55555555-5555-4555-8555-555555555555" }, { PI_SUBAGENT_MUX: "typo" },
+			{ REX_SESSION: "work" }, { REX_SESSION: "session:55555555-5555-4555-8555-555555555555" },
 			{ REX_SESSION: undefined, REX_BLOCK: undefined },
 		]) {
 			const f = useFakeRex();

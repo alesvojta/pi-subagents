@@ -9,7 +9,6 @@ export const TRACKED_ENV_KEYS = [
 	"PI_CODING_AGENT_DIR",
 	"PI_ORCHESTRATOR_MODE",
 	"PI_PACKAGE_DIR",
-	"PI_SUBAGENT_MUX",
 	"PI_SUBAGENT_AGENT",
 	"PI_SUBAGENT_NAME",
 	"PI_SUBAGENT_INITIAL_TITLE",
@@ -26,7 +25,6 @@ export const TRACKED_ENV_KEYS = [
 	"PI_SUBAGENT_VF_RUN_DIR",
 	"PI_SUBAGENT_DISABLE_COORDINATOR_ONLY_TURN",
 	"SHELL",
-	"TMUX",
 ] as const;
 
 export const ORIGINAL_ENV = Object.fromEntries(TRACKED_ENV_KEYS.map((key) => [key, process.env[key]])) as Record<

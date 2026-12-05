@@ -33,7 +33,6 @@ try {
   const created = json("new", `pi-rex-jobs-smoke-${process.pid}`, "--window", "Smoke anchor", "-c", root,
     "--shell=none", "--json", "--", process.execPath, "-e", "setInterval(()=>{},1000)");
   session = created.session_id;
-  delete process.env.PI_SUBAGENT_MUX;
   // Rex terminals set only REX_BLOCK; the session is resolved from it.
   delete process.env.REX_SESSION;
   process.env.REX_BLOCK = created.initial_windows[0].block_ids[0];

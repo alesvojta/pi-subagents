@@ -38,7 +38,7 @@ describe("run-child launcher", () => {
 				paneIdentityKeys: [...PANE_IDENTITY_ENV_PATTERNS],
 			},
 			{
-				TMUX_PANE: "%9",
+				REX_SERVER: "unix:///tmp/rex.sock",
 				TERM: "screen-256color",
 				DAEMON_VAR: "daemon",
 				PATH: process.env.PATH ?? "/usr/bin",
@@ -50,7 +50,7 @@ describe("run-child launcher", () => {
 		const childEnv = JSON.parse(readFileSync(outFile, "utf8"));
 		assert.equal(childEnv.PARENT_VAR, "overridden", "overrides must beat the parent snapshot");
 		assert.equal(childEnv.OPENCODE_API_KEY, "sk-parent", "ambient parent env must reach the child");
-		assert.equal(childEnv.TMUX_PANE, "%9", "pane identity must come from the pane shell env");
+		assert.equal(childEnv.REX_SERVER, "unix:///tmp/rex.sock", "pane identity must come from the pane shell env");
 		assert.equal(childEnv.TERM, "screen-256color");
 		assert.equal(childEnv.DAEMON_VAR, undefined, "non-identity pane env must not leak into the child");
 		assert.equal(childEnv.PI_SUBAGENT_NAME, "child");

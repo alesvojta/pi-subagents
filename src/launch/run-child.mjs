@@ -125,7 +125,6 @@ if (capsule.rexParent) {
 	}
 	env.REX_BLOCK = block;
 	env.PI_SUBAGENT_SURFACE = block;
-	env.PI_SUBAGENT_MUX = "rex";
 }
 
 // Pi reports its own Rex program status (OSC 7501) while it runs, but a crash or

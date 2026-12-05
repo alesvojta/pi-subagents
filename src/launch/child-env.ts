@@ -12,17 +12,8 @@
  * patterns that match nothing are silently ignored.
  */
 
-/** Mux/terminal context that belongs to the pane the child runs in, not the parent's pane. */
-export const PANE_IDENTITY_ENV_PATTERNS = [
-	"CMUX*",
-	"COLORTERM",
-	"HERDR*",
-	"REX*",
-	"TERM",
-	"TMUX*",
-	"WEZTERM*",
-	"ZELLIJ*",
-] as const;
+/** Rex/terminal context that belongs to the pane the child runs in, not the parent's pane. */
+export const PANE_IDENTITY_ENV_PATTERNS = ["COLORTERM", "REX*", "TERM"] as const;
 
 /** Shell-relative bookkeeping that is meaningless outside the shell that set it. */
 const VOLATILE_SHELL_ENV_KEYS = ["OLDPWD", "PWD", "SHLVL", "_"] as const;

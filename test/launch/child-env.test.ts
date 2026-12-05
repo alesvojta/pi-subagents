@@ -101,25 +101,25 @@ describe("child env policy", () => {
 	});
 
 	describe("pickPaneIdentityEnv", () => {
-		it("extracts only mux/terminal context from the pane shell env", () => {
+		it("extracts only Rex/terminal context from the pane shell env", () => {
 			const picked = pickPaneIdentityEnv({
-				TMUX: "/tmp/tmux-1000/default,123,0",
-				TMUX_PANE: "%3",
-				TERM: "screen-256color",
+				REX_BLOCK: "block:child",
+				REX_SERVER: "unix:///tmp/rex.sock",
+				TERM: "xterm-256color",
 				COLORTERM: "truecolor",
 				OPENCODE_API_KEY: "secret",
 				PATH: "/usr/bin",
 			});
 			assert.deepEqual(picked, {
-				TMUX: "/tmp/tmux-1000/default,123,0",
-				TMUX_PANE: "%3",
-				TERM: "screen-256color",
+				REX_BLOCK: "block:child",
+				REX_SERVER: "unix:///tmp/rex.sock",
+				TERM: "xterm-256color",
 				COLORTERM: "truecolor",
 			});
 		});
 
 		it("skips unset and empty values", () => {
-			assert.deepEqual(pickPaneIdentityEnv({ TMUX_PANE: undefined, TERM: "" }), {});
+			assert.deepEqual(pickPaneIdentityEnv({ REX_BLOCK: undefined, TERM: "" }), {});
 		});
 	});
 });

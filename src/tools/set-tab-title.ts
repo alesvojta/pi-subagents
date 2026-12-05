@@ -43,7 +43,7 @@ export function registerSetTabTitleTool(pi: ExtensionAPI): void {
 					content: [
 						{
 							type: "text" as const,
-							text: `Terminal multiplexer not available. ${muxSetupHint()}`,
+							text: `Rex is not available. ${muxSetupHint()}`,
 						},
 					],
 					details: { error: "mux not available" },

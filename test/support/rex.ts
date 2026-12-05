@@ -125,7 +125,7 @@ if (op === 'block' && args[2] === 'inspect') {
 	}
 	// Rex terminals set only REX_BLOCK; the session is resolved from it.
 	process.env.REX_BLOCK = REX_PARENT;
-	for (const key of ["PI_SUBAGENT_MUX", "PI_SUBAGENT_REX_PLACEMENT", "PI_SUBAGENT_REX_MIN_COLUMNS", "PI_SUBAGENT_REX_MIN_ROWS"]) {
+	for (const key of ["PI_SUBAGENT_REX_PLACEMENT", "PI_SUBAGENT_REX_MIN_COLUMNS", "PI_SUBAGENT_REX_MIN_ROWS"]) {
 		delete process.env[key];
 	}
 	process.env.PATH = dir;

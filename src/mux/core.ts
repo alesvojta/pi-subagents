@@ -8,8 +8,6 @@ function hasCommand(command: string): boolean {
 }
 
 export function getMuxBackend(): MuxBackend | null {
-	const pref = (process.env.PI_SUBAGENT_MUX ?? "").trim().toLowerCase();
-	if (pref && pref !== "rex") return null;
 	const rex = ["REX_SESSION", "REX_BLOCK"].some((key) => process.env[key] !== undefined);
 	// Caller identity wins over server availability. Partial or stale contexts fail closed.
 	return rex && isRexRuntimeAvailable(hasCommand) ? "rex" : null;
@@ -25,7 +23,7 @@ export function muxSetupHint(): string {
 
 export function requireMuxBackend(backend = getMuxBackend()): MuxBackend {
 	if (!backend) {
-		throw new Error(`No supported terminal multiplexer found, or caller identity is incomplete, stale, or conflicts with PI_SUBAGENT_MUX. No backend fallback is allowed. ${muxSetupHint()}`);
+		throw new Error(`Pi is not running inside Rex, or its Rex caller identity is incomplete or stale. No backend fallback is allowed. ${muxSetupHint()}`);
 	}
 	return backend;
 }

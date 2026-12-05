@@ -35,7 +35,6 @@ try {
     "--shell=none", "--json", "--", process.execPath, "-e", "setInterval(()=>{},1000)");
   session = created.session_id;
   anchor = created.initial_windows[0].block_ids[0];
-  delete process.env.PI_SUBAGENT_MUX;
   // Rex terminals set only REX_BLOCK; the session is resolved from it.
   delete process.env.REX_SESSION;
   process.env.REX_BLOCK = anchor;

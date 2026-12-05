@@ -132,13 +132,9 @@ let pendingAmbientRoster: {
 	supersedes?: true;
 } | null = null;
 
-function muxUnavailableResult(kind: "subagents" | "tab-title" = "subagents") {
-	const text =
-		kind === "tab-title"
-			? `Terminal multiplexer not available. ${muxSetupHint()}`
-			: `Subagents require a supported terminal multiplexer. ${muxSetupHint()}`;
+function muxUnavailableResult() {
 	return {
-		content: [{ type: "text" as const, text }],
+		content: [{ type: "text" as const, text: `Rex is not available. ${muxSetupHint()}` }],
 		details: { error: "mux not available" },
 	};
 }
@@ -405,7 +401,7 @@ export default function subagentsExtension(pi: ExtensionAPI) {
 		startWidgetRefresh,
 		getLaunchedSubagentResult,
 		stopRunningSubagent,
-		muxUnavailableResult: () => muxUnavailableResult("tab-title"),
+		muxUnavailableResult,
 	});
 
 	if (shouldRegister(SUBAGENT_PEEK_TOOL_NAME)) registerSubagentPeekTool(pi);
