@@ -24,7 +24,7 @@ class OutstandingWork {
 	}
 
 	delivery(id: string, send: () => void, consumedOnDelivery = false): void {
-		// No consumer means no reporting state to retain (headless/non-Herdr).
+		// No consumer means no reporting state to retain.
 		if (!this.listener) { send(); return; }
 		this.pending.add(id);
 		if (consumedOnDelivery) this.consumed.add(id);

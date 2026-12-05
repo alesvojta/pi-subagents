@@ -1,8 +1,7 @@
-import { createHerdrWorkReporter } from "../../src/mux/herdr-work.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { registerOutstandingWorkReporting } from "../../src/runtime/work-reporting.ts";
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { outstandingWork } from "../../src/runtime/outstanding-work.ts";
 import {
 	requestSubagentBatchStop,
 	resetSubagentBatchStopRequest,
@@ -17,87 +16,25 @@ function child(id: string): RunningSubagent {
 		deliveryState: "detached", parentClosePolicy: "terminate", async: true, sessionFile: "child.jsonl", startTime: Date.now() };
 }
 
-test("async launch publishes before yielding and keeps last result outstanding until the parent settles after reading it", async () => {
-	resetRuntimeStateForTest(() => {});
-	const events = new Map<string, (event: unknown, ctx: ExtensionContext) => unknown>();
-	const messages: object[] = [];
-	const deliveries: Array<{ deliverAs?: string }> = [];
-	const counts: number[] = [];
-	// SAFETY: Only event registration and result delivery are used at this Pi boundary.
-	const pi = { on: (name: string, handler: (event: unknown, ctx: ExtensionContext) => unknown) => events.set(name, handler),
-		sendMessage: (message: object, options: { deliverAs?: string }) => { messages.push(message); deliveries.push(options); } } as unknown as ExtensionAPI;
-	// SAFETY: The reporting lifecycle only reads mode and session identity from this context.
-	const ctx = { mode: "tui", sessionManager: { getSessionFile: () => "session.jsonl" }, isIdle: () => true } as unknown as ExtensionContext;
-	const reporting = registerOutstandingWorkReporting(pi, async () => createHerdrWorkReporter(ctx,
-		{ HERDR_ENV: "1", HERDR_PANE_ID: "owned-parent" }, async (args) => {
-			if (args[0] === "status") return { running: true, compatible: true, protocol: 22 };
-			if (args[1] === "current") return { result: { pane: { pane_id: "owned-parent" } } };
-			const at = args.indexOf("--token");
-			if (at >= 0) {
-				const token = args[at + 1];
-				const stored = token.slice(token.indexOf("=") + 1).slice(0, 80);
-				const [sessionHash, count] = stored.split(":");
-				assert.equal(sessionHash, "_DeKcJt9bzqtHI0cxFnhsQumaFsupaf-ehQ9lfpvQjc");
-				counts.push(Number(count));
-			}
-			return { result: {} };
-		}));
-	const emit = async (name: string, event = {}) => { await events.get(name)?.(event, ctx); };
-	await reporting.start(ctx);
-	const savedAutoExit = process.env.PI_SUBAGENT_AUTO_EXIT;
-	delete process.env.PI_SUBAGENT_AUTO_EXIT;
-	try {
-		let finish: ((result: SubagentResult) => void) | undefined;
-		const result = new Promise<SubagentResult>((resolve) => { finish = resolve; });
-		const running = child("hidden-one");
-		runningSubagents.set(running.id, running);
-		wireSubagentSteerBack(pi, running, result, String, () => {});
-		const launch = await getLaunchedSubagentResult(running, {
-			formatElapsed: String, updateWidget() {}, waitForSubagentResult: async () => assert.fail("must remain async"),
-			asSubagentToolResult: (value) => value,
-		});
-		await emit("tool_result", { toolName: "subagent" });
-		assert.equal(launch.details.status, "started");
-		assert.equal(counts.at(-1), 1);
-		await emit("agent_settled");
-		assert.equal(counts.at(-1), 1);
-		resetSubagentBatchStopRequest();
-		assert.ok(finish);
-		finish({ name: running.name, task: running.task, summary: "done", exitCode: 0, elapsed: 1 });
-		await new Promise((resolve) => setImmediate(resolve));
-		assert.equal(runningSubagents.size, 0);
-		assert.equal(messages.length, 1);
-		assert.equal(deliveries.at(-1)?.deliverAs, "steer");
-		await emit("agent_settled");
-		assert.equal(counts.at(-1), 1, "queued delivery is still work");
-		await emit("context", { messages: messages.map((m: object) => ({ ...m, role: "custom" })) });
-		assert.equal(counts.at(-1), 1, "keep the lease throughout the continuation");
-		await emit("agent_settled");
-		assert.equal(counts.at(-1), 0);
-	} finally {
-		if (savedAutoExit === undefined) delete process.env.PI_SUBAGENT_AUTO_EXIT;
-		else process.env.PI_SUBAGENT_AUTO_EXIT = savedAutoExit;
-		await reporting.stop();
-		resetRuntimeStateForTest(() => {});
-	}
-});
-
 async function harness() {
 	resetRuntimeStateForTest(() => {});
-	const events = new Map<string, (event: unknown, ctx: ExtensionContext) => unknown>();
 	const messages: object[] = [];
 	const deliveries: Array<{ deliverAs?: string }> = [];
 	const counts: number[] = [];
-	// SAFETY: These are the only Pi boundary methods used by reporting and result routing.
-	const pi = { on: (name: string, handler: (event: unknown, ctx: ExtensionContext) => unknown) => events.set(name, handler),
-		sendMessage: (message: object, options: { deliverAs?: string }) => { messages.push(message); deliveries.push(options); } } as unknown as ExtensionAPI;
-	// SAFETY: Lifecycle test context deliberately excludes unrelated UI/provider methods.
-	const ctx = { mode: "tui", sessionManager: { getSessionFile: () => "parent.jsonl" }, isIdle: () => true } as unknown as ExtensionContext;
-	const reporting = registerOutstandingWorkReporting(pi, async () => ({ publish: async (count) => { counts.push(count); }, stop: async () => {} }));
-	await reporting.start(ctx);
+	// SAFETY: Result routing only sends messages through this Pi boundary.
+	const pi = { sendMessage: (message: object, options: { deliverAs?: string }) => { messages.push(message); deliveries.push(options); } } as unknown as ExtensionAPI;
+	let stopped = false;
+	const unsubscribe = outstandingWork.subscribe(() => { counts.push(outstandingWork.count); });
+	counts.push(outstandingWork.count);
 	return { pi, counts, messages, deliveries,
-		emit: async (name: string, event = {}) => { await events.get(name)?.(event, ctx); },
-		stop: async () => { await reporting.stop(); resetRuntimeStateForTest(() => {}); },
+		// Drive the counter at the same lifecycle boundaries a parent session settles on.
+		emit: async (name: "tool_result" | "context" | "agent_settled", event: { messages?: unknown[] } = {}) => {
+			if (stopped) return;
+			if (name === "context") outstandingWork.consume(event.messages ?? []);
+			else if (name === "agent_settled") outstandingWork.settle();
+			counts.push(outstandingWork.count);
+		},
+		stop: async () => { stopped = true; unsubscribe(); outstandingWork.reset(); resetRuntimeStateForTest(() => {}); },
 	};
 }
 

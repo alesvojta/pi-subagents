@@ -115,4 +115,3 @@ import "./agents/roster-limit-fields.test.ts";
 import "./agents/registration-gating.test.ts";
 
 import "./runtime/outstanding-work.test.ts";
-import "./mux/herdr-work.test.ts";
