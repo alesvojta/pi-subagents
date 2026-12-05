@@ -26,7 +26,7 @@ function launchFixture() {
 	return { ...fake, cwd, childCwd, ctx };
 }
 
-const runtime = { getContextWindow: () => 4096, getShellReadyDelayMs: () => { throw new Error("Rex must not stage into a shell"); } };
+const runtime = { getContextWindow: () => 4096 };
 const params = { name: "rex-test-worker", title: "Rex backend launch test", agent: "rex-worker", task: "Test native launch." };
 const quietResult = async () => ({ name: "", task: "", summary: "", exitCode: 0, elapsed: 0 });
 const resumeRuntime = () => ({ ...runtime, isMuxAvailable: () => true,
@@ -165,7 +165,7 @@ describe("Rex interactive launch integration", () => {
 		const running = await launchInteractiveSubagent(params, f.ctx, runtime);
 		const firstCapsule = capsuleFrom(f.calls()).path;
 		running.timeoutWrapUp = { kind: "timeout", seconds: 10, threshold: 80 };
-		await restartSubagentForTimeoutWrapUp(running, runtime);
+		await restartSubagentForTimeoutWrapUp(running);
 		assert.equal(existsSync(firstCapsule), false);
 		assert.equal(typeof running.disposeLaunchCapsule, "function");
 		const capsule = capsuleFrom(f.calls());
@@ -278,7 +278,7 @@ describe("Rex interactive launch integration", () => {
 		const running = await launchInteractiveSubagent(params, f.ctx, runtime);
 		running.timeoutWrapUp = { kind: "timeout", seconds: 10, threshold: 80 };
 		f.setState({ splitFail: true });
-		await assert.rejects(restartSubagentForTimeoutWrapUp(running, runtime));
+		await assert.rejects(restartSubagentForTimeoutWrapUp(running));
 		assert.deepEqual(readdirSync(root), before);
 		assert.equal(running.disposeLaunchCapsule, undefined);
 	});

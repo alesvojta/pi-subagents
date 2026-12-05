@@ -30,7 +30,6 @@ import { isMuxAvailable, muxSetupHint } from "./mux.ts";
 import {
 	formatElapsed,
 	getLaunchedSubagentResult,
-	getShellReadyDelayMs,
 	getWatcherSignal,
 	launchBackgroundSubagent,
 	launchSubagent,
@@ -55,7 +54,6 @@ export {
 	getCompletedSubagentResultForTest,
 	getLaunchedSubagentResultForTest,
 	getPiInvocationForTest,
-	getShellReadyDelayMs,
 	getStartedSubagentDetailsForTest,
 	getSubagentChildProcessEnvForTest,
 	renderSubagentWidgetForTest,
@@ -413,7 +411,6 @@ export default function subagentsExtension(pi: ExtensionAPI) {
 	if (shouldRegister(SUBAGENT_PEEK_TOOL_NAME)) registerSubagentPeekTool(pi);
 
 	registerSubagentResumeTool(pi, shouldRegister, {
-		getShellReadyDelayMs,
 		isMuxAvailable,
 		watchBackgroundSubagent,
 		watchSubagent,
@@ -433,7 +430,6 @@ export default function subagentsExtension(pi: ExtensionAPI) {
 	registerSubagentsView(
 		pi,
 		{
-			getShellReadyDelayMs,
 			isMuxAvailable,
 			watchBackgroundSubagent,
 			watchSubagent,

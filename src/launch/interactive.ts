@@ -39,7 +39,6 @@ import { traceSubagentLaunch } from "./trace.ts";
 
 export interface InteractiveLaunchRuntime {
 	getContextWindow(modelRef: string | undefined): number | undefined;
-	getShellReadyDelayMs(): number;
 }
 
 export async function launchInteractiveSubagent(

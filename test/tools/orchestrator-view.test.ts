@@ -74,7 +74,6 @@ function createRuntime(
 		},
 	};
 	const runtime = {
-		getShellReadyDelayMs: () => 800,
 		isMuxAvailable: () => false,
 		watchBackgroundSubagent: async () => ({
 			name: "",

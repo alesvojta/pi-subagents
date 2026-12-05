@@ -65,7 +65,6 @@ export {
 	getPiInvocationForTest,
 	getPreparedSessionLaunchArgsForTest,
 	getResumeCwdForTest,
-	getShellReadyDelayMs,
 	getStartedSubagentDetailsForTest,
 	getSubagentAgentOverrideErrorForTest,
 	getSubagentAgentRequirementErrorForTest,

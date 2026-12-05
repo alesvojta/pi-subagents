@@ -17,7 +17,6 @@ import {
 // ── Helpers ────────────────────────────────────────────────────────
 
 const testRuntime = {
-	getShellReadyDelayMs: () => 800,
 	isMuxAvailable: () => false,
 	watchBackgroundSubagent: async () => ({
 		name: "",
@@ -748,7 +747,6 @@ describe("subagents-view overlay", () => {
 });
 
 const mockRuntime = {
-	getShellReadyDelayMs: () => 800,
 	isMuxAvailable: () => false,
 	watchBackgroundSubagent: async () => ({
 		name: "",

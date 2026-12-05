@@ -79,7 +79,6 @@ async function resumeAndCapture(dir: string, skills: string | undefined): Promis
 			{ sessionFile, task: "Visibility env probe." },
 			{
 				isMuxAvailable: () => true,
-				getShellReadyDelayMs: () => 0,
 				watchBackgroundSubagent: async () => ({
 					name: "",
 					task: "",
@@ -182,7 +181,7 @@ describe("skill visibility env on resume and timeout wrap-up", () => {
 				modelRef: "test/model:off",
 				launchMetadata: metadata,
 			};
-			await restartSubagentForTimeoutWrapUp(running, { getShellReadyDelayMs: () => 0 });
+			await restartSubagentForTimeoutWrapUp(running);
 			assert.ok(running.childProcess);
 			await new Promise((resolve) => running.childProcess!.once("exit", resolve));
 			assert.match(

@@ -69,7 +69,6 @@ async function resumedChildEnv(parentSessionId: string | undefined): Promise<str
 			{ sessionFile, task: "Resume probe.", parentSessionId },
 			{
 				isMuxAvailable: () => true,
-				getShellReadyDelayMs: () => 0,
 				watchBackgroundSubagent: idleResult,
 				watchSubagent: idleResult,
 				getWatcherSignal: (_running: unknown, controller: AbortController) => controller.signal,

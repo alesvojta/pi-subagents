@@ -5,7 +5,6 @@ import { SubagentsOverlay } from "../../src/tools/subagents-view.ts";
 import { afterEach, assert, describe, it, resetSubagentStateForTest } from "../support/index.ts";
 
 const testRuntime = {
-	getShellReadyDelayMs: () => 800,
 	isMuxAvailable: () => false,
 	watchBackgroundSubagent: async () => ({
 		name: "",

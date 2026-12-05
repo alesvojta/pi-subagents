@@ -119,7 +119,7 @@ cat > "${stdinFile}"
 		);
 		const running = makeRunning(dir, sessionFile);
 
-		await restartSubagentForTimeoutWrapUp(running, { getShellReadyDelayMs: () => 0 });
+		await restartSubagentForTimeoutWrapUp(running);
 		assert.ok(running.childProcess);
 		await once(running.childProcess!, "exit");
 
@@ -154,7 +154,7 @@ cat > "${stdinFile}"
 		const created = () => rex.calls().some((call) => call[1] === "split" || (call[1] === "window" && call[2] === "new"));
 		const signal = { get aborted() { return created(); }, reason: new Error("wrap-up cancelled after block creation") };
 
-		await assert.rejects(restartSubagentForTimeoutWrapUp(running, { getShellReadyDelayMs: () => 0 }, signal as AbortSignal),
+		await assert.rejects(restartSubagentForTimeoutWrapUp(running, signal as AbortSignal),
 			/cancelled after block creation/);
 
 		const closed = JSON.parse(readFileSync(rex.state, "utf8")).closeCalls ?? [];
@@ -174,7 +174,7 @@ cat > "${stdinFile}"
 		process.env.WRAP_TEST_DENIED = "secret";
 		const running = makeRexRunning(dir, { denyEnv: "WRAP_TEST_DENIED" });
 		try {
-			await restartSubagentForTimeoutWrapUp(running, { getShellReadyDelayMs: () => 0 });
+			await restartSubagentForTimeoutWrapUp(running);
 			assert.equal(running.surface, REX_CHILD);
 			const capsule = JSON.parse(readFileSync(lastRexLaunch(rex.calls()).capsulePath, "utf8"));
 			assert.equal(capsule.parentEnv.WRAP_TEST_DENIED, undefined, "persisted deny-env must filter the wrap-up child env");

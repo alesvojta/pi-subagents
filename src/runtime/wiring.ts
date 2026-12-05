@@ -64,12 +64,6 @@ export function formatElapsed(seconds: number): string {
 	return m > 0 ? `${m}m ${s % 60}s` : `${s}s`;
 }
 
-export function getShellReadyDelayMs(): number {
-	const raw = process.env.PI_SUBAGENT_SHELL_READY_DELAY_MS;
-	const parsed = raw ? Number.parseInt(raw, 10) : Number.NaN;
-	return Number.isFinite(parsed) && parsed >= 0 ? parsed : 500;
-}
-
 function updateWidget() {
 	widgetManager.update();
 }
@@ -238,7 +232,7 @@ function getBackgroundWatchRuntime(): BackgroundWatchRuntime {
 		cleanupNoSessionSessionFile,
 		terminateBackgroundChildProcess,
 		restartForTimeoutWrapUp: (running, signal) =>
-			restartSubagentForTimeoutWrapUp(running, { getShellReadyDelayMs }, signal),
+			restartSubagentForTimeoutWrapUp(running, signal),
 	};
 }
 
@@ -253,7 +247,6 @@ export async function watchBackgroundSubagent(running: RunningSubagent, signal?:
 function getInteractiveLaunchRuntime(): InteractiveLaunchRuntime {
 	return {
 		getContextWindow: (modelRef) => widgetManager.resolveModelContextWindow(modelRef),
-		getShellReadyDelayMs,
 	};
 }
 
@@ -271,7 +264,7 @@ function getInteractiveWatchRuntime(): InteractiveWatchRuntime {
 		cleanupNoSessionSessionFile,
 		closeRunningSurface,
 		restartForTimeoutWrapUp: (running, signal) =>
-			restartSubagentForTimeoutWrapUp(running, { getShellReadyDelayMs }, signal),
+			restartSubagentForTimeoutWrapUp(running, signal),
 	};
 }
 

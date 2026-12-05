@@ -35,10 +35,6 @@ import { SPAWNING_TOOL_NAMES } from "../tools/tool-names.ts";
 import type { RunningSubagent } from "../types.ts";
 import { refreshRexChildRecord } from "./rex-child-records.ts";
 
-export interface TimeoutWrapUpRuntime {
-	getShellReadyDelayMs(): number;
-}
-
 function throwIfAborted(signal?: AbortSignal): void {
 	if (!signal?.aborted) return;
 	throw signal.reason instanceof Error ? signal.reason : new Error("Timeout wrap-up restart aborted.");
@@ -132,7 +128,6 @@ async function getWrapUpLaunchParts(running: RunningSubagent, signal?: AbortSign
 /** Replace the killed generation with a report-only continuation of the same session. */
 export async function restartSubagentForTimeoutWrapUp(
 	running: RunningSubagent,
-	_runtime: TimeoutWrapUpRuntime,
 	signal?: AbortSignal,
 ): Promise<void> {
 	disposeSubagentLaunchCapsule(running); // Previous generation has already been stopped.

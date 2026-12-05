@@ -68,7 +68,6 @@ import {
 } from "./spawn-width.ts";
 
 export interface ResumeServiceRuntime {
-	getShellReadyDelayMs(): number;
 	isMuxAvailable(): boolean;
 	watchBackgroundSubagent(running: RunningSubagent, signal: AbortSignal): Promise<SubagentResult>;
 	watchSubagent(running: RunningSubagent, signal: AbortSignal): Promise<SubagentResult>;

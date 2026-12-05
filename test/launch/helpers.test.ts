@@ -3,7 +3,6 @@ import {
 	buildPiPromptArgsForTest,
 	createTestDir,
 	describe,
-	getShellReadyDelayMs,
 	it,
 	join,
 	mkdirSync,
@@ -12,17 +11,6 @@ import {
 } from "../support/index.ts";
 
 describe("launch helpers", () => {
-	it("uses a configurable shell-ready delay", () => {
-		delete process.env.PI_SUBAGENT_SHELL_READY_DELAY_MS;
-		assert.equal(getShellReadyDelayMs(), 500);
-
-		process.env.PI_SUBAGENT_SHELL_READY_DELAY_MS = "2500";
-		assert.equal(getShellReadyDelayMs(), 2500);
-
-		process.env.PI_SUBAGENT_SHELL_READY_DELAY_MS = "nope";
-		assert.equal(getShellReadyDelayMs(), 500);
-	});
-
 	it("inserts a separator before skill prompts for artifact-backed launches", () => {
 		assert.deepEqual(buildPiPromptArgsForTest(["debugger", "pua"], "@/tmp/task.md", false), [
 			"",

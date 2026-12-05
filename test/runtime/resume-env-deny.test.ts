@@ -33,7 +33,6 @@ async function readNonEmptyFileEventually(path: string): Promise<string> {
 const quietResult = async () => ({ name: "", task: "", summary: "", exitCode: 0, elapsed: 0 });
 const resumeRuntime = () => ({
 	isMuxAvailable: () => true,
-	getShellReadyDelayMs: () => 0,
 	watchBackgroundSubagent: quietResult,
 	watchSubagent: quietResult,
 	getWatcherSignal: (_running: unknown, controller: AbortController) => controller.signal,
@@ -116,7 +115,6 @@ printenv | sort > '${envLog}'
 				{ sessionFile, task: "Background deny-env probe.", model: "provider/override:high" },
 				{
 					isMuxAvailable: () => true,
-					getShellReadyDelayMs: () => 0,
 					watchBackgroundSubagent: async () => ({
 						name: "",
 						task: "",
@@ -207,7 +205,6 @@ printenv | sort > '${envLog}'
 				{ sessionFile },
 				{
 					isMuxAvailable: () => true,
-					getShellReadyDelayMs: () => 0,
 					watchBackgroundSubagent: quietResult,
 					watchSubagent: quietResult,
 					getWatcherSignal: (_running: any, controller: AbortController) => controller.signal,

@@ -85,7 +85,6 @@ describe("subagent_resume approval args", () => {
 	function createResumeRuntime() {
 		return {
 			isMuxAvailable: () => true,
-			getShellReadyDelayMs: () => 0,
 			watchBackgroundSubagent: async () => ({
 				name: "",
 				task: "",
@@ -327,7 +326,6 @@ describe("subagent_resume extension parity", () => {
 	function createResumeRuntime() {
 		return {
 			isMuxAvailable: () => true,
-			getShellReadyDelayMs: () => 0,
 			watchBackgroundSubagent: async () => ({
 				name: "",
 				task: "",
@@ -509,7 +507,6 @@ cat > '${stdinLog}'
 				{ sessionFile, task: "Background marker: !`printf background-marker`" },
 				{
 					isMuxAvailable: () => true,
-					getShellReadyDelayMs: () => 0,
 					watchBackgroundSubagent: async () => ({
 						name: "",
 						task: "",
@@ -591,7 +588,6 @@ describe("subagent_resume same-session guard", () => {
 					{ sessionFile, model: "zai-messages/glm-5-turbo", thinking: "off" },
 					{
 						isMuxAvailable: () => true,
-						getShellReadyDelayMs: () => 0,
 						watchBackgroundSubagent: async () => ({
 							name: "",
 							task: "",
