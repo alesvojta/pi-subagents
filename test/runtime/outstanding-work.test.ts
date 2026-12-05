@@ -4,12 +4,11 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { outstandingWork } from "../../src/runtime/outstanding-work.ts";
 import {
 	requestSubagentBatchStop,
-	resetSubagentBatchStopRequest,
 	runningSubagents,
 	resetRuntimeStateForTest,
 } from "../../src/runtime/state.ts";
-import { getLaunchedSubagentResult, wireSubagentSteerBack } from "../../src/runtime/running-registry.ts";
-import type { RunningSubagent, SubagentResult } from "../../src/types.ts";
+import { wireSubagentSteerBack } from "../../src/runtime/running-registry.ts";
+import type { RunningSubagent } from "../../src/types.ts";
 
 function child(id: string): RunningSubagent {
 	return { id, name: id, task: "test", mode: "background", executionState: "running",
