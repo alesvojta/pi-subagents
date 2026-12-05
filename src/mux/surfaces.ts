@@ -1,7 +1,6 @@
-import { execFileSync, execSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { renameRexChild } from "./rex.ts";
-import { createCmuxSplit, createCmuxSurface } from "./cmux-surfaces.ts";
-import { getMuxBackend, requireMuxBackend, shellEscape } from "./core.ts";
+import { getMuxBackend, requireMuxBackend } from "./core.ts";
 
 const DEFAULT_INTERACTIVE_MIN_COLUMNS = 50;
 const DEFAULT_INTERACTIVE_MIN_ROWS = 10;
@@ -17,16 +16,8 @@ export async function createSurface(name: string): Promise<string> {
 	const backend = getMuxBackend();
 	if (backend === "rex") throw new Error("Rex requires native command launch; shell staging is not supported");
 
-	if (backend === "cmux") {
-		return createCmuxSurface(name);
-	}
-
 	if (backend === "tmux") {
 		return createTmuxSurface(name);
-	}
-
-	if (backend === "wezterm") {
-		return createWezTermSurface(name);
 	}
 
 	return createSurfaceSplit(name, "right");
@@ -173,35 +164,6 @@ function createTmuxSplit(_name: string, direction: "left" | "right" | "up" | "do
 	return pane;
 }
 
-function createWezTermSurface(name: string): string {
-	const paneId = execFileSync("wezterm", ["cli", "spawn", "--cwd", process.cwd()], { encoding: "utf8" }).trim();
-	if (!paneId || !/^\d+$/.test(paneId)) {
-		throw new Error(`Unexpected wezterm spawn output: ${paneId || "(empty)"}`);
-	}
-	try {
-		execFileSync("wezterm", ["cli", "set-tab-title", "--pane-id", paneId, name], { encoding: "utf8" });
-	} catch {}
-	return paneId;
-}
-
-function createWezTermSplit(name: string, direction: "left" | "right" | "up" | "down", fromSurface?: string): string {
-	const args = ["cli", "split-pane"];
-	if (direction === "left") args.push("--left");
-	else if (direction === "right") args.push("--right");
-	else if (direction === "up") args.push("--top");
-	else args.push("--bottom");
-	args.push("--cwd", process.cwd());
-	if (fromSurface) args.push("--pane-id", fromSurface);
-	const paneId = execFileSync("wezterm", args, { encoding: "utf8" }).trim();
-	if (!paneId || !/^\d+$/.test(paneId)) {
-		throw new Error(`Unexpected wezterm split-pane output: ${paneId || "(empty)"}`);
-	}
-	try {
-		execFileSync("wezterm", ["cli", "set-tab-title", "--pane-id", paneId, name], { encoding: "utf8" });
-	} catch {}
-	return paneId;
-}
-
 export function createSurfaceSplit(
 	name: string,
 	direction: "left" | "right" | "up" | "down",
@@ -209,23 +171,13 @@ export function createSurfaceSplit(
 ): string {
 	const backend = requireMuxBackend();
 	if (backend === "rex") throw new Error("Rex requires native command launch; pre-created shells are not supported");
-	if (backend === "cmux") return createCmuxSplit(name, direction, fromSurface);
 	if (backend === "tmux") return createTmuxSplit(name, direction, fromSurface);
-	if (backend === "wezterm") return createWezTermSplit(name, direction, fromSurface);
 	throw new Error("Unsupported mux backend");
 }
 
 export function renameCurrentTab(title: string): boolean | void {
 	const backend = requireMuxBackend();
 	if (backend === "rex") return renameRexChild(title);
-	if (backend === "cmux") {
-		const surfaceId = process.env.CMUX_SURFACE_ID;
-		if (!surfaceId) throw new Error("CMUX_SURFACE_ID not set");
-		execSync(`cmux rename-tab --surface ${shellEscape(surfaceId)} ${shellEscape(title)}`, {
-			encoding: "utf8",
-		});
-		return;
-	}
 	if (backend === "tmux") {
 		if (process.env.PI_SUBAGENT_RENAME_TMUX_WINDOW !== "1") return;
 		const paneId = process.env.TMUX_PANE;
@@ -238,24 +190,12 @@ export function renameCurrentTab(title: string): boolean | void {
 		});
 		return;
 	}
-	if (backend === "wezterm") {
-		const paneId = process.env.WEZTERM_PANE;
-		const args = ["cli", "set-tab-title"];
-		if (paneId) args.push("--pane-id", paneId);
-		args.push(title);
-		execFileSync("wezterm", args, { encoding: "utf8" });
-		return;
-	}
 	throw new Error("Unsupported mux backend");
 }
 
 export function renameWorkspace(title: string): void {
 	const backend = requireMuxBackend();
 	if (backend === "rex") return; // Shared project session is never an agent's task title.
-	if (backend === "cmux") {
-		execSync(`cmux workspace-action --action rename --title ${shellEscape(title)}`, { encoding: "utf8" });
-		return;
-	}
 	if (backend === "tmux") {
 		if (process.env.PI_SUBAGENT_RENAME_TMUX_SESSION !== "1") return;
 		const paneId = process.env.TMUX_PANE;
@@ -266,16 +206,6 @@ export function renameWorkspace(title: string): void {
 		execFileSync("tmux", ["rename-session", "-t", sessionId, title], {
 			encoding: "utf8",
 		});
-		return;
-	}
-	if (backend === "wezterm") {
-		const paneId = process.env.WEZTERM_PANE;
-		const args = ["cli", "set-window-title"];
-		if (paneId) args.push("--pane-id", paneId);
-		args.push(title);
-		try {
-			execFileSync("wezterm", args, { encoding: "utf8" });
-		} catch {}
 		return;
 	}
 	throw new Error("Unsupported mux backend");

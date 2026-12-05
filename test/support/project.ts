@@ -16,7 +16,6 @@ export {
 	createSurfaceSplit,
 	exitStatusVar,
 	getMuxBackend,
-	isCmuxAvailable,
 	isFishShell,
 	isMuxAvailable,
 	isTmuxAvailable,

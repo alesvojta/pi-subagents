@@ -16,17 +16,17 @@ import {
 	writeFileSync,
 } from "../support/index.ts";
 
-function configureFakeCmux(dir: string): void {
+function configureFakeTmux(dir: string): void {
 	writeExecutable(
 		dir,
-		"cmux",
+		"tmux",
 		`#!/bin/sh
-if [ "$1" = "read-screen" ]; then printf '__SUBAGENT_DONE_0__\n'; fi
+if [ "$1" = "capture-pane" ]; then printf '__SUBAGENT_DONE_0__\n'; fi
 `,
 	);
 	process.env.PATH = `${dir}:${ORIGINAL_ENV.PATH ?? ""}`;
-	process.env.PI_SUBAGENT_MUX = "cmux";
-	process.env.CMUX_SOCKET_PATH = "fake-cmux-socket";
+	process.env.PI_SUBAGENT_MUX = "tmux";
+	process.env.TMUX = "fake-tmux-socket";
 }
 
 describe("pollForExit", () => {
@@ -34,7 +34,7 @@ describe("pollForExit", () => {
 		const dir = createTestDir();
 		const doneSentinelFile = join(dir, "done.txt");
 		const processIdFile = `${doneSentinelFile}.pid`;
-		configureFakeCmux(dir);
+		configureFakeTmux(dir);
 		writeFileSync(processIdFile, `${process.pid}\n`);
 
 		const originalExistsSync = fs.existsSync;
@@ -50,7 +50,7 @@ describe("pollForExit", () => {
 		syncBuiltinESMExports();
 
 		try {
-			const result = await pollForExit("surface:pid-removal-race", new AbortController().signal, {
+			const result = await pollForExit("%pid-removal-race", new AbortController().signal, {
 				interval: 10,
 				doneSentinelFile,
 			});
@@ -67,7 +67,7 @@ describe("pollForExit", () => {
 		const doneSentinelFile = join(dir, "done.txt");
 		const processIdFile = `${doneSentinelFile}.pid`;
 		const pid = 42_424_242;
-		configureFakeCmux(dir);
+		configureFakeTmux(dir);
 		writeFileSync(processIdFile, `${pid}\n`);
 
 		const originalKill = process.kill;
@@ -80,7 +80,7 @@ describe("pollForExit", () => {
 		};
 
 		try {
-			const result = await pollForExit("surface:pid-exit-race", new AbortController().signal, {
+			const result = await pollForExit("%pid-exit-race", new AbortController().signal, {
 				interval: 10,
 				doneSentinelFile,
 			});
@@ -96,14 +96,14 @@ describe("pollForExit", () => {
 		const doneSentinelFile = join(dir, "done.txt");
 		writeExecutable(
 			dir,
-			"cmux",
+			"tmux",
 			`#!/bin/sh
-if [ "$1" = "read-screen" ]; then printf 'clean pane output\\n'; fi
+if [ "$1" = "capture-pane" ]; then printf 'clean pane output\\n'; fi
 `,
 		);
 		process.env.PATH = `${dir}:${ORIGINAL_ENV.PATH}`;
-		process.env.PI_SUBAGENT_MUX = "cmux";
-		process.env.CMUX_SOCKET_PATH = "fake-cmux-socket";
+		process.env.PI_SUBAGENT_MUX = "tmux";
+		process.env.TMUX = "fake-tmux-socket";
 
 		const child = spawn(process.execPath, ["-e", "process.exit(23)"]);
 		await once(child, "exit");
@@ -111,7 +111,7 @@ if [ "$1" = "read-screen" ]; then printf 'clean pane output\\n'; fi
 		const controller = new AbortController();
 		const abortTimer = setTimeout(() => controller.abort(), 250);
 		try {
-			const result = await pollForExit("surface:dead-child", controller.signal, {
+			const result = await pollForExit("%dead-child", controller.signal, {
 				interval: 10,
 				doneSentinelFile,
 			});
@@ -129,11 +129,11 @@ if [ "$1" = "read-screen" ]; then printf 'clean pane output\\n'; fi
 	it("keeps supervising a live process marker", async () => {
 		const dir = createTestDir();
 		const doneSentinelFile = join(dir, "done.txt");
-		configureFakeCmux(dir);
+		configureFakeTmux(dir);
 		writeFileSync(`${doneSentinelFile}.pid`, `${process.pid}\n`);
 
 		try {
-			const result = await pollForExit("surface:live-child", new AbortController().signal, {
+			const result = await pollForExit("%live-child", new AbortController().signal, {
 				interval: 10,
 				doneSentinelFile,
 			});
@@ -151,7 +151,7 @@ if [ "$1" = "read-screen" ]; then printf 'clean pane output\\n'; fi
 			const dir = createTestDir();
 			const doneSentinelFile = join(dir, "done.txt");
 			const pid = 42_424_243;
-			configureFakeCmux(dir);
+			configureFakeTmux(dir);
 			writeFileSync(`${doneSentinelFile}.pid`, `${pid}\n`);
 
 			const originalKill = process.kill;
@@ -161,7 +161,7 @@ if [ "$1" = "read-screen" ]; then printf 'clean pane output\\n'; fi
 			};
 
 			try {
-				const result = await pollForExit(`surface:probe-${probe.name}`, new AbortController().signal, {
+				const result = await pollForExit(`%probe-${probe.name}`, new AbortController().signal, {
 					interval: 10,
 					doneSentinelFile,
 				});
@@ -183,7 +183,7 @@ if [ "$1" = "read-screen" ]; then printf 'clean pane output\\n'; fi
 		writeFileSync(`${doneSentinelFile}.pid`, "42424244\n");
 
 		try {
-			const result = await pollForExit("surface:sidecar-priority", new AbortController().signal, {
+			const result = await pollForExit("%sidecar-priority", new AbortController().signal, {
 				interval: 10,
 				sessionFile,
 				doneSentinelFile,
@@ -202,7 +202,7 @@ if [ "$1" = "read-screen" ]; then printf 'clean pane output\\n'; fi
 		writeFileSync(`${doneSentinelFile}.pid`, "42424245\n");
 
 		try {
-			const result = await pollForExit("surface:sentinel-priority", new AbortController().signal, {
+			const result = await pollForExit("%sentinel-priority", new AbortController().signal, {
 				interval: 10,
 				doneSentinelFile,
 			});

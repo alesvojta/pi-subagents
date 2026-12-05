@@ -6,7 +6,7 @@ import { isRexRuntimeAvailable } from "./rex.ts";
 
 export const execFileAsync = promisify(execFile);
 
-export type MuxBackend = "cmux" | "tmux" | "wezterm" | "rex";
+export type MuxBackend = "tmux" | "rex";
 
 function hasCommand(command: string): boolean {
 	return defaultMuxRuntimeProbe.hasCommand(command);
@@ -14,26 +14,14 @@ function hasCommand(command: string): boolean {
 
 function muxPreference(): MuxBackend | null {
 	const pref = (process.env.PI_SUBAGENT_MUX ?? "").trim().toLowerCase();
-	if (pref === "cmux" || pref === "tmux" || pref === "wezterm" || pref === "rex") {
+	if (pref === "tmux" || pref === "rex") {
 		return pref;
 	}
 	return null;
 }
 
-function isCmuxRuntimeAvailable(): boolean {
-	return !!process.env.CMUX_SOCKET_PATH && hasCommand("cmux");
-}
-
 function isTmuxRuntimeAvailable(): boolean {
 	return !!process.env.TMUX && hasCommand("tmux");
-}
-
-function isWezTermRuntimeAvailable(): boolean {
-	return !!process.env.WEZTERM_UNIX_SOCKET && hasCommand("wezterm");
-}
-
-export function isCmuxAvailable(): boolean {
-	return isCmuxRuntimeAvailable();
 }
 
 export function isTmuxAvailable(): boolean {
@@ -44,18 +32,14 @@ export function getMuxBackend(): MuxBackend | null {
 	const pref = muxPreference();
 	if (process.env.PI_SUBAGENT_MUX?.trim() && !pref) return null;
 	const rex = ["REX_SESSION", "REX_BLOCK"].some((key) => process.env[key] !== undefined);
-	const other = !!(process.env.CMUX_SOCKET_PATH || process.env.TMUX || process.env.WEZTERM_UNIX_SOCKET);
+	const other = !!process.env.TMUX;
 	// Caller identity wins over server availability. Partial or mixed contexts fail closed.
 	if (rex && other) return null;
 	if (rex) return (!pref || pref === "rex") && isRexRuntimeAvailable(hasCommand) ? "rex" : null;
 	if (pref === "rex") return null;
-	if (pref === "cmux") return isCmuxRuntimeAvailable() ? "cmux" : null;
 	if (pref === "tmux") return isTmuxRuntimeAvailable() ? "tmux" : null;
-	if (pref === "wezterm") return isWezTermRuntimeAvailable() ? "wezterm" : null;
 
-	if (isCmuxRuntimeAvailable()) return "cmux";
 	if (isTmuxRuntimeAvailable()) return "tmux";
-	if (isWezTermRuntimeAvailable()) return "wezterm";
 	return null;
 }
 
@@ -65,13 +49,11 @@ export function isMuxAvailable(): boolean {
 
 export function muxSetupHint(): string {
 	const pref = muxPreference();
-	if (pref === "cmux") return "Start pi inside cmux (`cmux pi`).";
 	if (pref === "tmux") {
 		return "Start pi inside tmux (`tmux new -A -s pi 'pi'`).";
 	}
-	if (pref === "wezterm") return "Start pi inside WezTerm.";
 	if (pref === "rex") return "Start pi inside a Rex terminal (it sets REX_BLOCK); do not mix multiplexer identities.";
-	return "Start pi inside a Rex terminal (it sets REX_BLOCK), cmux (`cmux pi`), tmux (`tmux new -A -s pi 'pi'`), or WezTerm.";
+	return "Start pi inside a Rex terminal (it sets REX_BLOCK) or tmux (`tmux new -A -s pi 'pi'`).";
 }
 
 export function requireMuxBackend(): MuxBackend {

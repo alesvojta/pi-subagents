@@ -9,7 +9,6 @@ import {
 	existsSync,
 	exitStatusVar,
 	getMuxBackend,
-	isCmuxAvailable,
 	isFishShell,
 	isMuxAvailable,
 	isTmuxAvailable,
@@ -25,7 +24,6 @@ import {
 	renameWorkspace,
 	rmSync,
 	sendCommand,
-	sendShellCommand,
 	shellEscape,
 	sleep,
 	writeExecutable,
@@ -72,18 +70,14 @@ describe("mux.ts", async () => {
 			process.env.PATH = `${dir}:${process.env.PATH ?? ""}`;
 			process.env.PI_SUBAGENT_MUX = "tmux";
 			process.env.TMUX = "test-tmux-socket";
-			delete process.env.CMUX_SOCKET_PATH;
-			delete process.env.WEZTERM_UNIX_SOCKET;
 
 			assert.equal(getMuxBackend(), "tmux");
 			assert.equal(isMuxAvailable(), true);
 		});
 
 		it("returns null when the preferred backend is unavailable", async () => {
-			process.env.PI_SUBAGENT_MUX = "cmux";
-			delete process.env.CMUX_SOCKET_PATH;
+			process.env.PI_SUBAGENT_MUX = "tmux";
 			delete process.env.TMUX;
-			delete process.env.WEZTERM_UNIX_SOCKET;
 
 			assert.equal(getMuxBackend(), null);
 			assert.equal(isMuxAvailable(), false);
@@ -93,13 +87,8 @@ describe("mux.ts", async () => {
 			process.env.PI_SUBAGENT_MUX = "tmux";
 			assert.match(muxSetupHint(), /tmux new -A -s pi 'pi'/);
 
-			process.env.PI_SUBAGENT_MUX = "wezterm";
-			assert.match(muxSetupHint(), /WezTerm/);
-		});
-
-		it("reports cmux availability as a boolean", async () => {
-			const result = isCmuxAvailable();
-			assert.equal(typeof result, "boolean");
+			process.env.PI_SUBAGENT_MUX = "rex";
+			assert.match(muxSetupHint(), /Rex terminal/);
 		});
 	});
 
@@ -358,161 +347,6 @@ fi
 			log = readFileSync(logFile, "utf8");
 			assert.doesNotMatch(log, /split-window/);
 			assert.match(log, /new-window -d -P -F #\{pane_id\}/);
-		});
-
-		it("exercises the cmux backend with a fake cmux binary", async () => {
-			const dir = createTestDir();
-			const logFile = join(dir, "cmux.log");
-			const screenFile = join(dir, "cmux-screen.txt");
-			writeFileSync(screenFile, "cmux line 1\ncmux line 2\n");
-			writeExecutable(
-				dir,
-				"cmux",
-				`#!/bin/sh
-printf '%s\n' "$*" >> "$FAKE_CMUX_LOG"
-case "$1" in
-  tree)
-    printf 'pane:42\n'
-    ;;
-  identify)
-    if [ "$2" = "--surface" ]; then
-      printf '{"caller":{"surface_ref":"%s","pane_ref":"pane:42"}}\n' "$3"
-    else
-      printf '{"focused":{"surface_ref":"surface:99","pane_ref":"pane:42"},"caller":{"surface_ref":"surface:99","pane_ref":"pane:42"}}\n'
-    fi
-    ;;
-  new-split|new-surface)
-    printf 'surface:42 pane:7\n'
-    ;;
-  rename-tab)
-    printf 'OK\n'
-    ;;
-  focus-pane|focus-panel)
-    # no-op
-    ;;
-  read-screen)
-    cat "$FAKE_CMUX_SCREEN"
-    ;;
-esac
-`,
-			);
-
-			process.env.PATH = `${dir}:${ORIGINAL_ENV.PATH}`;
-			process.env.PI_SUBAGENT_MUX = "cmux";
-			process.env.CMUX_SOCKET_PATH = "/tmp/fake-cmux.sock";
-			process.env.CMUX_SURFACE_ID = "surface:99";
-			process.env.FAKE_CMUX_LOG = logFile;
-			process.env.FAKE_CMUX_SCREEN = screenFile;
-
-			const surface = await createSurface("Fake Cmux");
-			const secondSurface = await createSurface("Fake Cmux 2");
-			assert.equal(surface, "surface:42");
-			assert.equal(secondSurface, "surface:42");
-			renameCurrentTab("Cmux Tab");
-			renameWorkspace("Cmux Workspace");
-			sendCommand(surface, "echo cmux");
-			assert.match(readScreen(surface, 10), /cmux line 1/);
-			assert.match(await readScreenAsync(surface, 10), /cmux line 2/);
-			closeSurface(surface);
-			closeSurface(secondSurface);
-
-			const log = readFileSync(logFile, "utf8");
-			assert.match(log, /new-surface/);
-			assert.doesNotMatch(log, /--focus/);
-			assert.doesNotMatch(log, /new-split/);
-			assert.match(log, /rename-tab/);
-			assert.match(log, /workspace-action/);
-			assert.match(log, /send/);
-			assert.match(log, /read-screen/);
-			assert.match(log, /close-surface/);
-		});
-
-		it("stages long cmux shell commands through a temp script", async () => {
-			const dir = createTestDir();
-			const logFile = join(dir, "cmux-stage.log");
-			writeExecutable(
-				dir,
-				"cmux",
-				`#!/bin/sh
-printf '%s\n' "$*" >> "$FAKE_CMUX_LOG"
-`,
-			);
-
-			process.env.PATH = `${dir}:${ORIGINAL_ENV.PATH}`;
-			process.env.PI_SUBAGENT_MUX = "cmux";
-			process.env.CMUX_SOCKET_PATH = "/tmp/fake-cmux.sock";
-			process.env.CMUX_WORKSPACE_ID = "workspace:8";
-			process.env.FAKE_CMUX_LOG = logFile;
-			process.env.SHELL = "/bin/sh";
-
-			let stagedPath: string | null = null;
-			try {
-				const longCommand = `FILLER='${"x".repeat(8000)}' pi --session /tmp/session.jsonl @/tmp/prompt.md; echo '__SUBAGENT_DONE_'$?'__'`;
-				sendShellCommand("surface:42", longCommand);
-
-				const log = readFileSync(logFile, "utf8");
-				assert.match(log, /send --surface surface:42/);
-				assert.doesNotMatch(log, /FILLER='x{100}/);
-				assert.match(log, /pi-subagent-shell-/);
-				assert.match(log, /rm -f/);
-
-				const pathMatch = log.match(/(\/[^\s']*pi-subagent-shell-[^\s']+\.(?:sh|fish))/);
-				assert.ok(pathMatch);
-				stagedPath = pathMatch[1];
-				assert.equal(existsSync(stagedPath), true);
-
-				const stagedCommand = readFileSync(stagedPath, "utf8");
-				assert.match(stagedCommand, /^#!\/bin\/sh\n/);
-				assert.match(stagedCommand, /FILLER='x{100}/);
-				assert.match(stagedCommand, /pi --session \/tmp\/session\.jsonl/);
-				assert.match(stagedCommand, /__SUBAGENT_DONE_/);
-			} finally {
-				if (stagedPath && existsSync(stagedPath)) rmSync(stagedPath, { force: true });
-				rmSync(dir, { recursive: true, force: true });
-			}
-		});
-
-		it("exercises the wezterm backend with a fake wezterm binary", async () => {
-			const dir = createTestDir();
-			const logFile = join(dir, "wezterm.log");
-			const screenFile = join(dir, "wezterm-screen.txt");
-			writeFileSync(screenFile, "wez line 1\nwez line 2\n");
-			writeExecutable(
-				dir,
-				"wezterm",
-				`#!/bin/sh
-printf '%s\n' "$*" >> "$FAKE_WEZTERM_LOG"
-if [ "$1" = "cli" ] && [ "$2" = "split-pane" ]; then
-  printf '77\n'
-elif [ "$1" = "cli" ] && [ "$2" = "get-text" ]; then
-  cat "$FAKE_WEZTERM_SCREEN"
-fi
-`,
-			);
-
-			process.env.PATH = `${dir}:${ORIGINAL_ENV.PATH}`;
-			process.env.PI_SUBAGENT_MUX = "wezterm";
-			process.env.WEZTERM_UNIX_SOCKET = "fake-wezterm-socket";
-			process.env.WEZTERM_PANE = "77";
-			process.env.FAKE_WEZTERM_LOG = logFile;
-			process.env.FAKE_WEZTERM_SCREEN = screenFile;
-
-			const surface = createSurfaceSplit("Fake WezTerm", "up", "42");
-			assert.equal(surface, "77");
-			renameCurrentTab("WezTerm Tab");
-			renameWorkspace("WezTerm Window");
-			sendCommand(surface, "echo wezterm");
-			assert.match(readScreen(surface, 10), /wez line 1/);
-			assert.match(await readScreenAsync(surface, 10), /wez line 2/);
-			closeSurface(surface);
-
-			const log = readFileSync(logFile, "utf8");
-			assert.match(log, /split-pane --top --cwd/);
-			assert.match(log, /set-tab-title/);
-			assert.match(log, /set-window-title/);
-			assert.match(log, /send-text/);
-			assert.match(log, /get-text/);
-			assert.match(log, /kill-pane/);
 		});
 	});
 });

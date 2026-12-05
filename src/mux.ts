@@ -1,7 +1,6 @@
 export {
 	exitStatusVar,
 	getMuxBackend,
-	isCmuxAvailable,
 	isFishShell,
 	isMuxAvailable,
 	isTmuxAvailable,

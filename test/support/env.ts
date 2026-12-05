@@ -1,15 +1,9 @@
 import { afterEach, beforeEach } from "node:test";
 
 export const TRACKED_ENV_KEYS = [
-	"CMUX_SOCKET_PATH",
-	"CMUX_SURFACE_ID",
 	"DEEPSEEK_API_KEY",
-	"FAKE_CMUX_LOG",
-	"FAKE_CMUX_SCREEN",
 	"FAKE_TMUX_GEOMETRY",
 	"FAKE_TMUX_LOG",
-	"FAKE_WEZTERM_LOG",
-	"FAKE_WEZTERM_SCREEN",
 	"REX_SESSION",
 	"REX_BLOCK",
 	"PATH",
@@ -38,8 +32,6 @@ export const TRACKED_ENV_KEYS = [
 	"SHELL",
 	"TMUX",
 	"TMUX_PANE",
-	"WEZTERM_PANE",
-	"WEZTERM_UNIX_SOCKET",
 ] as const;
 
 export const ORIGINAL_ENV = Object.fromEntries(TRACKED_ENV_KEYS.map((key) => [key, process.env[key]])) as Record<
