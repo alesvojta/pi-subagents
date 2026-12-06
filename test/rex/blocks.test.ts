@@ -1,7 +1,7 @@
 import { assert, describe, it, writeFileSync } from "../support/index.ts";
 import { closeRexSurface, createRexCommandSurface, focusRexChild, readRexScreen, readRexScreenAsync, renameRexChild, RexPaneGoneError, waitForRexExit } from "../../src/rex/blocks.ts";
 import { rexChildTarget } from "../../src/rex/identity.ts";
-import { pollForExit } from "../../src/mux/poll.ts";
+import { waitForChildExit } from "../../src/runtime/child-exit.ts";
 import { REX_CHILD, REX_PARENT, REX_SESSION, useFakeRex } from "../support/rex.ts";
 
 const mutations = (calls: string[][]) => calls.filter((args) => !args.includes("inspect") && !args.includes("capture") && !args.includes("events") &&
@@ -69,7 +69,7 @@ describe("Rex blocks", () => {
 		f.setState({});
 		const sessionFile = `${f.dir}/session.jsonl`;
 		writeFileSync(`${sessionFile}.exit`, JSON.stringify({ type: "ping", name: "worker", message: "Need decision" }));
-		const result = await pollForExit(REX_CHILD, new AbortController().signal, { interval: 20, sessionFile });
+		const result = await waitForChildExit(REX_CHILD, new AbortController().signal, { interval: 20, sessionFile });
 		assert.equal(result.reason, "ping");
 		assert.equal(result.ping?.message, "Need decision");
 		assert.ok(!f.calls().some((call) => call.includes("capture")), "native exit wait must not poll terminal output");
@@ -81,7 +81,7 @@ describe("Rex blocks", () => {
 		f.setState({ parentGone: true, lastExit: { [REX_CHILD]: { exit_code: 0 } } });
 		delete process.env.REX_SESSION;delete process.env.REX_BLOCK;
 		assert.match(readRexScreen(REX_CHILD, owned), /line two/);
-		assert.equal((await pollForExit(REX_CHILD, new AbortController().signal, { interval: 10, rexTarget: owned })).exitCode, 0);
+		assert.equal((await waitForChildExit(REX_CHILD, new AbortController().signal, { interval: 10, rexTarget: owned })).exitCode, 0);
 		closeRexSurface(REX_CHILD, owned);
 		assert.throws(() => closeRexSurface(REX_PARENT, owned), /match saved ownership/);
 		assert.throws(() => rexChildTarget({ sessionId: REX_SESSION, blockId: REX_PARENT }, REX_PARENT), /ownership/);

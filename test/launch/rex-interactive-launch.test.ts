@@ -233,7 +233,7 @@ describe("Rex interactive launch integration", () => {
 		const result = await watchSubagent(running, {
 			cleanupNoSessionSessionFile: () => {},
 			closeRunningSurface: stopRunningSubagent,
-			pollForExit: async () => ({ reason: "sentinel", exitCode: 127 }),
+			waitForChildExit: async () => ({ reason: "exited", exitCode: 127 }),
 		}, new AbortController().signal);
 		assert.equal(result.exitCode, 127);
 		assert.match(result.summary, /Rex terminal output \(exit 127\)/);
@@ -251,7 +251,7 @@ describe("Rex interactive launch integration", () => {
 			f.setState(state);
 			const result = await watchSubagent(running, {
 				cleanupNoSessionSessionFile: () => {}, closeRunningSurface: stopRunningSubagent,
-				pollForExit: async () => ({ reason: "sentinel", exitCode: 127 }),
+				waitForChildExit: async () => ({ reason: "exited", exitCode: 127 }),
 			}, new AbortController().signal);
 			assert.equal(result.exitCode, 127);
 			assert.equal(result.timedOut, undefined);
@@ -267,7 +267,7 @@ describe("Rex interactive launch integration", () => {
 		}) + "\n");
 		const result = await watchSubagent(running, {
 			cleanupNoSessionSessionFile: () => {}, closeRunningSurface: stopRunningSubagent,
-			pollForExit: async () => ({ reason: "sentinel", exitCode: 1 }),
+			waitForChildExit: async () => ({ reason: "exited", exitCode: 1 }),
 		}, new AbortController().signal);
 		assert.equal(result.exitCode, 1);
 		assert.match(result.summary, /Model could not finish/);
@@ -284,7 +284,7 @@ describe("Rex interactive launch integration", () => {
 			await watchSubagent(running, {
 				cleanupNoSessionSessionFile: () => {},
 				closeRunningSurface: async () => { throw new Error("close unavailable"); },
-				pollForExit: async () => { throw new Error("wait unavailable"); },
+				waitForChildExit: async () => { throw new Error("wait unavailable"); },
 			}, controller.signal);
 			assert.equal(existsSync(capsule), false);
 			assert.equal(running.disposeLaunchCapsule, undefined);

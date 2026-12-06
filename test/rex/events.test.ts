@@ -1,4 +1,4 @@
-import { pollForExit } from "../../src/mux/poll.ts";
+import { waitForChildExit } from "../../src/runtime/child-exit.ts";
 import { closeRexSurface, readRexScreen, waitForRexExit } from "../../src/rex/blocks.ts";
 import { liveRexEventStreams, RexChildGoneError } from "../../src/rex/events.ts";
 import { assert, describe, it, readFileSync, writeFileSync } from "../support/index.ts";
@@ -128,13 +128,13 @@ describe("shared Rex event stream", () => {
 	it("keeps completion and ping signals ahead of the process exit", async () => {
 		const f = useFakeRex();
 		const sessionFile = `${f.dir}/live.jsonl`;
-		const ping = pollForExit(REX_CHILD, new AbortController().signal, { interval: 10, sessionFile });
+		const ping = waitForChildExit(REX_CHILD, new AbortController().signal, { interval: 10, sessionFile });
 		await until(() => f.eventPids().length === 1, "the stream");
 		writeFileSync(`${sessionFile}.exit`, JSON.stringify({ type: "ping", name: "worker", message: "Need decision now" }));
 		assert.equal((await ping).reason, "ping");
 		assert.equal(liveRexEventStreams(), 0);
 
-		const done = pollForExit(REX_CHILD, new AbortController().signal, { interval: 10_000, sessionFile });
+		const done = waitForChildExit(REX_CHILD, new AbortController().signal, { interval: 10_000, sessionFile });
 		await until(() => f.eventPids().length === 2, "the next stream");
 		// subagent_done publishes its outcome right before the process exits.
 		writeFileSync(`${sessionFile}.exit`, JSON.stringify({ type: "done", outputTokens: 9 }));

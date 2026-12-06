@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { splitModelRef } from "../agents/model-refs.ts";
-import type { PollResult } from "../mux/poll.ts";
+import type { ChildExit } from "../session/exit-sidecar.ts";
 import { findLatestAssistantContextSnapshot, getNewEntries } from "../session/session.ts";
 import { endedUnderContextPressure } from "../session/completion-reason.ts";
 import type { RunningSubagent } from "../types.ts";
@@ -96,7 +96,7 @@ export function formatContextExitNotice(result: FinalContextUsage): string {
 
 export function resolveFinalContextUsage(
 	running: RunningSubagent,
-	exitSignal: PollResult | null | undefined,
+	exitSignal: ChildExit | null | undefined,
 ): FinalContextUsage {
 	// The exit sidecar is authoritative: a `--no-session` child persists nothing,
 	// so its session entries can never carry this.

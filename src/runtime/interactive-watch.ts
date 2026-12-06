@@ -1,13 +1,12 @@
 import { existsSync, statSync } from "node:fs";
 import { traceSubagentLaunch } from "../launch/trace.ts";
-import type { PollResult } from "../mux/poll.ts";
 import { disposeSubagentLaunchCapsule } from "../launch/env-capsule.ts";
-import { consumeSubagentExitSignal, pollForExit } from "../mux/poll.ts";
 import { readRexScreenAsync, tailLines } from "../rex/blocks.ts";
-import { hasSubagentExitSidecar } from "../session/exit-sidecar.ts";
+import { type ChildExit, consumeSubagentExitSignal, hasSubagentExitSidecar } from "../session/exit-sidecar.ts";
 import { findLastSubagentOutputWithSource, getEntryCount, getNewEntries } from "../session/session.ts";
 import { writeSubagentTimeoutSidecar } from "../session/timeout-sidecar.ts";
 import type { RunningSubagent, SubagentResult, SubagentSummarySource } from "../types.ts";
+import { waitForChildExit } from "./child-exit.ts";
 import { resolveFinalContextUsage } from "./final-context-usage.ts";
 import {
 	checkSubagentTimeout,
@@ -23,7 +22,7 @@ export interface InteractiveWatchRuntime {
 	cleanupNoSessionSessionFile(running: RunningSubagent): void;
 	closeRunningSurface(running: RunningSubagent): Promise<void>;
 	restartForTimeoutWrapUp?(running: RunningSubagent, signal: AbortSignal): Promise<void>;
-	pollForExit?: typeof pollForExit;
+	waitForChildExit?: typeof waitForChildExit;
 }
 
 type InteractiveGenerationOutcome = { kind: "restart" } | { kind: "result"; result: SubagentResult };
@@ -95,15 +94,15 @@ function buildInteractiveRestartTimeoutResult(
 }
 
 /**
- * Choose which signal describes the finished child. The poll result is the
+ * Choose which signal describes the finished child. The child exit is the
  * authoritative exit record, so it must never be dropped just because it
  * carries no context counts.
  */
 export function pickFinalUsageSource(
-	pollResult: PollResult,
-	exitSignal: PollResult | null | undefined,
-): PollResult | null | undefined {
-	return pollResult.contextTokens === undefined ? (exitSignal ?? pollResult) : pollResult;
+	childExit: ChildExit,
+	exitSignal: ChildExit | null | undefined,
+): ChildExit | null | undefined {
+	return childExit.contextTokens === undefined ? (exitSignal ?? childExit) : childExit;
 }
 
 /**
@@ -116,11 +115,11 @@ export function pickFinalUsageSource(
  */
 function recordTimeoutOutcome(
 	running: RunningSubagent,
-	pollResult?: PollResult,
+	childExit?: ChildExit,
 ): Pick<SubagentResult, "timedOut" | "timedOutAfter" | "timeoutBlocksResume" | "timeoutKillFailed"> {
 	const expiry = running.timeoutExpiry;
 	if (!expiry) return {};
-	if (pollResult?.reason === "ping") return {};
+	if (childExit?.reason === "ping") return {};
 	if (!running.noSession) {
 		writeSubagentTimeoutSidecar(running.sessionFile, {
 			kind: expiry.kind,
@@ -258,29 +257,29 @@ async function watchInteractiveGeneration(
 			sessionFile,
 			signalAborted: signal.aborted,
 		});
-		const pollResult = await (runtime.pollForExit ?? pollForExit)(surface, signal, {
+		const childExit = await (runtime.waitForChildExit ?? waitForChildExit)(surface, signal, {
 			interval: 1000,
 			sessionFile,
 			rexTarget: running.rexTarget,
 			onTick: updateStats,
 		});
 
-		traceSubagentLaunch("interactive.watch.pollResult", {
+		traceSubagentLaunch("interactive.watch.childExit", {
 			name,
 			surface,
 			sessionFile,
-			pollResult,
+			childExit,
 		});
 		// The parent handed this child off while the exit was in flight; the
 		// next parent reads the same exit from Rex, so leave the pane alone.
 		if (running.rexHandedOff) return { kind: "result", result: buildInteractiveCancellationResult(running) };
-		const exitSignal = pollResult.outputTokens === undefined ? consumeSubagentExitSignal(sessionFile) : undefined;
+		const exitSignal = childExit.outputTokens === undefined ? consumeSubagentExitSignal(sessionFile) : undefined;
 		if (
 			running.timeoutWrapUp &&
 			!running.timeoutWrapUpMode &&
 			!running.timeoutExpiry &&
 			!signal.aborted &&
-			pollResult.reason !== "ping" &&
+			childExit.reason !== "ping" &&
 			exitSignal?.reason !== "ping"
 		) {
 			try {
@@ -289,18 +288,18 @@ async function watchInteractiveGeneration(
 			return { kind: "restart" };
 		}
 		const elapsed = Math.floor((Date.now() - startTime) / 1000);
-		let { summary, summarySource } = getSummary(running, pollResult);
-		if (pollResult.exitCode !== 0 && summarySource === "runtime" && running.rexTarget) {
+		let { summary, summarySource } = getSummary(running, childExit);
+		if (childExit.exitCode !== 0 && summarySource === "runtime" && running.rexTarget) {
 			// The child has already finished; diagnostic I/O must not turn its failure into a timeout.
 			if (deadlineTimer) { clearTimeout(deadlineTimer); deadlineTimer = undefined; }
 			try {
 				const screen = tailLines(await readRexScreenAsync(surface, running.rexTarget), 20).trim().slice(-4000);
-				if (screen) summary += `\n\nRex terminal output (exit ${pollResult.exitCode}):\n${screen}`;
+				if (screen) summary += `\n\nRex terminal output (exit ${childExit.exitCode}):\n${screen}`;
 			} catch { /* Diagnostics must not replace the child's original status. */ }
 		}
-		const errorMessage = pollResult.reason === "error" ? pollResult.errorMessage : undefined;
-		const finalContextUsage = resolveFinalContextUsage(running, pickFinalUsageSource(pollResult, exitSignal));
-		const timeoutFields = recordTimeoutOutcome(running, pollResult);
+		const errorMessage = childExit.reason === "error" ? childExit.errorMessage : undefined;
+		const finalContextUsage = resolveFinalContextUsage(running, pickFinalUsageSource(childExit, exitSignal));
+		const timeoutFields = recordTimeoutOutcome(running, childExit);
 		try {
 			await runtime.closeRunningSurface(running);
 		} catch {}
@@ -314,13 +313,13 @@ async function watchInteractiveGeneration(
 				sessionFile: running.noSession ? undefined : sessionFile,
 				// A pane closed by the runtime still reports a clean exit; a killed
 				// runaway must never be filed as a success.
-				exitCode: timeoutFields.timedOut ? pollResult.exitCode || 1 : pollResult.exitCode,
+				exitCode: timeoutFields.timedOut ? childExit.exitCode || 1 : childExit.exitCode,
 				elapsed,
-				outputTokens: pollResult.outputTokens ?? exitSignal?.outputTokens,
+				outputTokens: childExit.outputTokens ?? exitSignal?.outputTokens,
 				...finalContextUsage,
 				...timeoutFields,
 				...(running.timeoutWrapUp ? { timeoutWrapUp: running.timeoutWrapUp } : {}),
-				ping: pollResult.ping ?? exitSignal?.ping,
+				ping: childExit.ping ?? exitSignal?.ping,
 				errorMessage,
 			},
 		};
@@ -404,7 +403,7 @@ function buildInteractiveCancellationResult(running: RunningSubagent): SubagentR
 
 function getSummary(
 	running: RunningSubagent,
-	pollResult: PollResult,
+	childExit: ChildExit,
 ): { summary: string; summarySource: SubagentSummarySource } {
 	if ((!running.noSession || running.timeoutWarnThreshold !== undefined) && existsSync(running.sessionFile)) {
 		const output = findLastSubagentOutputWithSource(getNewEntries(running.sessionFile, running.launchEntryCount ?? 0));
@@ -412,8 +411,8 @@ function getSummary(
 	}
 	return {
 		summary:
-			pollResult.exitCode !== 0
-				? `Sub-agent exited with code ${pollResult.exitCode}`
+			childExit.exitCode !== 0
+				? `Sub-agent exited with code ${childExit.exitCode}`
 				: "Sub-agent exited without output",
 		summarySource: "runtime",
 	};

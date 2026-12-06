@@ -64,7 +64,7 @@ function makeRunning(sessionFile: string, overrides: Partial<RunningSubagent> = 
  * below drives the failed-poll path with an expiry already recorded. That is
  * the outcome-shaping half of the interactive timeout. The other half — the
  * poll tick that notices the expiry, closes the pane, and the try-branch that
- * shapes a result from a real PollResult — is covered by the live pane repro,
+ * shapes a result from a real ChildExit — is covered by the live pane repro,
  * not by this file. Do not read a green run here as proof the pane dies.
  */
 describe("interactive watcher timeout outcome", () => {
@@ -220,7 +220,7 @@ describe("interactive watcher timeout outcome", () => {
 					];
 					for (const entry of entries) appendFileSync(sessionFile, `${JSON.stringify(entry)}\n`);
 				},
-				async pollForExit(
+				async waitForChildExit(
 					_surface: string,
 					_signal: AbortSignal,
 					options: { onTick?: () => void },
@@ -235,7 +235,7 @@ describe("interactive watcher timeout outcome", () => {
 							options.onTick?.();
 							await closed;
 						}
-						return { reason: "sentinel", exitCode: 0 };
+						return { reason: "exited", exitCode: 0 };
 					}
 					return { reason: "done", exitCode: 0 };
 				},
@@ -281,7 +281,7 @@ describe("interactive watcher timeout outcome", () => {
 							})}\n`,
 						);
 					},
-					async pollForExit() {
+					async waitForChildExit() {
 						generation += 1;
 						if (generation === 1) {
 							if (!firstSurfaceClosed) {
@@ -289,7 +289,7 @@ describe("interactive watcher timeout outcome", () => {
 									releaseFirstPoll = resolve;
 								});
 							}
-							return { reason: "sentinel", exitCode: 0 };
+							return { reason: "exited", exitCode: 0 };
 						}
 						return { reason: "done", exitCode: 0 };
 					},
@@ -347,7 +347,7 @@ describe("interactive watcher timeout outcome", () => {
 							})}\n`,
 						);
 					},
-					async pollForExit(_surface: string, _signal: AbortSignal, options: { onTick?: () => void }) {
+					async waitForChildExit(_surface: string, _signal: AbortSignal, options: { onTick?: () => void }) {
 						generation += 1;
 						if (generation === 1) {
 							await sleep(1050);
@@ -356,7 +356,7 @@ describe("interactive watcher timeout outcome", () => {
 							});
 							options.onTick?.();
 							await closed;
-							return { reason: "sentinel", exitCode: 0 };
+							return { reason: "exited", exitCode: 0 };
 						}
 						await sleep(400);
 						replacementFinished = true;
@@ -417,7 +417,7 @@ describe("interactive watcher timeout outcome", () => {
 						})}\n`,
 					);
 				},
-				async pollForExit(_surface: string, _signal: AbortSignal, options: { onTick?: () => void }) {
+				async waitForChildExit(_surface: string, _signal: AbortSignal, options: { onTick?: () => void }) {
 					generation += 1;
 					if (generation === 1) {
 						await sleep(1050);
@@ -428,7 +428,7 @@ describe("interactive watcher timeout outcome", () => {
 							options.onTick?.();
 							await closed;
 						}
-						return { reason: "sentinel", exitCode: 0 };
+						return { reason: "exited", exitCode: 0 };
 					}
 					return { reason: "done", exitCode: 0 };
 				},

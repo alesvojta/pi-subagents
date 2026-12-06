@@ -14,7 +14,7 @@ if (process.env.PI_SUBAGENT_ALLOW_LIVE_WINDOWS !== "1") {
 const { createRexCommandSurface, closeRexSurface, waitForRexExit, readRexScreen, renameRexChild } = await import("../src/rex/blocks.ts");
 const { isInsideRex, rexChildTarget } = await import("../src/rex/identity.ts");
 const { liveRexEventStreams } = await import("../src/rex/events.ts");
-const { pollForExit } = await import("../src/mux/poll.ts");
+const { waitForChildExit } = await import("../src/runtime/child-exit.ts");
 const { buildInteractiveShellCommand } = await import("../src/launch/shell-command.ts");
 const { watchSubagent } = await import("../src/runtime/interactive-watch.ts");
 const { registerSetTabTitleTool } = await import("../src/tools/set-tab-title.ts");
@@ -68,7 +68,7 @@ try {
   setTimeout(() => waiterAbort.abort(), 100);
   await assert.rejects(waiter, /Aborted/);
   const sidecarSession = join(root, "child.jsonl");
-  const pending = pollForExit(running, new AbortController().signal,
+  const pending = waitForChildExit(running, new AbortController().signal,
     { interval: 25, sessionFile: sidecarSession, rexTarget: children.get(running) });
   setTimeout(() => writeFileSync(`${sidecarSession}.exit`, JSON.stringify({ type: "ping", name: "smoke-worker", message: "Need decision" })), 100);
   const outcome = await pending;

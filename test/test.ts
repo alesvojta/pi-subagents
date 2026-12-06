@@ -102,7 +102,7 @@ import "./runtime/resume-grant.test.ts";
 import "./runtime/spawn-width.test.ts";
 import "./runtime/mixed-batch-classifier.test.ts";
 import "./launch/helpers.test.ts";
-import "./mux/poll.test.ts";
+import "./runtime/child-exit.test.ts";
 import "./agents/roster-filtering.test.ts";
 import "./agents/roster-limit-fields.test.ts";
 import "./agents/registration-gating.test.ts";
