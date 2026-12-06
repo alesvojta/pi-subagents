@@ -269,7 +269,7 @@ async function runRunnerProcess(request: object, options: RunBridgeOptions): Pro
 		stderr = (stderr + chunk.toString("utf8")).slice(-STDERR_TAIL * 2);
 	});
 	child.on("error", (error) => {
-		// Spawn failures (ENOENT) surface here rather than via throw, and
+		// Spawn failures (ENOENT) arrive here rather than via throw, and
 		// failed spawns never emit "exit" — resolve on "close" instead.
 		processError = error.message;
 	});

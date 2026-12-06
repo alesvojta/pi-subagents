@@ -64,7 +64,7 @@ function isAsyncSubagentChildLaunch(child: SubagentChildLike, loadAgentDefaults:
 	const cwd = typeof child.cwd === "string" ? child.cwd : undefined;
 	const agentDefs = agent ? loadAgentDefaults(agent, cwd) : null;
 	// Unknown/missing agent: not a valid launch; existing tool_call validation
-	// will surface the error. Don't classify it as a launch for our purposes.
+	// will report the error. Don't classify it as a launch for our purposes.
 	if (!agentDefs) return false;
 	return !resolveSubagentBlocking(child as Partial<SubagentParamsInput>, agentDefs);
 }
@@ -83,7 +83,7 @@ function isAsyncSubagentLaunch(call: ToolCallLike, loadAgentDefaults: AgentDefau
 	}
 	if (call.name === SUBAGENT_RESUME_TOOL_NAME) {
 		const input = call.arguments as { async?: unknown };
-		// Resume defaults to async unless caller passed async: false.
+		// Resume defaults to async unless the model passed async: false.
 		return input?.async !== false;
 	}
 	return false;

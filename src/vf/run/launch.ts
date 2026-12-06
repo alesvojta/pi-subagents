@@ -350,7 +350,7 @@ async function waitForVerifiedOutcome(
 	} catch (error) {
 		if (options.signal.aborted) {
 			// The wait stopped (kill or parent shutdown), not the run: give the
-			// cancel path a grace window to terminalize, then surface the state.
+			// cancel path a grace window to terminalize, then report the state.
 			const settled = await waitForVerifiedRunResult(runDir, { timeoutMs: 10_000 }).catch(() => null);
 			if (settled) return deliverOnce(settled, runDir, params, startTime, options.origin);
 		}

@@ -203,7 +203,7 @@ try {
 	if (resultText.includes("I'll review the diff now.") || parentText.includes("I'll review the diff now.")) {
 		throw new Error(`Parent used stale child status as completion: ${parentText}`);
 	}
-	console.log(`live terminal-stop ok: terminal no-text stop surfaced (${LIVE_TEST_MODEL})`);
+	console.log(`live terminal-stop ok: terminal no-text stop reported (${LIVE_TEST_MODEL})`);
 } finally {
 	if (keepTmp) {
 		console.error(`kept temp dir: ${tmpRoot}`);

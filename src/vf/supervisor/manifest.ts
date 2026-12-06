@@ -213,7 +213,7 @@ export function digestResult(result: SupervisorRunResult | null): string {
 
 /**
  * Claim the result for delivery exactly once. O_EXCL create is atomic on
- * POSIX: exactly one caller wins, every later caller sees the existing claim.
+ * POSIX: exactly one claimant wins, every later claimant sees the existing claim.
  */
 export function claimDelivery(runDir: string, result: SupervisorRunResult | null): { claimed: boolean; claim: DeliveryClaim } {
 	const paths = runFilePaths(runDir);

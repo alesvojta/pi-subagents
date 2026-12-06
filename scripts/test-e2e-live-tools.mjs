@@ -295,7 +295,7 @@ try {
 	}
 
 	// Typo warning (non-blocking): a likely built-in typo must NOT block the
-	// launch; the child still runs, and the warning surfaces in the result so
+	// launch; the child still runs, and the warning shows up in the result so
 	// the silent-drop is no longer silent. Driven through its own parent
 	// invocation so the completion-asserting cases loop is unaffected.
 	const typoAgent = "live-tools-typo";

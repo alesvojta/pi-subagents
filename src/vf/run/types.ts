@@ -339,8 +339,8 @@ export function acquireVerifiedRunDeliveryLease(
 	// the report.
 	const currentGeneration = verifiedRunResultGeneration(readVerifiedRunManifest(runDir));
 	if (options.expectedGeneration !== undefined && options.expectedGeneration !== currentGeneration) {
-		// The result rotated (retry) between the caller's snapshot and this
-		// acquisition: the caller holds a stale report and must not deliver it.
+		// The result rotated (retry) between the claimant's snapshot and this
+		// acquisition: the claimant holds a stale report and must not deliver it.
 		return { acquired: false, reason: "rotated" };
 	}
 	const receipt = readVerifiedRunDeliveryReceipt(runDir);

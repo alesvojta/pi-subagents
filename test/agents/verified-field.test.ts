@@ -75,7 +75,7 @@ describe("llm-as-a-verifier field", () => {
 		assert.equal(marked?.llmAsVerifierCandidates, 5);
 	});
 
-	it("surfaces a verified marker in the ambient roster only for marked definitions", () => {
+	it("shows a verified marker in the ambient roster only for marked definitions", () => {
 		writeRosterAgents(true);
 		const entries = getAgentListEntriesForTest("/tmp");
 		const tester = entries.find((entry) => entry.name === "tester");

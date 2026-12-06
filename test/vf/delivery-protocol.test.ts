@@ -211,7 +211,7 @@ describe("verified fan-out reattach", () => {
 
 		await assert.rejects(() => stopRunningSubagent(running), /not an authorized recipient/);
 		assert.equal(existsSync(join(runDir, "cancel")), false, "no cancel sentinel written");
-		// The operator surface (the /subagents overlay) may still cancel.
+		// The operator control (the /subagents overlay) may still cancel.
 		await stopRunningSubagent(running, { operator: true });
 		assert.equal(existsSync(join(runDir, "cancel")), true, "operator cancel writes the sentinel");
 		await cancelVerifiedRun(runDir, { timeoutMs: RUN_TIMEOUT });

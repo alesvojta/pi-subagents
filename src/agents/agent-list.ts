@@ -162,7 +162,7 @@ function getContextWarnPercent(entry: AgentListEntry): number | undefined {
 function renderVerifiedFanOutLine(entry: AgentListEntry): string | undefined {
 	if (entry.llmAsVerifier !== true) return undefined;
 	// Resolved N: explicit field > PI_SUBAGENT_LLM_VERIFIER_CANDIDATES > 3.
-	// The roster is advisory, so a bad env value surfaces inline here; the
+	// The roster is advisory, so a bad env value shows up inline here; the
 	// same error fails the actual launch closed at pre-flight.
 	try {
 		return `  llm-as-a-verifier: true (${resolveVerifierCandidateCount(entry.llmAsVerifierCandidates)} attempts)`;

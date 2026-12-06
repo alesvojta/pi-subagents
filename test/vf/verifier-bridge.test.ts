@@ -284,7 +284,7 @@ describe("verifier bridge (NDJSON one-shot)", () => {
 
 	it("probe fails with the same typed credentials error before any client is built", async () => {
 		// Found live: the probe built the library client before the backend
-		// check, so a missing key surfaced as a raw Python traceback
+		// check, so a missing key showed up as a raw Python traceback
 		// (verifier-failed) instead of the clean credentials failure.
 		await assert.rejects(
 			runVerifierProbe(
@@ -456,7 +456,7 @@ describe("verifier bridge (NDJSON one-shot)", () => {
 		);
 	});
 
-	it("surfaces protocol violations from a broken bridge as typed errors", async () => {
+	it("reports protocol violations from a broken bridge as typed errors", async () => {
 		const fakeDir = join(dir, "fakes");
 		mkdirSync(fakeDir, { recursive: true });
 		const garbage = join(fakeDir, "garbage.py");

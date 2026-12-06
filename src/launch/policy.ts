@@ -169,7 +169,7 @@ export function enforceAgentFrontmatter(
 	agentDefs: AgentDefaults | null,
 ): SubagentParamsInput {
 	// forcedCwd/launchEnv are internal runtime-only overrides: the model-facing
-	// tool path strips them from caller input (getRequestedChildren), so
+	// tool path strips them from tool input (getRequestedChildren), so
 	// preserving them here only carries trusted internal launches through.
 	return {
 		name: params.name,

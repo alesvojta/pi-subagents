@@ -259,7 +259,7 @@ function waitForMarker(root: string, timeoutMs: number): boolean {
 	while (Date.now() < deadline) {
 		const marker = readMarker(root);
 		if (marker && marker.version === LLM_VERIFIER_VERSION && existsSync(venvPython(join(root, "venv")))) return true;
-		// Synchronous sleep without a subprocess: the caller expects this
+		// Synchronous sleep without a subprocess: the calling code expects this
 		// function to block until the concurrent install finishes.
 		Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000);
 	}

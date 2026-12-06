@@ -135,7 +135,7 @@ let pendingAmbientRoster: {
 export default function subagentsExtension(pi: ExtensionAPI) {
 	// Register nothing when the user has no named agents. The factory re-runs
 	// on every session replacement (/new, /resume, /fork) and on /reload, so
-	// creating an agent file and starting a session restores the full surface.
+	// creating an agent file and starting a session restores the full tool set.
 	// Background jobs do not depend on named agents; they only need Rex.
 	registerJobTools(pi, (name) => !(process.env.PI_DENY_TOOLS ?? "").split(",").map((s) => s.trim()).includes(name));
 	if (getEffectiveAgentDefinitions().length === 0) return;

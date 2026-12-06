@@ -92,7 +92,7 @@ export function startSupervisedRun(options: {
 /**
  * Replace a supervisor whose lease is dead (crash, OOM-kill, machine
  * reboot). The new supervisor re-executes the same self-contained request;
- * the caller owns the idempotency implications of that re-execution.
+ * the calling code owns the idempotency implications of that re-execution.
  */
 export function respawnSupervisor(runDir: string, options: { env?: NodeJS.ProcessEnv } = {}): StartedSupervisedRun {
 	const manifest = readManifest(runDir);
@@ -206,7 +206,7 @@ export interface ClaimedRunResult {
 }
 
 /**
- * Claim the terminal result for delivery. Exactly one caller across all
+ * Claim the terminal result for delivery. Exactly one claimant across all
  * parent processes wins; later callers get `claimed: false` plus the winning
  * claim for auditing. A parent that claims and dies mid-routing is reported
  * as already-delivered to the replacement: results are never re-routed.

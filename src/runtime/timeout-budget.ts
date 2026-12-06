@@ -73,7 +73,7 @@ export function findDueTimeoutWrapUp(
  * tool call: a child parked in a blocking tool is exactly what the idle budget
  * exists to catch.
  *
- * This owns `running.bytes` so the comparison can never read a value a caller
+ * This owns `running.bytes` so the comparison can never read a value other code
  * already overwrote. The first observation only takes a baseline: the file
  * already holds the launch header, and counting that as progress would hand
  * every child a free interval before its idle clock starts.

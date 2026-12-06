@@ -129,7 +129,7 @@ export function readLogTail(dir: string, bytes = 16_384): string {
 	return boundedTail(buffer.toString("utf8"));
 }
 
-/** True for exactly one caller per job, across watchers and processes. */
+/** True for exactly one claimant per job, across watchers and processes. */
 export function claimJobDelivery(dir: string): boolean {
 	try {
 		writeFileSync(jobPaths(dir).delivered, `${JSON.stringify({ pid: process.pid, at: new Date().toISOString() })}\n`, {

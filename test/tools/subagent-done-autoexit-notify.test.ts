@@ -14,7 +14,7 @@ import {
 // Regression suite for the auto-exit operator-takeover notification.
 //
 // Requirement: interrupting (Escape) or interacting (steer / follow-up / idle
-// prompt) with an interactive auto-exit subagent must always surface the
+// prompt) with an interactive auto-exit subagent must always report the
 // "Auto-exit disabled" status + toast so the operator learns auto-exit is off.
 //
 // These tests drive the real `subagentDoneExtension` export with the event
@@ -44,7 +44,7 @@ function buildAutoExitHarness(opts: { interactive?: boolean } = {}): Harness {
 	writeFileSync(sessionFile, "");
 	const originalSession = process.env.PI_SUBAGENT_SESSION;
 	const originalAutoExit = process.env.PI_SUBAGENT_AUTO_EXIT;
-	const originalSurface = process.env.PI_SUBAGENT_SURFACE;
+	const originalBlockEnv = process.env.PI_SUBAGENT_SURFACE;
 	process.env.PI_SUBAGENT_SESSION = sessionFile;
 	process.env.PI_SUBAGENT_AUTO_EXIT = "1";
 	if (opts.interactive) process.env.PI_SUBAGENT_SURFACE = "pane:test";
@@ -108,8 +108,8 @@ function buildAutoExitHarness(opts: { interactive?: boolean } = {}): Harness {
 			else process.env.PI_SUBAGENT_SESSION = originalSession;
 			if (originalAutoExit == null) delete process.env.PI_SUBAGENT_AUTO_EXIT;
 			else process.env.PI_SUBAGENT_AUTO_EXIT = originalAutoExit;
-			if (originalSurface == null) delete process.env.PI_SUBAGENT_SURFACE;
-			else process.env.PI_SUBAGENT_SURFACE = originalSurface;
+			if (originalBlockEnv == null) delete process.env.PI_SUBAGENT_SURFACE;
+			else process.env.PI_SUBAGENT_SURFACE = originalBlockEnv;
 			rmSync(dir, { recursive: true, force: true });
 		},
 	};

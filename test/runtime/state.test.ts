@@ -113,8 +113,8 @@ describe("getSubagentCompletionStatus (via buildCompletedSubagentResult)", () =>
 			makeRunning({ mode: "interactive", autoExit: false }),
 			makeResult({
 				exitCode: 1,
-				summary: "Subagent error: Failed to read subagent surface while polling for exit",
-				error: "Failed to read subagent surface while polling for exit",
+				summary: "Subagent error: Rex block closed before reporting an exit status",
+				error: "Rex block closed before reporting an exit status",
 			}),
 		);
 		assert.equal(result.status, "failed");

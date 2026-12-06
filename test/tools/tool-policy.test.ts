@@ -218,7 +218,7 @@ describe("tool policy", () => {
 
 		it("reports a warning for plausible near-builtin custom names instead of blocking them", () => {
 			// exit≈edit, hash≈bash, reads≈read: these are plausible custom tools,
-			// so the guard must only WARN (never block). It still surfaces the hint.
+			// so the guard must only WARN (never block). It still shows the hint.
 			assert.equal(getSubagentToolsWarningForTest("exit")?.suggestion, "edit");
 			assert.equal(getSubagentToolsWarningForTest("hash")?.suggestion, "bash");
 			assert.equal(getSubagentToolsWarningForTest("reads")?.suggestion, "read");

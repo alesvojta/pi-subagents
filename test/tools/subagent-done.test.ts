@@ -138,15 +138,15 @@ describe("subagent-done.ts", () => {
 	describe("caller_ping extension tools", () => {
 		it("writes done sidecars on shutdown for all child lifecycle modes", () => {
 			const cases = [
-				{ name: "interactive auto-exit", autoExit: true, surface: "pane-1" },
-				{ name: "interactive manual", autoExit: false, surface: "pane-1" },
-				{ name: "background auto-exit", autoExit: true, surface: undefined },
-				{ name: "background manual", autoExit: false, surface: undefined },
+				{ name: "interactive auto-exit", autoExit: true, block: "pane-1" },
+				{ name: "interactive manual", autoExit: false, block: "pane-1" },
+				{ name: "background auto-exit", autoExit: true, block: undefined },
+				{ name: "background manual", autoExit: false, block: undefined },
 			];
 
 			const originalSession = process.env.PI_SUBAGENT_SESSION;
 			const originalAutoExit = process.env.PI_SUBAGENT_AUTO_EXIT;
-			const originalSurface = process.env.PI_SUBAGENT_SURFACE;
+			const originalBlockEnv = process.env.PI_SUBAGENT_SURFACE;
 			const dir = createTestDir();
 
 			try {
@@ -159,7 +159,7 @@ describe("subagent-done.ts", () => {
 					process.env.PI_SUBAGENT_SESSION = sessionFile;
 					if (testCase.autoExit) process.env.PI_SUBAGENT_AUTO_EXIT = "1";
 					else delete process.env.PI_SUBAGENT_AUTO_EXIT;
-					if (testCase.surface) process.env.PI_SUBAGENT_SURFACE = testCase.surface;
+					if (testCase.block) process.env.PI_SUBAGENT_SURFACE = testCase.block;
 					else delete process.env.PI_SUBAGENT_SURFACE;
 
 					subagentDoneExtension({
@@ -204,8 +204,8 @@ describe("subagent-done.ts", () => {
 				else process.env.PI_SUBAGENT_SESSION = originalSession;
 				if (originalAutoExit == null) delete process.env.PI_SUBAGENT_AUTO_EXIT;
 				else process.env.PI_SUBAGENT_AUTO_EXIT = originalAutoExit;
-				if (originalSurface == null) delete process.env.PI_SUBAGENT_SURFACE;
-				else process.env.PI_SUBAGENT_SURFACE = originalSurface;
+				if (originalBlockEnv == null) delete process.env.PI_SUBAGENT_SURFACE;
+				else process.env.PI_SUBAGENT_SURFACE = originalBlockEnv;
 				rmSync(dir, { recursive: true, force: true });
 			}
 		});
@@ -402,7 +402,7 @@ describe("subagent-done.ts", () => {
 
 			const originalSession = process.env.PI_SUBAGENT_SESSION;
 			const originalAutoExit = process.env.PI_SUBAGENT_AUTO_EXIT;
-			const originalSurface = process.env.PI_SUBAGENT_SURFACE;
+			const originalBlockEnv = process.env.PI_SUBAGENT_SURFACE;
 			try {
 				process.env.PI_SUBAGENT_SESSION = sessionFile;
 				process.env.PI_SUBAGENT_AUTO_EXIT = "1";
@@ -460,8 +460,8 @@ describe("subagent-done.ts", () => {
 				else process.env.PI_SUBAGENT_SESSION = originalSession;
 				if (originalAutoExit == null) delete process.env.PI_SUBAGENT_AUTO_EXIT;
 				else process.env.PI_SUBAGENT_AUTO_EXIT = originalAutoExit;
-				if (originalSurface == null) delete process.env.PI_SUBAGENT_SURFACE;
-				else process.env.PI_SUBAGENT_SURFACE = originalSurface;
+				if (originalBlockEnv == null) delete process.env.PI_SUBAGENT_SURFACE;
+				else process.env.PI_SUBAGENT_SURFACE = originalBlockEnv;
 				rmSync(dir, { recursive: true, force: true });
 			}
 		});
@@ -475,7 +475,7 @@ describe("subagent-done.ts", () => {
 
 			const originalSession = process.env.PI_SUBAGENT_SESSION;
 			const originalAutoExit = process.env.PI_SUBAGENT_AUTO_EXIT;
-			const originalSurface = process.env.PI_SUBAGENT_SURFACE;
+			const originalBlockEnv = process.env.PI_SUBAGENT_SURFACE;
 			try {
 				process.env.PI_SUBAGENT_SESSION = sessionFile;
 				process.env.PI_SUBAGENT_AUTO_EXIT = "1";
@@ -519,8 +519,8 @@ describe("subagent-done.ts", () => {
 				else process.env.PI_SUBAGENT_SESSION = originalSession;
 				if (originalAutoExit == null) delete process.env.PI_SUBAGENT_AUTO_EXIT;
 				else process.env.PI_SUBAGENT_AUTO_EXIT = originalAutoExit;
-				if (originalSurface == null) delete process.env.PI_SUBAGENT_SURFACE;
-				else process.env.PI_SUBAGENT_SURFACE = originalSurface;
+				if (originalBlockEnv == null) delete process.env.PI_SUBAGENT_SURFACE;
+				else process.env.PI_SUBAGENT_SURFACE = originalBlockEnv;
 				rmSync(dir, { recursive: true, force: true });
 			}
 		});
@@ -534,7 +534,7 @@ describe("subagent-done.ts", () => {
 
 			const originalSession = process.env.PI_SUBAGENT_SESSION;
 			const originalAutoExit = process.env.PI_SUBAGENT_AUTO_EXIT;
-			const originalSurface = process.env.PI_SUBAGENT_SURFACE;
+			const originalBlockEnv = process.env.PI_SUBAGENT_SURFACE;
 			try {
 				process.env.PI_SUBAGENT_SESSION = sessionFile;
 				process.env.PI_SUBAGENT_AUTO_EXIT = "1";
@@ -610,8 +610,8 @@ describe("subagent-done.ts", () => {
 				else process.env.PI_SUBAGENT_SESSION = originalSession;
 				if (originalAutoExit == null) delete process.env.PI_SUBAGENT_AUTO_EXIT;
 				else process.env.PI_SUBAGENT_AUTO_EXIT = originalAutoExit;
-				if (originalSurface == null) delete process.env.PI_SUBAGENT_SURFACE;
-				else process.env.PI_SUBAGENT_SURFACE = originalSurface;
+				if (originalBlockEnv == null) delete process.env.PI_SUBAGENT_SURFACE;
+				else process.env.PI_SUBAGENT_SURFACE = originalBlockEnv;
 				rmSync(dir, { recursive: true, force: true });
 			}
 		});

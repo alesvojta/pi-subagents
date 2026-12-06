@@ -24,7 +24,7 @@ Source layout:
 - `src/rex/` owns Rex CLI access: identity, blocks, placement, events. No barrel; import the file directly.
 - `src/jobs/` owns Rex background shell jobs: the on-disk job contract, the in-pane runner, and launch/watch/delivery. Their tool and command live in `src/tools/job-tools.ts`.
 - `src/artifact-storage.ts` owns artifact storage roots/paths. `src/launch/prompt-artifacts.ts` owns writing launch prompt/task artifact files. Do not blur these names.
-- `src/types.ts` is shared runtime type surface only; do not turn it into a junk drawer.
+- `src/types.ts` holds shared runtime types only; do not turn it into a junk drawer.
 
 Test layout:
 
@@ -110,7 +110,7 @@ When evaluating parent/child behavior, classify each outcome:
 
 - `duplicate` — parent and child did the same work.
 - `auxiliary` — child did work that did not advance the parent's goal.
-- `clean_yield` — child did the delegated work and the parent surfaced it.
+- `clean_yield` — child did the delegated work and the parent reported it.
 
 For guard or coordination changes, verify whether direct parent tools were blocked when expected, allowed when opt-out was enabled, and whether the behavior held for the full parent response rather than one internal continuation step.
 

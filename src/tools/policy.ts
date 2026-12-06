@@ -113,7 +113,7 @@ export interface SubagentToolsWarning {
  * and the parent never loads the child's extensions, so it cannot distinguish a
  * real typo from a legitimate custom tool that happens to be one edit from a
  * built-in (e.g. `hash` vs `bash`, `exit` vs `edit`). Blocking on fuzzy match
- * would reject valid custom tools, so callers must surface this as a warning,
+ * would reject valid custom tools, so callers must report this as a warning,
  * never prevent the launch.
  */
 export function getSubagentToolsWarning(tools?: string): SubagentToolsWarning | null {

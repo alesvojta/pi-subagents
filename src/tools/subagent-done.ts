@@ -275,7 +275,7 @@ export default function (pi: ExtensionAPI) {
 
 	// Every subagent child reports Pi shutdown through the session sidecar. This is
 	// the primary lifecycle signal; the Rex block's exit status is only a pane-death fallback.
-	// If the run ended on an unrecovered provider error, surface that instead of a
+	// If the run ended on an unrecovered provider error, report that instead of a
 	// phony "done" so the parent learns it was a failure, not a clean completion.
 	pi.on("session_shutdown", () => {
 		providerErrorRecovery.cancelPendingRecovery();

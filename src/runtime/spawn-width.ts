@@ -31,7 +31,7 @@ export function getSpawnWidthLimit(): number {
 }
 
 /**
- * Reserve all requested slots before an async launch begins. The caller must
+ * Reserve all requested slots before an async launch begins. The launcher must
  * release reservations for children that never become live owners.
  */
 export function tryAcquireSlots(count: number, limit: number | null): boolean {

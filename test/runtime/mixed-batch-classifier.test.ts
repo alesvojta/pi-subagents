@@ -165,7 +165,7 @@ describe("classifyAssistantMessageForMixedBatch", () => {
 
 		classifyAssistantMessageForMixedBatch(msg as never, loaderForAgent(null));
 
-		// Unknown agent: existing tool_call validation will surface the error.
+		// Unknown agent: existing tool_call validation will report the error.
 		// Classifier conservatively does not treat it as a launch.
 		assert.equal(isSubagentBatchBlocking(), false);
 	});

@@ -69,7 +69,7 @@ def expected_comparisons(n: int, pivots: int) -> int:
 def inspect_cache(cache_path):
     """(ok, detail) for the post-selection cache assertion. A cache that is
     missing, empty, or unparseable means the run silently lost its ring-pass
-    scores (upstream issue #14) — the caller must halt, not pick a winner."""
+    scores (upstream issue #14) — the calling code must halt, not pick a winner."""
     if os.path.isfile(cache_path):
         size = os.path.getsize(cache_path)
         if size > 0:
@@ -218,7 +218,7 @@ def build_mock_client(config: dict, force_flat: bool = False):
     # 0.5/0.5); `stripLogprobs` returns text score letters with NO logprob
     # distributions (the logprob-less proxy: text parsing alone would
     # fabricate confident 0/1 scores, which only the probe catches).
-    # `degradeForSelect` is a bridge-level flag (not read here): the caller
+    # `degradeForSelect` is a bridge-level flag (not read here): the bridge
     # constructs the mock with force_flat so the probe discriminates while
     # the tournament goes flat — a backend that degraded after preflight.
     flat_scores = bool(config.get("flatScores", False))
@@ -418,7 +418,7 @@ def run_probe(req: dict) -> None:
     else:
         # The backend-configured check must run BEFORE the client is built:
         # create_client itself raises MissingAPIKeyError for a keyless env,
-        # which would surface as a raw traceback instead of exit-credentials.
+        # which would show up as a raw traceback instead of exit-credentials.
         check_credentials(req)
         try:
             client = fgr.create_client()

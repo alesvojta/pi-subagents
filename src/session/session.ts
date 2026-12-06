@@ -145,7 +145,7 @@ function findLastAssistantOutput(entries: SessionEntry[]): SubagentOutput | null
 		const text = getTextContent(msg);
 		if (text) return { summary: text, summarySource: "subagent" };
 		// A tool-use assistant message is a boundary, not a final answer. Stop
-		// before stale assistant text and let the caller inspect the trailing tool
+		// before stale assistant text and let the calling code inspect the trailing tool
 		// result, which may be the intentional output of a terminating tool.
 		if (isToolUseStopReason(getStopReason(msg))) return null;
 

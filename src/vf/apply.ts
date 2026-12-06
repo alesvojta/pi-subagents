@@ -42,7 +42,7 @@ function git(
 /**
  * Apply the winner's snapshot commit onto the source worktree as an
  * immediate clean-base compare-and-swap. Throws ApplyError (with the source
- * reset to the base) on any failure; the caller records the failure and keeps
+ * reset to the base) on any failure; the calling code records the failure and keeps
  * the winner branch + worktrees for manual recovery.
  */
 export function applyWinnerToSource(options: {

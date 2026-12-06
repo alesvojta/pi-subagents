@@ -18,7 +18,7 @@ export interface LaunchRuntimeOverrides {
 
 /**
  * Remove the internal override fields from model-callable tool input. The
- * subagent tool schema does not advertise them, but a caller that smuggles
+ * subagent tool schema does not advertise them, but a tool call that smuggles
  * extra JSON properties through must not reach the privileged launch path.
  */
 export function stripInternalLaunchOverrides<T extends Partial<SubagentParamsInput>>(params: T): T {

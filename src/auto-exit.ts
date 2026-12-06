@@ -41,7 +41,7 @@ export function shouldDeferErrorForPiRecovery(message: unknown): boolean {
 
 /**
  * If the last assistant message ended with stopReason: "error", return its
- * error info so the parent can surface a clear failure. `recoveryKind` separates
+ * error info so the parent can report a clear failure. `recoveryKind` separates
  * bounded provider recovery from Pi-native context-overflow recovery. Provider
  * failures recover by default; clearly permanent quota, billing, auth, and
  * missing-model failures fail immediately.

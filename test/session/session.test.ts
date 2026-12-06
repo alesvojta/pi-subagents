@@ -163,7 +163,7 @@ describe("session.ts", () => {
 			assert.equal(findLastAssistantMessage(entries), "Real summary content.");
 		});
 
-		it("surfaces errorMessage when last assistant has stopReason=error and no text", () => {
+		it("reports errorMessage when last assistant has stopReason=error and no text", () => {
 			const earlierGood = {
 				type: "message",
 				message: {
@@ -197,7 +197,7 @@ describe("session.ts", () => {
 			assert.equal(findLastAssistantMessage([msg] as any[]), "Here is partial output.");
 		});
 
-		it("surfaces a generic error when stop=error has no errorMessage", () => {
+		it("reports a generic error when stop=error has no errorMessage", () => {
 			const earlierStatus = {
 				type: "message",
 				message: {

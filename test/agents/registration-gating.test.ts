@@ -77,7 +77,7 @@ describe("extension registration gating", () => {
 		}
 	});
 
-	it("registers the full subagent surface when an agent definition exists", () => {
+	it("registers the full subagent tool set when an agent definition exists", () => {
 		const dir = createTestDir();
 		const configDir = join(dir, "agent-root");
 		writeGlobalAgent(configDir, "name: worker\ndescription: Worker for gating tests");
