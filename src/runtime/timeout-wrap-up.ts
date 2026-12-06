@@ -166,7 +166,7 @@ export async function restartSubagentForTimeoutWrapUp(
 		return;
 	}
 
-	assertInteractiveChildInRex(running.agent ?? running.name);
+	assertInteractiveChildInRex(running.agent ?? running.name, "wrap-up");
 	resolveRuntimeExecutable();
 	getPiInvocation([]);
 	const metadata = running.launchMetadata!;

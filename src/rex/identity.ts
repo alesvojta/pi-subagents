@@ -122,16 +122,28 @@ export function requireInsideRex(): void {
 	}
 }
 
-/**
- * Interactive children open a Rex pane, so they need a parent running in Rex.
- * There is no silent switch to a background run: launch, resume, and timeout
- * wrap-up all fail with the same error outside Rex.
- */
-export function assertInteractiveChildInRex(agent: string, inRex: boolean = isInsideRex()): void {
-	if (inRex) return;
-	throw new Error(
+const OUTSIDE_REX_ERRORS = {
+	launch: (agent: string) =>
 		`Interactive child "${agent}" needs Pi running inside Rex. Start Pi in a Rex block, or set "mode: background" for this agent.`,
-	);
+	// The saved launch fixes the mode, so advice about "mode: background" cannot help a resume or a wrap-up.
+	resume: (agent: string) =>
+		`Interactive child "${agent}" runs in its own Rex block, so it can only be resumed from Pi running inside Rex.`,
+	"wrap-up": (agent: string) =>
+		`Interactive child "${agent}" runs in its own Rex block, so its wrap-up turn needs Pi running inside Rex.`,
+};
+
+/**
+ * Interactive children open a Rex block, so they need a parent running in Rex.
+ * There is no silent switch to a background run: launch, resume, and timeout
+ * wrap-up all fail outside Rex, each with its own error.
+ */
+export function assertInteractiveChildInRex(
+	agent: string,
+	action: keyof typeof OUTSIDE_REX_ERRORS,
+	inRex: boolean = isInsideRex(),
+): void {
+	if (inRex) return;
+	throw new Error(OUTSIDE_REX_ERRORS[action](agent));
 }
 
 /**

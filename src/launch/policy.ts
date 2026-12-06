@@ -57,7 +57,7 @@ export function shouldUseBackgroundLaunch(
 	hasUI: boolean,
 ): boolean {
 	if (agentDefs?.llmAsVerifier === true || (params.background ?? agentDefs?.mode === "background") || !hasUI) return true;
-	assertInteractiveChildInRex(params.agent ?? "subagent");
+	assertInteractiveChildInRex(params.agent ?? "subagent", "launch");
 	return false;
 }
 

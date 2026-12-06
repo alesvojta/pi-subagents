@@ -155,7 +155,7 @@ describe("Rex interactive launch integration", () => {
 		const before = readFileSync(first.sessionFile, "utf8");
 		const splits = f.calls().filter((call) => call[1] === "split").length;
 		delete process.env.REX_BLOCK;delete process.env.REX_SESSION;
-		const outsideRex = /^Error: Interactive child "rex-worker" needs Pi running inside Rex\. Start Pi in a Rex block, or set "mode: background" for this agent\.$/;
+		const outsideRex = /^Error: Interactive child "rex-worker" runs in its own Rex block, so it can only be resumed from Pi running inside Rex\.$/;
 		await assert.rejects(resumeSubagentSession({ sessionFile: first.sessionFile }, { ...resumeRuntime(), isInsideRex: () => false }), outsideRex);
 		await assert.rejects(resumeSubagentSession({ sessionFile: first.sessionFile, agent: "rex-worker" }, { ...resumeRuntime(), isInsideRex: () => false }), outsideRex);
 		assert.equal(readFileSync(first.sessionFile, "utf8"), before);

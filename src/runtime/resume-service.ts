@@ -283,7 +283,7 @@ async function resumeSubagentSessionWithoutWidth(
 	const displayName = input.name ?? name;
 
 	if (metadata.mode === "interactive") {
-		assertInteractiveChildInRex(input.agent ?? targetAgent ?? name, runtime.isInsideRex());
+		assertInteractiveChildInRex(input.agent ?? targetAgent ?? name, "resume", runtime.isInsideRex());
 	}
 
 	// Guard: reject duplicate resume of the same session file
