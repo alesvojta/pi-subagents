@@ -60,7 +60,7 @@ const titleBody = (title: string) => title.replace(/^(?:\[[^\]]+\]\s*)+/, "").tr
 /** Optional title tool changes only its launch-owned label, preserving manual edits and existing tags. */
 export function renameRexChild(title: string): boolean {
 	const own = requireOwnRexBlock();
-	if (!process.env.PI_SUBAGENT_NAME || process.env.PI_SUBAGENT_SURFACE !== own.blockId) return false;
+	if (!process.env.PI_SUBAGENT_NAME || process.env.PI_SUBAGENT_BLOCK !== own.blockId) return false;
 	const current = inspectRexBlock(own).label ?? "";
 	const key = `${own.sessionId}:${own.blockId}`;
 	const expected = managedChildTitles.get(key) ?? process.env.PI_SUBAGENT_INITIAL_TITLE;

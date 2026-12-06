@@ -17,7 +17,7 @@ describe("Rex optional title result", () => {
 			assert.ok(!f.calls().some((args) => args.includes("rename")));
 			process.env.REX_BLOCK = REX_CHILD;
 			process.env.PI_SUBAGENT_NAME = "title-child";
-			process.env.PI_SUBAGENT_SURFACE = REX_CHILD;
+			process.env.PI_SUBAGENT_BLOCK = REX_CHILD;
 			process.env.PI_SUBAGENT_INITIAL_TITLE = "[worker] Title launch";
 			f.setState({ label: "[s] [worker] Title launch" });
 			result = await tool.execute("test", { title: "First task" });

@@ -73,7 +73,7 @@ describe("Rex interactive launch integration", () => {
 			const capsule = JSON.parse(readFileSync(path, "utf8"));
 			assert.deepEqual(capsule.parentBlock, { sessionId: REX_SESSION, blockId: REX_PARENT });
 			assert.equal(capsule.cwd, f.childCwd);
-			assert.equal(capsule.overrides.PI_SUBAGENT_SURFACE, undefined);
+			assert.equal(capsule.overrides.PI_SUBAGENT_BLOCK, undefined);
 			assert.equal(capsule.overrides.PI_SUBAGENT_AGENT, "rex-worker");
 			assert.equal(capsule.overrides.PI_SUBAGENT_INITIAL_TITLE, running.launchMetadata?.sessionTitle);
 			assert.ok(capsule.args.includes("--approve"));
@@ -341,12 +341,12 @@ describe("Rex interactive launch integration", () => {
 		const f = useFakeRex();
 		const output = join(f.dir, "child-output.json");
 		const script = join(f.dir, "child.mjs");
-		writeFileSync(script, `import fs from 'node:fs'; fs.writeFileSync(${JSON.stringify(output)}, JSON.stringify({cwd:process.cwd(), args:process.argv.slice(2), block:process.env.REX_BLOCK, session:process.env.REX_SESSION, blockEnv:process.env.PI_SUBAGENT_SURFACE, tmux:process.env.TMUX, value:process.env.TEST_VALUE}));`);
+		writeFileSync(script, `import fs from 'node:fs'; fs.writeFileSync(${JSON.stringify(output)}, JSON.stringify({cwd:process.cwd(), args:process.argv.slice(2), block:process.env.REX_BLOCK, session:process.env.REX_SESSION, blockEnv:process.env.PI_SUBAGENT_BLOCK, tmux:process.env.TMUX, value:process.env.TEST_VALUE}));`);
 		const previous = process.env.PI_SUBAGENT_PI_COMMAND;
 		process.env.PI_SUBAGENT_PI_COMMAND = `${process.execPath} ${script}`;
 		try {
 			const launch = writeLaunchCapsule({ cwd: f.dir, piArgs: ["quoted ' value", "$(not shell)"],
-				envOverrides: { TEST_VALUE: "value with spaces", REX_BLOCK: REX_PARENT, TMUX: "outer", PI_SUBAGENT_SURFACE: REX_PARENT },
+				envOverrides: { TEST_VALUE: "value with spaces", REX_BLOCK: REX_PARENT, TMUX: "outer", PI_SUBAGENT_BLOCK: REX_PARENT },
 				parentBlock: { sessionId: REX_SESSION, blockId: REX_PARENT } });
 			const result = spawnSync(launch.argv[0], launch.argv.slice(1), { encoding: "utf8", env: { PATH: f.dir, REX_SESSION, REX_BLOCK: REX_CHILD } });
 			assert.equal(result.status, 0, result.stderr);

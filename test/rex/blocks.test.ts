@@ -47,9 +47,14 @@ describe("Rex blocks", () => {
 		renameRexChild("Do not change manual parent title");
 		assert.deepEqual(mutations(f.calls()), []);
 		process.env.PI_SUBAGENT_NAME = "test-child";
-		process.env.PI_SUBAGENT_SURFACE = REX_PARENT;
 		process.env.PI_SUBAGENT_INITIAL_TITLE = "[worker] Initial task";
 		f.setState({ label: "[s] [worker] Initial task" });
+		// The old PI_SUBAGENT_SURFACE name is not read: without PI_SUBAGENT_BLOCK the block is not identified.
+		process.env.PI_SUBAGENT_SURFACE = REX_PARENT;
+		renameRexChild("Child task");
+		assert.deepEqual(mutations(f.calls()), []);
+		delete process.env.PI_SUBAGENT_SURFACE;
+		process.env.PI_SUBAGENT_BLOCK = REX_PARENT;
 		renameRexChild("Child task");
 		assert.deepEqual(mutations(f.calls()), [["--autostart=false", "block", "rename", "-s", REX_SESSION,
 			"--", REX_PARENT, "[s] [worker] Child task"]]);

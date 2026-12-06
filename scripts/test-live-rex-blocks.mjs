@@ -100,10 +100,10 @@ try {
   // Exercise private capsule argv and actual child identity hydration without a model.
   const childScript = join(root, "child-probe.mjs");
   const resultFile = join(root, "identity.json");
-  writeFileSync(childScript, `import fs from 'node:fs';fs.writeFileSync(process.env.PI_TEST_PROBE_FILE,JSON.stringify({cwd:process.cwd(),session:process.env.REX_SESSION,block:process.env.REX_BLOCK,blockEnv:process.env.PI_SUBAGENT_SURFACE,args:process.argv.slice(2)}));process.exit(0);`);
+  writeFileSync(childScript, `import fs from 'node:fs';fs.writeFileSync(process.env.PI_TEST_PROBE_FILE,JSON.stringify({cwd:process.cwd(),session:process.env.REX_SESSION,block:process.env.REX_BLOCK,blockEnv:process.env.PI_SUBAGENT_BLOCK,args:process.argv.slice(2)}));process.exit(0);`);
   process.env.PI_SUBAGENT_PI_COMMAND = `'${process.execPath.replaceAll("'", "'\\''")}' '${childScript.replaceAll("'", "'\\''")}'`;
   const launch = writeLaunchCapsule({ cwd: root, piArgs: ["quotes ' and --literal"],
-    envOverrides: { PI_TEST_PROBE_FILE: resultFile, PI_SUBAGENT_SURFACE: anchor }, parentBlock: parent });
+    envOverrides: { PI_TEST_PROBE_FILE: resultFile, PI_SUBAGENT_BLOCK: anchor }, parentBlock: parent });
   try {
     const block = create(launch.argv, "Capsule child");
     assert.equal(await waitForBlockExit(children.get(block), new AbortController().signal), 0);
@@ -167,7 +167,7 @@ try {
   const named = create([process.execPath, "-e", "setInterval(()=>{},1000)"], "[s] [worker] Launch task");
   process.env.REX_BLOCK = named;
   process.env.PI_SUBAGENT_NAME = "smoke-worker";
-  process.env.PI_SUBAGENT_SURFACE = named;
+  process.env.PI_SUBAGENT_BLOCK = named;
   process.env.PI_SUBAGENT_INITIAL_TITLE = "[worker] Launch task";
   renameRexChild("Next task");
   assert.equal(json("block", "inspect", "-s", session, named, "--json").block.label, "[s] [worker] Next task");
@@ -188,7 +188,7 @@ try {
     else process.env.PI_SUBAGENT_ENABLE_SET_TAB_TITLE = previousTitleOptIn;
   }
   process.env.REX_BLOCK = anchor;
-  for (const key of ["PI_SUBAGENT_NAME", "PI_SUBAGENT_SURFACE", "PI_SUBAGENT_INITIAL_TITLE"]) delete process.env[key];
+  for (const key of ["PI_SUBAGENT_NAME", "PI_SUBAGENT_BLOCK", "PI_SUBAGENT_INITIAL_TITLE"]) delete process.env[key];
   close(named);
   console.log("PASS: child title preserves model/agent tags and manual edits");
 

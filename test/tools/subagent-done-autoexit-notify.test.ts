@@ -44,11 +44,11 @@ function buildAutoExitHarness(opts: { interactive?: boolean } = {}): Harness {
 	writeFileSync(sessionFile, "");
 	const originalSession = process.env.PI_SUBAGENT_SESSION;
 	const originalAutoExit = process.env.PI_SUBAGENT_AUTO_EXIT;
-	const originalBlockEnv = process.env.PI_SUBAGENT_SURFACE;
+	const originalBlockEnv = process.env.PI_SUBAGENT_BLOCK;
 	process.env.PI_SUBAGENT_SESSION = sessionFile;
 	process.env.PI_SUBAGENT_AUTO_EXIT = "1";
-	if (opts.interactive) process.env.PI_SUBAGENT_SURFACE = "pane:test";
-	else delete process.env.PI_SUBAGENT_SURFACE;
+	if (opts.interactive) process.env.PI_SUBAGENT_BLOCK = "pane:test";
+	else delete process.env.PI_SUBAGENT_BLOCK;
 
 	const notifies: { msg: string; tone?: string }[] = [];
 	const statusSets: { key: string; msg?: string }[] = [];
@@ -108,8 +108,8 @@ function buildAutoExitHarness(opts: { interactive?: boolean } = {}): Harness {
 			else process.env.PI_SUBAGENT_SESSION = originalSession;
 			if (originalAutoExit == null) delete process.env.PI_SUBAGENT_AUTO_EXIT;
 			else process.env.PI_SUBAGENT_AUTO_EXIT = originalAutoExit;
-			if (originalBlockEnv == null) delete process.env.PI_SUBAGENT_SURFACE;
-			else process.env.PI_SUBAGENT_SURFACE = originalBlockEnv;
+			if (originalBlockEnv == null) delete process.env.PI_SUBAGENT_BLOCK;
+			else process.env.PI_SUBAGENT_BLOCK = originalBlockEnv;
 			rmSync(dir, { recursive: true, force: true });
 		},
 	};

@@ -14,7 +14,7 @@ export function isSubagentChildEnvironment(
 		"PI_SUBAGENT_PARENT_SESSION_FILE",
 		"PI_SUBAGENT_NAME",
 		"PI_SUBAGENT_SESSION",
-		"PI_SUBAGENT_SURFACE",
+		"PI_SUBAGENT_BLOCK",
 	].some((key) => isNonEmpty(env[key]));
 }
 

@@ -39,7 +39,7 @@ export const ISOLATED_SUBAGENT_ENV_KEYS = [
 	"PI_SUBAGENT_PARENT_SESSION_FILE",
 	"PI_SUBAGENT_NAME",
 	"PI_SUBAGENT_SESSION",
-	"PI_SUBAGENT_SURFACE",
+	"PI_SUBAGENT_BLOCK",
 ] as const;
 
 export function clearIsolatedSubagentEnv(): void {

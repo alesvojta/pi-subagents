@@ -35,8 +35,8 @@ describe("subagent-done.ts", () => {
 
 			process.env.PI_SUBAGENT_SESSION = sessionFile;
 			process.env.PI_SUBAGENT_AUTO_EXIT = "1";
-			if (options.interactive ?? true) process.env.PI_SUBAGENT_SURFACE = "fake-pane";
-			else delete process.env.PI_SUBAGENT_SURFACE;
+			if (options.interactive ?? true) process.env.PI_SUBAGENT_BLOCK = "fake-pane";
+			else delete process.env.PI_SUBAGENT_BLOCK;
 			process.env.PI_SUBAGENT_PROVIDER_RECOVERY_DELAYS_MS = "10,20,30";
 
 			subagentDoneExtension({
@@ -98,7 +98,7 @@ describe("subagent-done.ts", () => {
 			resetSubagentStateForTest();
 			delete process.env.PI_SUBAGENT_SESSION;
 			delete process.env.PI_SUBAGENT_AUTO_EXIT;
-			delete process.env.PI_SUBAGENT_SURFACE;
+			delete process.env.PI_SUBAGENT_BLOCK;
 			delete process.env.PI_SUBAGENT_PROVIDER_RECOVERY_DELAYS_MS;
 			rmSync(dir, { recursive: true, force: true });
 		}

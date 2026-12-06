@@ -130,7 +130,7 @@ if (typeof parentSock === "string" && parentSock.split("/").pop() === parentPane
 	else delete env.SSH_AUTH_SOCK;
 }
 env.REX_BLOCK = block;
-env.PI_SUBAGENT_SURFACE = block;
+env.PI_SUBAGENT_BLOCK = block;
 
 // Pi reports its own Rex program status (OSC 7501) while it runs, but a crash or
 // a timeout kill ends it before it can report the failure. This launcher is the

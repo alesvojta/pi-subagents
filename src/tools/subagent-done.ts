@@ -103,7 +103,7 @@ export default function (pi: ExtensionAPI) {
 		? typebox.Type.Object({})
 		: { type: "object", properties: {}, additionalProperties: false };
 	const autoExit = process.env.PI_SUBAGENT_AUTO_EXIT === "1";
-	const isInteractive = !!process.env.PI_SUBAGENT_SURFACE;
+	const isInteractive = !!process.env.PI_SUBAGENT_BLOCK;
 	const denied: string[] = getDeniedToolNames(autoExit);
 	let outputTokens = 0;
 	let finalContextUsage: FinalContextSnapshot | undefined;
