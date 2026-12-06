@@ -1,5 +1,6 @@
 import { appendFileSync, chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { type OwnedBlock, ownedBlock } from "../../src/rex/identity.ts";
 import { createTestDir } from "./fixtures.ts";
 
 export const REX_SESSION = "session:11111111-1111-4111-8111-111111111111";
@@ -10,6 +11,11 @@ export const REX_SECOND_CHILD = "block:33333333-3333-4333-8333-000000000001";
 export const REX_WINDOW = "window:44444444-4444-4444-8444-444444444444";
 /** A second session that `rex window move --to` can carry a child's window into. */
 export const REX_OTHER_SESSION = "session:55555555-5555-4555-8555-555555555555";
+
+/** A child block the fake parent (`REX_PARENT` in `REX_SESSION`) owns. */
+export function ownedChild(blockId: string = REX_CHILD): OwnedBlock {
+	return ownedBlock({ sessionId: REX_SESSION, blockId: REX_PARENT }, blockId);
+}
 
 /** Fake CLI is the only executable on PATH. No test can contact a live Rex server. */
 export function useFakeRex() {

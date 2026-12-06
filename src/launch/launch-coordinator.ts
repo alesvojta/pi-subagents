@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { isInsideRex, requireRexCaller } from "../rex/identity.ts";
+import { isInsideRex, requireOwnRexBlock } from "../rex/identity.ts";
 import { resolveRexPlacementPolicy } from "../rex/placement.ts";
 import { ChildSessionStorage } from "../session/child-session-storage.ts";
 import { getEntryCount } from "../session/session.ts";
@@ -88,7 +88,7 @@ export async function coordinateSubagentLaunch(
 		systemPrompt?.text ?? (prepared.identityInSystemPrompt ? prepared.identity : options.systemPrompt),
 		rexPlacementPolicy ? { rexPlacementPolicy } : undefined,
 	);
-	if (interactiveInRex) launchMetadata.rexSessionId = requireRexCaller().sessionId;
+	if (interactiveInRex) launchMetadata.rexSessionId = requireOwnRexBlock().sessionId;
 	const storage = new ChildSessionStorage(prepared.subagentSessionFile);
 	// Standalone Rex sessions still need their owning Rex session recorded before a later resume.
 	if (existsSync(prepared.subagentSessionFile) || interactiveInRex) {

@@ -6,24 +6,24 @@ export const BLOCK = new RegExp(`^block:${UUID}$`, "i");
 export const WINDOW = new RegExp(`^window:${UUID}$`, "i");
 export const OPTIONS = { encoding: "utf8" as const, timeout: 15_000, maxBuffer: 16 * 1024 * 1024 };
 
-export interface RexTarget {
+export interface RexBlock {
 	sessionId: string;
 	blockId: string;
 }
 
-/** Captured at creation, never reconstructed from a focused block or a later caller. */
-export interface RexChildTarget extends RexTarget {
+/** A child or job block, captured at creation, never reconstructed from a focused block or a later parent. */
+export interface OwnedBlock extends RexBlock {
 	parentBlockId: string;
 }
 
-export function rexChildTarget(parent: RexTarget, blockId: string): RexChildTarget {
+export function ownedBlock(parent: RexBlock, blockId: string): OwnedBlock {
 	if (!SESSION.test(parent.sessionId) || !BLOCK.test(parent.blockId) || !BLOCK.test(blockId) || blockId === parent.blockId) {
 		throw new Error("Invalid Rex child ownership");
 	}
 	return { sessionId: parent.sessionId, blockId, parentBlockId: parent.blockId };
 }
 
-/** The caller's session is resolved once per process; moving the parent's own window is not followed. */
+/** The parent's own session is resolved once per process; moving the parent's own window is not followed. */
 const blockSessions = new Map<string, string>();
 
 /** The session that holds a block now; Rex accepts a full block ID wherever a session goes. */
@@ -49,7 +49,7 @@ function rexBlockSession(blockId: string): string | null {
  * `rex window move --to` carries a child's window, still running, into another session. The block ID
  * is the one this parent created, so the child is followed there rather than reported gone.
  */
-export function followRexBlock<T extends RexTarget>(target: T): T {
+export function followRexBlock<T extends RexBlock>(target: T): T {
 	try {
 		inspectRexBlock(target, true);
 		return target;
@@ -66,7 +66,7 @@ export function followRexBlock<T extends RexTarget>(target: T): T {
  * Rex terminals set only REX_BLOCK; the session is looked up from the block.
  * An explicit REX_SESSION is still honored, but must name the block's own session.
  */
-export function rexCaller(env: NodeJS.ProcessEnv = process.env): RexTarget | null {
+export function ownRexBlock(env: NodeJS.ProcessEnv = process.env): RexBlock | null {
 	const blockId = env.REX_BLOCK ?? "";
 	const explicit = env.REX_SESSION;
 	if (!BLOCK.test(blockId) || (explicit !== undefined && !SESSION.test(explicit))) return null;
@@ -75,17 +75,17 @@ export function rexCaller(env: NodeJS.ProcessEnv = process.env): RexTarget | nul
 	return { sessionId, blockId };
 }
 
-export function scopedArgs(target: RexTarget, args: string[]): string[] {
+export function scopedArgs(target: RexBlock, args: string[]): string[] {
 	if (!SESSION.test(target.sessionId) || !BLOCK.test(target.blockId)) throw new Error("Invalid Rex session/block identity");
 	return ["--autostart=false", ...args, "-s", target.sessionId];
 }
 
-function json(target: RexTarget, args: string[], options: typeof OPTIONS & { stdio?: "pipe" } = OPTIONS): any {
+function json(target: RexBlock, args: string[], options: typeof OPTIONS & { stdio?: "pipe" } = OPTIONS): any {
 	return JSON.parse(execFileSync("rex", scopedArgs(target, args), options));
 }
 
 /** `quiet` keeps Rex's error text off the terminal when a failure is an expected answer. */
-export function inspectRexBlock(target: RexTarget, quiet = false): { block_id: string; window_id: string; label?: string } {
+export function inspectRexBlock(target: RexBlock, quiet = false): { block_id: string; window_id: string; label?: string } {
 	const value = json(target, ["block", "inspect", target.blockId, "--json"], quiet ? { ...OPTIONS, stdio: "pipe" } : OPTIONS);
 	if (value?.session_id !== target.sessionId || value?.block?.block_id !== target.blockId ||
 		!WINDOW.test(value?.block?.window_id ?? "")) {
@@ -94,8 +94,8 @@ export function inspectRexBlock(target: RexTarget, quiet = false): { block_id: s
 	return value.block;
 }
 
-export function requireRexCaller(): RexTarget {
-	const target = rexCaller();
+export function requireOwnRexBlock(): RexBlock {
+	const target = ownRexBlock();
 	if (!target) throw new Error("Rex requires a REX_BLOCK that Rex can resolve to its session; no backend fallback is allowed");
 	inspectRexBlock(target);
 	return target;
@@ -107,7 +107,7 @@ export function requireRexCaller(): RexTarget {
  */
 export function isInsideRex(): boolean {
 	try {
-		requireRexCaller();
+		requireOwnRexBlock();
 		return true;
 	} catch {
 		return false;
@@ -118,7 +118,7 @@ export const REX_SETUP_HINT = "Start pi inside a Rex terminal (it sets REX_BLOCK
 
 export function requireInsideRex(): void {
 	if (!isInsideRex()) {
-		throw new Error(`Pi is not running inside Rex, or its Rex caller identity is incomplete or stale. No backend fallback is allowed. ${REX_SETUP_HINT}`);
+		throw new Error(`Pi is not running inside Rex, or its own Rex block identity is incomplete or stale. No backend fallback is allowed. ${REX_SETUP_HINT}`);
 	}
 }
 
@@ -134,17 +134,13 @@ export function assertInteractiveChildInRex(agent: string, inRex: boolean = isIn
 	);
 }
 
-export function childTarget(surface: string, owned?: RexChildTarget): RexTarget {
-	let target: RexTarget;
-	if (owned) {
-		// Saved ownership allows cleanup after the parent has gone. Validate the child, not the parent.
-		rexChildTarget({ sessionId: owned.sessionId, blockId: owned.parentBlockId }, owned.blockId);
-		if (surface !== owned.blockId) throw new Error("Rex child surface does not match saved ownership");
-		target = owned;
-	} else {
-		const caller = requireRexCaller();
-		if (surface === caller.blockId) throw new Error("Refusing to control the Rex caller's own block as a child");
-		target = { sessionId: caller.sessionId, blockId: surface };
-	}
-	return followRexBlock(target);
+/**
+ * Validate saved ownership and follow a block that moved to another session. Saved ownership allows
+ * cleanup after the parent has gone, so the child is validated, not the parent. A block that is this
+ * process's own REX_BLOCK is never controlled as a child.
+ */
+export function followOwnedBlock(owned: OwnedBlock): OwnedBlock {
+	ownedBlock({ sessionId: owned.sessionId, blockId: owned.parentBlockId }, owned.blockId);
+	if (owned.blockId === process.env.REX_BLOCK) throw new Error("Refusing to control the Rex parent's own block as a child");
+	return followRexBlock(owned);
 }

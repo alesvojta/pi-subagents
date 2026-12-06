@@ -65,8 +65,7 @@ describe("Rex interactive launch integration", () => {
 	it("launches with shared capsule, agent cwd and version 2 metadata; no shell staging", async () => {
 		const f = launchFixture();
 		const running = await launchInteractiveSubagent(params, f.ctx, runtime);
-		assert.equal(running.surface, REX_CHILD);
-		assert.deepEqual(running.rexTarget, { sessionId: REX_SESSION, blockId: REX_CHILD, parentBlockId: REX_PARENT });
+		assert.deepEqual(running.block, { sessionId: REX_SESSION, blockId: REX_CHILD, parentBlockId: REX_PARENT });
 		assert.equal(readSubagentLaunchMetadataForTest(running.sessionFile)?.rexSessionId, REX_SESSION);
 		assert.equal(running.launchMetadata?.version, 2);
 		assertVersion2LaunchMetadata(running.sessionFile);
@@ -92,8 +91,7 @@ describe("Rex interactive launch integration", () => {
 		disposeEnvCapsule(capsuleFrom(f.calls()).path);
 		const resumed = await resumeSubagentSession({ sessionFile: first.sessionFile, task: "Continue." }, resumeRuntime());
 		assert.equal(typeof resumed.disposeLaunchCapsule, "function");
-		assert.equal(resumed.surface, REX_SECOND_CHILD);
-		assert.deepEqual(resumed.rexTarget, { sessionId: REX_SESSION, blockId: REX_SECOND_CHILD, parentBlockId: REX_PARENT });
+		assert.deepEqual(resumed.block, { sessionId: REX_SESSION, blockId: REX_SECOND_CHILD, parentBlockId: REX_PARENT });
 		const capsule = capsuleFrom(f.calls());
 		try {
 			const data = JSON.parse(readFileSync(capsule.path, "utf8"));
@@ -115,7 +113,7 @@ describe("Rex interactive launch integration", () => {
 		const window = f.calls().find((call) => call[1] === "window");
 		assert.ok(window);
 		disposeEnvCapsule(window[window.indexOf("--") + 3]);
-		assert.equal(running.surface, REX_CHILD);
+		assert.equal(running.block?.blockId, REX_CHILD);
 		assert.ok(!f.calls().some((call) => call[1] === "split"));
 		assert.equal(readSubagentLaunchMetadataForTest(running.sessionFile)?.rexPlacementPolicy, "tab");
 	});
@@ -132,7 +130,7 @@ describe("Rex interactive launch integration", () => {
 		assert.equal(saved?.rexSessionId, REX_SESSION);
 		assert.equal(JSON.parse(readFileSync(first.sessionFile, "utf8").split("\n")[0]).parentSession, undefined);
 		const resumed = await resumeSubagentSession({ sessionFile: first.sessionFile, task: "Continue." }, resumeRuntime());
-		assert.equal(resumed.rexTarget?.sessionId, REX_SESSION);
+		assert.equal(resumed.block?.sessionId, REX_SESSION);
 		disposeEnvCapsule(capsuleFrom(f.calls()).path);
 		delete process.env.REX_SESSION;delete process.env.REX_BLOCK;
 		await assert.rejects(resumeSubagentSession({ sessionFile: first.sessionFile }, resumeRuntime()), /Pi is not running inside Rex/);
@@ -202,7 +200,7 @@ describe("Rex interactive launch integration", () => {
 		f.setState({ parentGone: true });
 		delete process.env.REX_SESSION;delete process.env.REX_BLOCK;
 		await stopRunningSubagent(running);
-		assert.equal(running.surface, undefined);
+		assert.equal(running.block, undefined);
 		assert.equal(existsSync(capsule), false);
 		assert.equal(running.disposeLaunchCapsule, undefined);
 		assert.ok(f.calls().some((args) => args[1] === "block" && args[2] === "close" && args[3] === REX_CHILD));
@@ -218,7 +216,7 @@ describe("Rex interactive launch integration", () => {
 		assert.equal(typeof running.disposeLaunchCapsule, "function");
 		const capsule = capsuleFrom(f.calls());
 		try {
-			assert.deepEqual(running.rexTarget, { sessionId: REX_SESSION, blockId: REX_SECOND_CHILD, parentBlockId: REX_PARENT });
+			assert.deepEqual(running.block, { sessionId: REX_SESSION, blockId: REX_SECOND_CHILD, parentBlockId: REX_PARENT });
 			const data = JSON.parse(readFileSync(capsule.path, "utf8"));
 			assert.equal(data.overrides.PI_SUBAGENT_INITIAL_TITLE, running.launchMetadata?.sessionTitle);
 			assert.equal(data.overrides.PI_SUBAGENT_TIMEOUT_WRAP_UP, "1");
@@ -232,7 +230,7 @@ describe("Rex interactive launch integration", () => {
 		const capsule = capsuleFrom(f.calls()).path;
 		const result = await watchSubagent(running, {
 			cleanupNoSessionSessionFile: () => {},
-			closeRunningSurface: stopRunningSubagent,
+			closeRunningBlock: stopRunningSubagent,
 			waitForChildExit: async () => ({ reason: "exited", exitCode: 127 }),
 		}, new AbortController().signal);
 		assert.equal(result.exitCode, 127);
@@ -250,7 +248,7 @@ describe("Rex interactive launch integration", () => {
 			running.startTime = Date.now();running.timeoutBudget = { timeoutSeconds: 1 };
 			f.setState(state);
 			const result = await watchSubagent(running, {
-				cleanupNoSessionSessionFile: () => {}, closeRunningSurface: stopRunningSubagent,
+				cleanupNoSessionSessionFile: () => {}, closeRunningBlock: stopRunningSubagent,
 				waitForChildExit: async () => ({ reason: "exited", exitCode: 127 }),
 			}, new AbortController().signal);
 			assert.equal(result.exitCode, 127);
@@ -266,7 +264,7 @@ describe("Rex interactive launch integration", () => {
 			type: "message", id: "own-report", message: { role: "assistant", content: [{ type: "text", text: "Model could not finish this task." }] },
 		}) + "\n");
 		const result = await watchSubagent(running, {
-			cleanupNoSessionSessionFile: () => {}, closeRunningSurface: stopRunningSubagent,
+			cleanupNoSessionSessionFile: () => {}, closeRunningBlock: stopRunningSubagent,
 			waitForChildExit: async () => ({ reason: "exited", exitCode: 1 }),
 		}, new AbortController().signal);
 		assert.equal(result.exitCode, 1);
@@ -283,7 +281,7 @@ describe("Rex interactive launch integration", () => {
 			const controller = new AbortController();if (abort) controller.abort();
 			await watchSubagent(running, {
 				cleanupNoSessionSessionFile: () => {},
-				closeRunningSurface: async () => { throw new Error("close unavailable"); },
+				closeRunningBlock: async () => { throw new Error("close unavailable"); },
 				waitForChildExit: async () => { throw new Error("wait unavailable"); },
 			}, controller.signal);
 			assert.equal(existsSync(capsule), false);
@@ -301,7 +299,7 @@ describe("Rex interactive launch integration", () => {
 			await shutdownSubagentsForParentExit({
 				runningSubagents: new Map([[running.id, running]]), completedSubagentResults: new Map(),
 				parentCloseEscalationMs: 10, updateWidget: () => {},
-				closeRunningSurface: async () => { closed++;throw new Error("close failed"); },
+				closeRunningBlock: async () => { closed++;throw new Error("close failed"); },
 			});
 			assert.equal(existsSync(capsule), policy === "continue");
 			assert.equal(closed, policy === "continue" ? 0 : 1);
@@ -344,7 +342,7 @@ describe("Rex interactive launch integration", () => {
 		const f = useFakeRex();
 		const output = join(f.dir, "child-output.json");
 		const script = join(f.dir, "child.mjs");
-		writeFileSync(script, `import fs from 'node:fs'; fs.writeFileSync(${JSON.stringify(output)}, JSON.stringify({cwd:process.cwd(), args:process.argv.slice(2), block:process.env.REX_BLOCK, session:process.env.REX_SESSION, surface:process.env.PI_SUBAGENT_SURFACE, tmux:process.env.TMUX, value:process.env.TEST_VALUE}));`);
+		writeFileSync(script, `import fs from 'node:fs'; fs.writeFileSync(${JSON.stringify(output)}, JSON.stringify({cwd:process.cwd(), args:process.argv.slice(2), block:process.env.REX_BLOCK, session:process.env.REX_SESSION, blockEnv:process.env.PI_SUBAGENT_SURFACE, tmux:process.env.TMUX, value:process.env.TEST_VALUE}));`);
 		const previous = process.env.PI_SUBAGENT_PI_COMMAND;
 		process.env.PI_SUBAGENT_PI_COMMAND = `${process.execPath} ${script}`;
 		try {
@@ -354,7 +352,7 @@ describe("Rex interactive launch integration", () => {
 			const result = spawnSync(launch.argv[0], launch.argv.slice(1), { encoding: "utf8", env: { PATH: f.dir, REX_SESSION, REX_BLOCK: REX_CHILD } });
 			assert.equal(result.status, 0, result.stderr);
 			assert.deepEqual(JSON.parse(readFileSync(output, "utf8")), { cwd: realpathSync(f.dir), args: ["quoted ' value", "$(not shell)"],
-				block: REX_CHILD, session: REX_SESSION, surface: REX_CHILD, value: "value with spaces" });
+				block: REX_CHILD, session: REX_SESSION, blockEnv: REX_CHILD, value: "value with spaces" });
 			assert.equal(existsSync(launch.capsulePath), false);
 		} finally {
 			if (previous === undefined) delete process.env.PI_SUBAGENT_PI_COMMAND; else process.env.PI_SUBAGENT_PI_COMMAND = previous;

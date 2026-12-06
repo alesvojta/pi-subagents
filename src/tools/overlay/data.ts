@@ -216,7 +216,7 @@ function buildRuntimeSection(isRunning: boolean, r: RunningSubagent | CompletedS
 
 	if (running.activity) fields.push({ label: "activity", value: running.activity });
 	if (running.sessionFile) fields.push({ label: "session", value: running.sessionFile });
-	if (running.surface) fields.push({ label: "pane", value: running.surface });
+	if (running.block) fields.push({ label: "pane", value: running.block.blockId });
 	if (running.childProcess?.pid) fields.push({ label: "PID", value: `${running.childProcess.pid}` });
 
 	return { title: "Runtime", fields };
@@ -452,7 +452,7 @@ export function buildRunningItems(ctx: OverlayContext): OverlayItem[] {
 			canFocus: canFocusSubagent(a),
 			sessionFile: a.sessionFile,
 			onKill: async () => {
-				// Operator surface: a human may cancel even a non-recipient's run.
+				// Operator control: a human may cancel even a non-recipient's run.
 				await stopRunningSubagent(a, { operator: true });
 				ctx.ui.notify(`Stopped ${a.name}`, "info");
 			},

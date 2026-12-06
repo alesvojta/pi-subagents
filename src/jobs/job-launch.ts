@@ -2,9 +2,9 @@ import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { closeRexSurface, createRexCommandSurface, waitForRexExit } from "../rex/blocks.ts";
-import { RexChildGoneError } from "../rex/events.ts";
-import { type RexChildTarget, requireRexCaller, rexChildTarget } from "../rex/identity.ts";
+import { closeBlock, openBlock, waitForBlockExit } from "../rex/blocks.ts";
+import { BlockGoneError } from "../rex/events.ts";
+import { type OwnedBlock, ownedBlock, requireOwnRexBlock } from "../rex/identity.ts";
 import { resolveSupervisorRuntime } from "../vf/supervisor/spawn.ts";
 import {
 	claimJobDelivery,
@@ -28,7 +28,7 @@ export interface LaunchedJob {
 	spec: JobSpec;
 	dir: string;
 	blockId: string;
-	target: RexChildTarget;
+	target: OwnedBlock;
 }
 
 export interface JobLaunchRequest {
@@ -56,7 +56,7 @@ export function launchRexJob(request: JobLaunchRequest): LaunchedJob {
 	const command = request.command.trim();
 	if (!command) throw new Error("Job command must not be empty");
 	if (!existsSync(request.cwd)) throw new Error(`Job cwd does not exist: ${request.cwd}`);
-	const caller = requireRexCaller();
+	const parent = requireOwnRexBlock();
 	const id = `job-${randomBytes(4).toString("hex")}`;
 	const dir = resolve(request.jobsDir, id);
 	mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -73,12 +73,12 @@ export function launchRexJob(request: JobLaunchRequest): LaunchedJob {
 	};
 	writeJsonAtomic(jobPaths(dir).spec, spec);
 	const runtime = resolveSupervisorRuntime();
-	const blockId = createRexCommandSurface(`[job] ${name}`, [runtime.command, ...runtime.preArgs, getJobRunnerPath(), dir], request.cwd, {
+	const blockId = openBlock(`[job] ${name}`, [runtime.command, ...runtime.preArgs, getJobRunnerPath(), dir], request.cwd, {
 		policy: "auto",
 		windowTitle: "Jobs",
 		ownWindow: true,
 	});
-	const target = rexChildTarget(caller, blockId);
+	const target = ownedBlock(parent, blockId);
 	writeJsonAtomic(jobPaths(dir).pane, { blockId, target });
 	return { spec, dir, blockId, target };
 }
@@ -89,7 +89,7 @@ export function loadLaunchedJob(dir: string): LaunchedJob | null {
 		const spec = readJobSpec(dir);
 		const pane = JSON.parse(readFileSync(jobPaths(dir).pane, "utf8"));
 		if (spec.id !== basename(dir) || pane.target?.blockId !== pane.blockId) return null;
-		const target = rexChildTarget({ sessionId: pane.target.sessionId, blockId: pane.target.parentBlockId }, pane.blockId);
+		const target = ownedBlock({ sessionId: pane.target.sessionId, blockId: pane.target.parentBlockId }, pane.blockId);
 		return { spec, dir, blockId: target.blockId, target };
 	} catch {
 		return null;
@@ -109,11 +109,11 @@ function isBlockNotFound(error: unknown, blockId: string): boolean {
 async function waitForPane(job: LaunchedJob, signal: AbortSignal): Promise<"exited" | "gone"> {
 	while (true) {
 		try {
-			await waitForRexExit(job.blockId, signal, job.target);
+			await waitForBlockExit(job.target, signal);
 			return "exited";
 		} catch (error) {
 			if (signal.aborted) throw error;
-			if (error instanceof RexChildGoneError || isBlockNotFound(error, job.blockId)) return "gone";
+			if (error instanceof BlockGoneError || isBlockNotFound(error, job.blockId)) return "gone";
 			await new Promise((resolve) => setTimeout(resolve, RETRY_MS));
 		}
 	}
@@ -167,7 +167,7 @@ export async function watchRexJob(
 		deliver(job, result);
 		if (pane === "exited") {
 			try {
-				closeRexSurface(job.blockId, job.target);
+				closeBlock(job.target);
 			} catch {
 				// The user may have closed it already; the result is delivered either way.
 			}

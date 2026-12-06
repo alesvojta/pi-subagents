@@ -19,7 +19,6 @@ export interface WaitRuntime {
 		cached: CompletedSubagentResult,
 	): CompletedSubagentResult;
 	stopRunningSubagent(running: RunningSubagent): Promise<void>;
-	closeSurface(surface: string): void;
 }
 
 export { waitForSubagentResult } from "./wait-result.ts";

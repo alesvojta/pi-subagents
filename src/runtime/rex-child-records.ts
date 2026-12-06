@@ -1,7 +1,7 @@
 import { mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { getSessionArtifactDir } from "../artifact-storage.ts";
-import { rexChildTarget } from "../rex/identity.ts";
+import { ownedBlock } from "../rex/identity.ts";
 import type { RunningSubagent } from "../types.ts";
 
 /**
@@ -9,9 +9,13 @@ import type { RunningSubagent } from "../types.ts";
  *
  * A record exists while the child's result is undelivered. Whoever delivers
  * the result first removes the record, and `unlink` succeeds for exactly one
- * caller, so a result is delivered once across reloads and processes. A
+ * of them, so a result is delivered once across reloads and processes. A
  * reloaded or restarted parent reads only its own session's records, which
  * keeps it from ever adopting a pane another session launched.
+ *
+ * Version 2 records the child's block in one `block` field. Version 1 records
+ * (two separate fields for the block) are skipped, not read: see
+ * docs/adr/0001-no-resume-of-pre-rex-only-sessions.md.
  */
 
 export interface RexChildRecordScope {
@@ -38,19 +42,18 @@ const RECORDED_FIELDS = [
 	"timeoutWrapUp",
 	"timeoutWrapUpMode",
 	"timeoutWrapUpDeadlineAt",
-	"surface",
+	"block",
 	"startTime",
 	"sessionFile",
 	"launchEntryCount",
 	"modelRef",
 	"launchMetadata",
-	"rexTarget",
 ] as const satisfies readonly (keyof RunningSubagent)[];
 
 type RecordedChild = Pick<RunningSubagent, (typeof RECORDED_FIELDS)[number]>;
 
 export interface RexChildRecord {
-	version: 1;
+	version: 2;
 	parentSessionId: string;
 	child: RecordedChild;
 }
@@ -88,13 +91,13 @@ function snapshot(running: RunningSubagent): RecordedChild {
  * this parent, it just cannot be reattached after a reload.
  */
 export function recordRexChild(running: RunningSubagent): void {
-	if (running.rexRecordFile || running.mode !== "interactive" || !running.rexTarget || !scope) return;
+	if (running.rexRecordFile || running.mode !== "interactive" || !running.block || !scope) return;
 	if (!CHILD_ID.test(running.id)) return;
 	try {
 		const dir = getRexChildRecordsDir(scope.cwd, scope.sessionId);
 		mkdirSync(dir, { recursive: true, mode: 0o700 });
 		const path = join(dir, `${running.id}.json`);
-		writeRecord(path, { version: 1, parentSessionId: scope.sessionId, child: snapshot(running) });
+		writeRecord(path, { version: 2, parentSessionId: scope.sessionId, child: snapshot(running) });
 		running.rexRecordFile = path;
 	} catch {
 		// Losing reattach for this child must not fail its launch.
@@ -114,7 +117,7 @@ export function refreshRexChildRecord(running: RunningSubagent): void {
 }
 
 /**
- * True for exactly one caller per recorded child. A child without a record
+ * True for exactly one claimant per recorded child. A child without a record
  * always claims, so a failed record write never suppresses its result.
  */
 export function claimRexChildDelivery(running: Pick<RunningSubagent, "rexRecordFile">): boolean {
@@ -154,15 +157,15 @@ export function readRexChildRecords(cwd: string, sessionId: string): Array<{ pat
 }
 
 function isOwnedRecord(record: RexChildRecord, id: string, sessionId: string): boolean {
-	if (record?.version !== 1 || record.parentSessionId !== sessionId) return false;
+	if (record?.version !== 2 || record.parentSessionId !== sessionId) return false;
 	const child = record.child;
 	if (!child || child.id !== id || typeof child.sessionFile !== "string" || typeof child.startTime !== "number") {
 		return false;
 	}
-	const target = child.rexTarget;
-	if (!target || child.surface !== target.blockId) return false;
+	const block = child.block;
+	if (!block) return false;
 	try {
-		rexChildTarget({ sessionId: target.sessionId, blockId: target.parentBlockId }, target.blockId);
+		ownedBlock({ sessionId: block.sessionId, blockId: block.parentBlockId }, block.blockId);
 	} catch {
 		return false;
 	}

@@ -1,7 +1,8 @@
 import { stripVTControlCharacters } from "node:util";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
-import { readRexScreenAsync, tailLines } from "../rex/blocks.ts";
+import { readBlockScreenAsync, tailLines } from "../rex/blocks.ts";
+import type { OwnedBlock } from "../rex/identity.ts";
 import { findRunningSubagent, findTrackedSubagent } from "../runtime/running-registry.ts";
 import { runningSubagents } from "../runtime/state.ts";
 import type { RunningSubagent } from "../types.ts";
@@ -10,7 +11,7 @@ import { SUBAGENT_KILL_TOOL_NAME, SUBAGENT_PEEK_TOOL_NAME } from "./tool-names.t
 /**
  * Reads the end of a running child's terminal screen for an occasional progress check.
  * Only children this parent launched (its running registry) are reachable, and a Rex
- * child is always read through its saved `rexTarget`, never the focused block.
+ * child is always read through its saved `block`, never the focused block.
  */
 
 const PEEK_DEFAULT_LINES = 40;
@@ -24,9 +25,9 @@ const PEEK_DESCRIPTION =
 /** Rules and frames (box drawing, block elements) carry no transcript text. */
 const DECORATION_LINE = /^[\s─-▟]*$/;
 
-type ScreenReader = (surface: string, lines: number, owned?: RunningSubagent["rexTarget"]) => Promise<string>;
+type ScreenReader = (block: OwnedBlock, lines: number) => Promise<string>;
 
-const readScreenTail: ScreenReader = async (surface, lines, owned) => tailLines(await readRexScreenAsync(surface, owned), lines);
+const readScreenTail: ScreenReader = async (block, lines) => tailLines(await readBlockScreenAsync(block), lines);
 
 function label(running: Pick<RunningSubagent, "name" | "id">): string {
 	return `subagent "${running.name}" (${running.id})`;
@@ -63,9 +64,9 @@ function backgroundText(running: RunningSubagent): string {
 	return lines.join("\n");
 }
 
-function isPaneGone(error: unknown, surface: string): boolean {
+function isPaneGone(error: unknown, blockId: string): boolean {
 	const stderr = String((error as { stderr?: unknown })?.stderr ?? "");
-	return stderr.includes(`"${surface}" not found`);
+	return stderr.includes(`"${blockId}" not found`);
 }
 
 export async function peekSubagent(ref: string, lines?: number, readScreen: ScreenReader = readScreenTail): Promise<string> {
@@ -76,17 +77,17 @@ export async function peekSubagent(ref: string, lines?: number, readScreen: Scre
 	if (tracked?.cached) return finishedText(tracked.cached.name, tracked.cached.id);
 	const running = live.running;
 	if (!running) throw new Error(live.error ?? `No running subagent matches "${query}".`);
-	if (running.mode === "background" || !running.surface) return backgroundText(running);
+	if (running.mode === "background" || !running.block) return backgroundText(running);
 
 	const count = clampLines(lines);
-	const surface = running.surface;
+	const block = running.block;
 	let screen: string;
 	try {
 		// Decoration rows are dropped after the read, so read extra to still return `count` text lines.
-		screen = await readScreen(surface, Math.min(PEEK_MAX_LINES * 2, count * 2), running.rexTarget);
+		screen = await readScreen(block, Math.min(PEEK_MAX_LINES * 2, count * 2));
 	} catch (error) {
 		if (!runningSubagents.has(running.id)) return finishedText(running.name, running.id);
-		if (isPaneGone(error, surface)) return `The terminal pane of the ${label(running)} is gone.`;
+		if (isPaneGone(error, block.blockId)) return `The terminal pane of the ${label(running)} is gone.`;
 		throw new Error(`Could not read the screen of the ${label(running)}: ${error instanceof Error ? error.message : String(error)}`);
 	}
 	const text = cleanPeekScreen(screen, count);

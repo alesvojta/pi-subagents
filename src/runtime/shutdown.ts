@@ -14,7 +14,7 @@ export interface ShutdownRuntime {
 	completedSubagentResults: Map<string, CompletedSubagentResult>;
 	parentCloseEscalationMs: number;
 	updateWidget(): void;
-	closeRunningSurface(running: RunningSubagent): Promise<void>;
+	closeRunningBlock(running: RunningSubagent): Promise<void>;
 }
 
 export function terminateBackgroundChildProcess(running: RunningSubagent, signal: NodeJS.Signals): void {
@@ -45,7 +45,7 @@ function abortBackgroundSubagent(running: RunningSubagent, escalationMs: number)
 async function terminateInteractiveSubagent(running: RunningSubagent, runtime: ShutdownRuntime): Promise<void> {
 	running.abortController?.abort();
 	try {
-		await runtime.closeRunningSurface(running);
+		await runtime.closeRunningBlock(running);
 	} catch {} finally {
 		disposeSubagentLaunchCapsule(running);
 	}
@@ -56,7 +56,7 @@ async function terminateInteractiveSubagent(running: RunningSubagent, runtime: S
  * with `parent-close-policy: continue`, a quit; a later parent reattaches it.
  */
 function shouldHandOffRexChild(agent: RunningSubagent, reason: string | undefined): boolean {
-	if (agent.mode !== "interactive" || !agent.rexTarget || !agent.rexRecordFile) return false;
+	if (agent.mode !== "interactive" || !agent.block || !agent.rexRecordFile) return false;
 	return reason === "reload" || agent.parentClosePolicy === "continue";
 }
 

@@ -23,7 +23,7 @@ export interface EnvCapsule {
 	overrides: Record<string, string>;
 	/** Env name patterns whose values must come from the child pane, not the parent. */
 	paneIdentityKeys: string[];
-	/** Validate native Rex identity, then derive the child's surface from its new block. */
+	/** Validate native Rex identity, then derive the child's block from the one Rex created. */
 	rexParent?: { sessionId: string; blockId: string };
 }
 
@@ -79,7 +79,7 @@ export function sweepStaleEnvCapsules(maxAgeMs = DEFAULT_ENV_CAPSULE_MAX_AGE_MS,
  * Delete a capsule and its directory. Safe to call at any time: after the
  * pane's launcher has consumed the file this is a no-op, and a directory that
  * is not empty is left alone. Failure-path ownership: every launch site must
- * call this when surface creation or command delivery throws, so a capsule is
+ * call this when block creation or command delivery throws, so a capsule is
  * never left behind for a child that cannot run it.
  */
 export function disposeEnvCapsule(capsulePath: string): void {

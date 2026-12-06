@@ -159,8 +159,7 @@ cat > "${stdinFile}"
 
 		const closed = JSON.parse(readFileSync(rex.state, "utf8")).closeCalls ?? [];
 		assert.deepEqual(closed.map(([block]: string[]) => block), [REX_CHILD], "a created wrap-up block must be closed on launch failure");
-		assert.equal(running.surface, undefined);
-		assert.equal(running.rexTarget, undefined);
+		assert.equal(running.block, undefined);
 		assert.equal(running.timeoutKillFailed, undefined);
 		assert.deepEqual(readdirSync(root).filter((name) => !before.has(name)), [],
 			"an unconsumed launch capsule must not survive a failed wrap-up delivery");
@@ -177,7 +176,7 @@ cat > "${stdinFile}"
 		await assert.rejects(restartSubagentForTimeoutWrapUp(running),
 			/^Error: Interactive child "scout" needs Pi running inside Rex\. Start Pi in a Rex block, or set "mode: background" for this agent\.$/);
 		assert.equal(rex.calls().some((call) => call[1] === "split" || (call[1] === "window" && call[2] === "new")), false);
-		assert.equal(running.surface, undefined);
+		assert.equal(running.block, undefined);
 	});
 
 	it("applies persisted deny-env to interactive Rex wrap-up children", async () => {
@@ -189,7 +188,7 @@ cat > "${stdinFile}"
 		const running = makeRexRunning(dir, { denyEnv: "WRAP_TEST_DENIED" });
 		try {
 			await restartSubagentForTimeoutWrapUp(running);
-			assert.equal(running.surface, REX_CHILD);
+			assert.equal(running.block?.blockId, REX_CHILD);
 			const capsule = JSON.parse(readFileSync(lastRexLaunch(rex.calls()).capsulePath, "utf8"));
 			assert.equal(capsule.parentEnv.WRAP_TEST_DENIED, undefined, "persisted deny-env must filter the wrap-up child env");
 			assert.equal(capsule.parentEnv.WRAP_TEST_KEEP, "kept", "non-denied env must still flow");

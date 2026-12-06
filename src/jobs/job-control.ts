@@ -3,7 +3,8 @@ import { closeSync, createReadStream, existsSync, openSync, readdirSync, readSyn
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { stripVTControlCharacters } from "node:util";
-import { closeRexSurface, focusRexChild, RexPaneGoneError } from "../rex/blocks.ts";
+import { closeBlock, focusBlock } from "../rex/blocks.ts";
+import { BlockGoneError } from "../rex/events.ts";
 import {
 	isJobId,
 	type JobResult,
@@ -265,7 +266,7 @@ export async function stopJob(
 		process.kill(runner.pid, "SIGTERM");
 	} else if (job && !readJobResult(dir)) {
 		try {
-			closeRexSurface(job.blockId, job.target);
+			closeBlock(job.target);
 		} catch {
 			// Already gone; the watcher reports it as interrupted.
 		}
@@ -282,9 +283,9 @@ export function focusJob(dir: string, options: { zoom?: boolean } = {}): void {
 	const job = loadLaunchedJob(dir);
 	if (!job) throw new Error(`Job ${readJobSpec(dir).id} has no recorded pane`);
 	try {
-		focusRexChild(job.target, options);
+		focusBlock(job.target, options);
 	} catch (error) {
-		if (!(error instanceof RexPaneGoneError)) throw error;
+		if (!(error instanceof BlockGoneError)) throw error;
 		const { state } = summarizeJob(dir);
 		const ended = state === "running" ? "" : ` (job ${state})`;
 		throw new Error(`Job ${job.spec.id} has no pane anymore${ended}; read its output with /jobs log ${job.spec.id}`);

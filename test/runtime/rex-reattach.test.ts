@@ -67,8 +67,7 @@ function rexChild(patch: Partial<RunningSubagent> = {}): RunningSubagent {
 		startTime: Date.now(),
 		sessionFile,
 		launchEntryCount: 1,
-		surface: REX_CHILD,
-		rexTarget: { sessionId: REX_SESSION, blockId: REX_CHILD, parentBlockId: REX_PARENT },
+		block: { sessionId: REX_SESSION, blockId: REX_CHILD, parentBlockId: REX_PARENT },
 		...patch,
 	};
 }
@@ -112,7 +111,7 @@ describe("Rex child records", () => {
 		const running = rexChild();
 		recordRexChild(running);
 		assert.equal(running.rexRecordFile, join(getRexChildRecordsDir(cwd, PARENT), "abcd1234.json"));
-		assert.deepEqual(readRexChildRecords(cwd, PARENT).map(({ record }) => record.child.surface), [REX_CHILD]);
+		assert.deepEqual(readRexChildRecords(cwd, PARENT).map(({ record }) => record.child.block?.blockId), [REX_CHILD]);
 		assert.deepEqual(readRexChildRecords(cwd, "other-session"), []);
 		assert.equal(claimRexChildDelivery(running), true);
 		assert.equal(claimRexChildDelivery(running), false, "a second claim must lose");
@@ -122,7 +121,7 @@ describe("Rex child records", () => {
 	it("does not record children it could never reattach", () => {
 		useParentScope();
 		const background = rexChild({ mode: "background" });
-		const foreignPane = rexChild({ rexTarget: undefined, surface: "pane:1" });
+		const foreignPane = rexChild({ block: undefined });
 		recordRexChild(background);
 		recordRexChild(foreignPane);
 		assert.equal(background.rexRecordFile, undefined);
@@ -139,13 +138,13 @@ describe("Rex child records", () => {
 		const dir = getRexChildRecordsDir(cwd, PARENT);
 		mkdirSync(dir, { recursive: true });
 		const write = (file: string, parentSessionId: string, child: Partial<RunningSubagent>) =>
-			writeFileSync(join(dir, file), JSON.stringify({ version: 1, parentSessionId, child: { ...rexChild(), ...child } }));
+			writeFileSync(join(dir, file), JSON.stringify({ version: 2, parentSessionId, child: { ...rexChild(), ...child } }));
 		write("aaaa0001.json", "someone-else", { id: "aaaa0001" });
 		write("aaaa0002.json", PARENT, { id: "aaaa0003" });
-		write("aaaa0004.json", PARENT, { id: "aaaa0004", surface: "block:33333333-3333-4333-8333-999999999999" });
+		write("aaaa0004.json", PARENT, { id: "aaaa0004", block: undefined });
 		write("aaaa0005.json", PARENT, {
 			id: "aaaa0005",
-			rexTarget: { sessionId: REX_SESSION, blockId: REX_CHILD, parentBlockId: REX_CHILD },
+			block: { sessionId: REX_SESSION, blockId: REX_CHILD, parentBlockId: REX_CHILD },
 		});
 		write("../escape.json", PARENT, { id: "escape" });
 		writeFileSync(join(dir, "aaaa0006.json"), "{not json");
@@ -168,7 +167,7 @@ describe("Rex child handoff on parent shutdown", () => {
 				completedSubagentResults: new Map(),
 				parentCloseEscalationMs: 10,
 				updateWidget() {},
-				async closeRunningSurface() {
+				async closeRunningBlock() {
 					closed++;
 				},
 			},
@@ -206,7 +205,7 @@ describe("Rex child handoff on parent shutdown", () => {
 	});
 
 	it("still terminates unrecorded interactive children on reload", async () => {
-		const running = rexChild({ rexTarget: undefined, surface: "pane:1", abortController: new AbortController() });
+		const running = rexChild({ abortController: new AbortController() });
 		const { closed } = await shutDown(running, "reload");
 		assert.equal(closed, 1);
 	});
@@ -286,6 +285,24 @@ describe("Rex child reattach", () => {
 		await until(() => messages.length === 1, "the delivery");
 		assert.match(messages[0].content, /completed/);
 		assert.deepEqual(readRexChildRecords(cwd, PARENT), []);
+	});
+
+	it("skips a version 1 record from before the single block field without failing", async () => {
+		const f = useFakeRex();
+		const cwd = useParentScope();
+		const dir = getRexChildRecordsDir(cwd, PARENT);
+		mkdirSync(dir, { recursive: true });
+		const { block: _block, ...child } = rexChild();
+		const file = join(dir, "abcd1234.json");
+		writeFileSync(file, JSON.stringify({ version: 1, parentSessionId: PARENT, child: { ...child, surface: REX_CHILD,
+			rexTarget: { sessionId: REX_SESSION, blockId: REX_CHILD, parentBlockId: REX_PARENT } } }));
+		f.setState({ lastExit: { [REX_CHILD]: { exit_code: 0, error: null } } });
+		const { pi, messages } = fakePi();
+		assert.deepEqual(reattachRexChildren(pi, { cwd, sessionId: PARENT }, wiredRuntime), []);
+		assert.equal(runningSubagents.size, 0);
+		assert.equal(messages.length, 0);
+		assert.ok(existsSync(file), "the old record is left alone, not adopted or claimed");
+		assert.ok(!f.calls().some((call) => call.includes(REX_CHILD)), "Rex is never asked about the old record's block");
 	});
 
 	it("reports a pane that disappeared only from Rex's exact not-found answer", async () => {

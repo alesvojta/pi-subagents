@@ -14,13 +14,14 @@ import {
 	shutdownSubagentsForTest,
 	writeFileSync,
 } from "../support/index.ts";
+import { ownedChild } from "../support/rex.ts";
 
 describe("subagent shutdown policy", () => {
 	afterEach(() => {
 		resetSubagentStateForTest();
 	});
 
-	it("awaits interactive surface closure during session shutdown", async () => {
+	it("awaits interactive block closure during session shutdown", async () => {
 		let closed = 0;
 		const running = {
 			id: "interactive-close",
@@ -33,7 +34,7 @@ describe("subagent shutdown policy", () => {
 			startTime: Date.now(),
 			sessionFile: "/tmp/interactive-close.jsonl",
 			abortController: new AbortController(),
-			surfaceId: "pane:9",
+			block: ownedChild(),
 		};
 
 		const actions = await shutdownSubagentsForParentExit({
@@ -41,7 +42,7 @@ describe("subagent shutdown policy", () => {
 			completedSubagentResults: new Map(),
 			parentCloseEscalationMs: 10,
 			updateWidget() {},
-			async closeRunningSurface(subagent) {
+			async closeRunningBlock(subagent) {
 				assert.equal(subagent, running);
 				await Promise.resolve();
 				closed++;

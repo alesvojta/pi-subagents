@@ -11,8 +11,8 @@ if (process.env.PI_SUBAGENT_ALLOW_LIVE_WINDOWS !== "1") {
   console.log("SKIP: set PI_SUBAGENT_ALLOW_LIVE_WINDOWS=1 to create an isolated Rex test session.");
   process.exit(0);
 }
-const { createRexCommandSurface, closeRexSurface, waitForRexExit, readRexScreen, renameRexChild } = await import("../src/rex/blocks.ts");
-const { isInsideRex, rexChildTarget } = await import("../src/rex/identity.ts");
+const { openBlock, closeBlock, waitForBlockExit, readBlockScreen, renameRexChild } = await import("../src/rex/blocks.ts");
+const { isInsideRex, ownedBlock } = await import("../src/rex/identity.ts");
 const { liveRexEventStreams } = await import("../src/rex/events.ts");
 const { waitForChildExit } = await import("../src/runtime/child-exit.ts");
 const { buildInteractiveShellCommand } = await import("../src/launch/shell-command.ts");
@@ -41,35 +41,35 @@ try {
   assert.equal(isInsideRex(), true);
   const parent = { sessionId: session, blockId: anchor };
   const create = (argv, label = "Smoke child") => {
-    const block = createRexCommandSurface(label, argv, root);
-    children.set(block, rexChildTarget(parent, block));
+    const block = openBlock(label, argv, root);
+    children.set(block, ownedBlock(parent, block));
     return block;
   };
-  const close = (block) => { closeRexSurface(block, children.get(block)); children.delete(block); };
+  const close = (block) => { closeBlock(children.get(block)); children.delete(block); };
 
   // Wait starts before process exit, then exercises the already-exited path too.
   for (const status of [0, 42]) {
     const block = create([process.execPath, "-e", `setTimeout(()=>process.exit(${status}),400)`]);
-    assert.equal(await waitForRexExit(block, new AbortController().signal, children.get(block)), status);
-    assert.equal(await waitForRexExit(block, new AbortController().signal, children.get(block)), status);
+    assert.equal(await waitForBlockExit(children.get(block), new AbortController().signal), status);
+    assert.equal(await waitForBlockExit(children.get(block), new AbortController().signal), status);
     close(block);
   }
   console.log("PASS: native split and live/already-exited wait payloads");
 
   const output = create([process.execPath, "-e", "console.log('OUTPUT:'+JSON.stringify(process.argv[1]))", "quotes ' and --literal"]);
-  assert.equal(await waitForRexExit(output, new AbortController().signal, children.get(output)), 0);
-  assert.match(readRexScreen(output, children.get(output)), /OUTPUT:.*quotes/);
+  assert.equal(await waitForBlockExit(children.get(output), new AbortController().signal), 0);
+  assert.match(readBlockScreen(children.get(output)), /OUTPUT:.*quotes/);
   close(output);
   console.log("PASS: scoped capture of literal argv output");
 
   const running = create([process.execPath, "-e", "setInterval(()=>{},1000)"]);
   const waiterAbort = new AbortController();
-  const waiter = waitForRexExit(running, waiterAbort.signal, children.get(running));
+  const waiter = waitForBlockExit(children.get(running), waiterAbort.signal);
   setTimeout(() => waiterAbort.abort(), 100);
   await assert.rejects(waiter, /Aborted/);
   const sidecarSession = join(root, "child.jsonl");
-  const pending = waitForChildExit(running, new AbortController().signal,
-    { interval: 25, sessionFile: sidecarSession, rexTarget: children.get(running) });
+  const pending = waitForChildExit(children.get(running), new AbortController().signal,
+    { interval: 25, sessionFile: sidecarSession });
   setTimeout(() => writeFileSync(`${sidecarSession}.exit`, JSON.stringify({ type: "ping", name: "smoke-worker", message: "Need decision" })), 100);
   const outcome = await pending;
   assert.equal(outcome.reason, "ping");
@@ -81,7 +81,7 @@ try {
   // Several children share one subscription; a closed pane ends its wait without an exit status.
   const shared = [0, 3, 5].map((status) =>
     create([process.execPath, "-e", `setTimeout(()=>process.exit(${status}),800)`], `Shared ${status}`));
-  const sharedWaits = shared.map((block) => waitForRexExit(block, new AbortController().signal, children.get(block)));
+  const sharedWaits = shared.map((block) => waitForBlockExit(children.get(block), new AbortController().signal));
   assert.equal(liveRexEventStreams(), 1);
   await delay(200);
   assert.equal(liveRexEventProcesses(), 1, "one rex events process for three children");
@@ -89,7 +89,7 @@ try {
   assert.equal(liveRexEventProcesses(), 0);
   for (const block of shared) close(block);
   const doomed = create([process.execPath, "-e", "setInterval(()=>{},1000)"], "Closed pane");
-  const doomedWait = waitForRexExit(doomed, new AbortController().signal, children.get(doomed));
+  const doomedWait = waitForBlockExit(children.get(doomed), new AbortController().signal);
   await delay(700);
   rex("block", "close", "-s", session, doomed);
   children.delete(doomed);
@@ -100,15 +100,15 @@ try {
   // Exercise private capsule argv and actual child identity hydration without a model.
   const childScript = join(root, "child-probe.mjs");
   const resultFile = join(root, "identity.json");
-  writeFileSync(childScript, `import fs from 'node:fs';fs.writeFileSync(process.env.PI_TEST_PROBE_FILE,JSON.stringify({cwd:process.cwd(),session:process.env.REX_SESSION,block:process.env.REX_BLOCK,surface:process.env.PI_SUBAGENT_SURFACE,args:process.argv.slice(2)}));process.exit(0);`);
+  writeFileSync(childScript, `import fs from 'node:fs';fs.writeFileSync(process.env.PI_TEST_PROBE_FILE,JSON.stringify({cwd:process.cwd(),session:process.env.REX_SESSION,block:process.env.REX_BLOCK,blockEnv:process.env.PI_SUBAGENT_SURFACE,args:process.argv.slice(2)}));process.exit(0);`);
   process.env.PI_SUBAGENT_PI_COMMAND = `'${process.execPath.replaceAll("'", "'\\''")}' '${childScript.replaceAll("'", "'\\''")}'`;
   const launch = buildInteractiveShellCommand({ cwd: root, piArgs: ["quotes ' and --literal"],
     envOverrides: { PI_TEST_PROBE_FILE: resultFile, PI_SUBAGENT_SURFACE: anchor }, rexParent: parent });
   try {
     const block = create(launch.argv, "Capsule child");
-    assert.equal(await waitForRexExit(block, new AbortController().signal, children.get(block)), 0);
+    assert.equal(await waitForBlockExit(children.get(block), new AbortController().signal), 0);
     const identity = JSON.parse(readFileSync(resultFile, "utf8"));
-    assert.deepEqual(identity, { cwd: root, block, surface: block, args: ["quotes ' and --literal"] });
+    assert.deepEqual(identity, { cwd: root, block, blockEnv: block, args: ["quotes ' and --literal"] });
     close(block);
   } finally { launch.dispose(); }
   console.log("PASS: exact capsule argv, cwd, and fresh child identity");
@@ -134,7 +134,7 @@ try {
     assert.notEqual(recovered.argv[0], missingRuntime);
     assert.ok(existsSync(recovered.argv[0]));
     const block = create(recovered.argv, "Recovered runtime child");
-    assert.equal(await waitForRexExit(block, new AbortController().signal, children.get(block)), 0);
+    assert.equal(await waitForBlockExit(children.get(block), new AbortController().signal), 0);
     assert.deepEqual(JSON.parse(readFileSync(resultFile, "utf8")).args, ["runtime recovered"]);
     close(block);
   } finally { recovered?.dispose(); }
@@ -152,10 +152,10 @@ try {
     const block = create(failed.argv, "Pre-runner failure child");
     assert.ok(existsSync(failed.capsulePath));
     const state = { name: "failure-probe", task: "Check cleanup", mode: "interactive", startTime: Date.now(),
-      sessionFile: join(root, "failure-session.jsonl"), surface: block, rexTarget: children.get(block),
+      sessionFile: join(root, "failure-session.jsonl"), block: children.get(block),
       disposeLaunchCapsule: failed.dispose };
     const result = await watchSubagent(state, {
-      closeRunningSurface: async () => close(block), cleanupNoSessionSessionFile: () => {},
+      closeRunningBlock: async () => close(block), cleanupNoSessionSessionFile: () => {},
     }, new AbortController().signal);
     assert.equal(result.exitCode, 127);
     assert.match(result.summary, /intentional pre-runner failure/);
@@ -197,13 +197,13 @@ try {
   rex("block", "close", "-s", session, anchor);
   delete process.env.REX_SESSION;
   delete process.env.REX_BLOCK;
-  assert.match(readRexScreen(orphan, saved), /^/);
+  assert.match(readBlockScreen(saved), /^/);
   close(orphan);
   console.log("PASS: owned child cleanup after parent block disappears");
   console.log("REX_LIVE_BLOCKS_SMOKE_OK");
 } finally {
   for (const [block, target] of children) {
-    try { closeRexSurface(block, target); } catch (error) { console.error(`Cleanup ${block}: ${error.message}`); }
+    try { closeBlock(target); } catch (error) { console.error(`Cleanup ${block}: ${error.message}`); }
   }
   if (session) {
     // Closing the last block may already have removed the dedicated session.

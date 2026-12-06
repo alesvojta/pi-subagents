@@ -28,8 +28,8 @@ import {
 import { expandSubagentTask } from "../launch/task-expansion.ts";
 import { resolveSubagentCwd } from "../launch/runtime-paths.ts";
 import { buildInteractiveShellCommand } from "../launch/shell-command.ts";
-import { createRexCommandSurface } from "../rex/blocks.ts";
-import { assertInteractiveChildInRex, requireInsideRex, requireRexCaller, rexChildTarget } from "../rex/identity.ts";
+import { openBlock } from "../rex/blocks.ts";
+import { assertInteractiveChildInRex, ownedBlock, requireInsideRex, requireOwnRexBlock } from "../rex/identity.ts";
 import { clearSubagentExitSidecar } from "../session/exit-sidecar.ts";
 import { clearSubagentTimeoutSidecar, readSubagentTimeoutSidecar } from "../session/timeout-sidecar.ts";
 import { getEntryCount } from "../session/session.ts";
@@ -474,13 +474,13 @@ async function resumeSubagentSessionWithoutWidth(
 	} else {
 		resolveRuntimeExecutable();
 		getPiInvocation([]);
-		const surfaceName = invocationMetadata?.sessionTitle ?? displayName;
+		const blockTitle = invocationMetadata?.sessionTitle ?? displayName;
 		requireInsideRex();
-		const rexTarget = requireRexCaller();
-		if (invocationMetadata?.rexSessionId && invocationMetadata.rexSessionId !== rexTarget.sessionId) {
+		const parentBlock = requireOwnRexBlock();
+		if (invocationMetadata?.rexSessionId && invocationMetadata.rexSessionId !== parentBlock.sessionId) {
 			throw new Error("Cannot resume Rex child in a different Rex session");
 		}
-		resumeEnvVars.PI_SUBAGENT_INITIAL_TITLE = surfaceName;
+		resumeEnvVars.PI_SUBAGENT_INITIAL_TITLE = blockTitle;
 		const piArgs = buildResumePiArgs(sessionFile, "interactive");
 		piArgs.push(...extensionArgs, ...parityArgs);
 		if (expandedTask !== undefined) {
@@ -492,15 +492,14 @@ async function resumeSubagentSessionWithoutWidth(
 			piArgs,
 			envOverrides: resumeEnvVars,
 			denyEnv: invocationMetadata?.denyEnv,
-			rexParent: rexTarget,
+			rexParent: parentBlock,
 		});
 		running.disposeLaunchCapsule = dispose;
 		try {
-			const surface = createRexCommandSurface(surfaceName, argv, resumeCwd ?? process.cwd(), {
+			const blockId = openBlock(blockTitle, argv, resumeCwd ?? process.cwd(), {
 				policy: resolveResumeRexPlacementPolicy(invocationMetadata, process.env.PI_SUBAGENT_REX_PLACEMENT),
 			});
-			running.surface = surface;
-			running.rexTarget = rexChildTarget(rexTarget, surface);
+			running.block = ownedBlock(parentBlock, blockId);
 		} catch (error) {
 			// Nothing consumed the capsule; do not leave credentials behind.
 			dispose();

@@ -8,7 +8,7 @@ import { type InteractiveLaunchRuntime, launchInteractiveSubagent } from "../lau
 import type { SubagentLaunchContext } from "../launch/prep.ts";
 import { cleanupNoSessionSessionFile } from "../launch/prep.ts";
 import { disposeSubagentLaunchCapsule } from "../launch/env-capsule.ts";
-import { closeRexSurface } from "../rex/blocks.ts";
+import { closeBlock } from "../rex/blocks.ts";
 import type {
 	CompletedSubagentResult,
 	RunningSubagent,
@@ -98,18 +98,18 @@ export function renderSubagentWidgetForTest() {
 	return widgetManager.renderForTest();
 }
 
-async function closeRunningSurface(running: RunningSubagent): Promise<void> {
-	if (running.surfaceClosePromise) return running.surfaceClosePromise;
-	if (!running.surface) { disposeSubagentLaunchCapsule(running); return; }
-	const surface = running.surface;
-	const closePromise = (async () => closeRexSurface(surface, running.rexTarget))();
-	running.surfaceClosePromise = closePromise;
+async function closeRunningBlock(running: RunningSubagent): Promise<void> {
+	if (running.blockClosePromise) return running.blockClosePromise;
+	if (!running.block) { disposeSubagentLaunchCapsule(running); return; }
+	const block = running.block;
+	const closePromise = (async () => closeBlock(block))();
+	running.blockClosePromise = closePromise;
 	try {
 		await closePromise;
-		if (running.surface === surface) running.surface = undefined;
+		if (running.block === block) running.block = undefined;
 	} finally {
 		disposeSubagentLaunchCapsule(running);
-		if (running.surfaceClosePromise === closePromise) running.surfaceClosePromise = undefined;
+		if (running.blockClosePromise === closePromise) running.blockClosePromise = undefined;
 	}
 }
 
@@ -131,10 +131,10 @@ export async function stopRunningSubagent(
 		try {
 			requestVerifiedRunCancel(running.verifiedRunDir);
 		} catch {
-			// surfaced by the cancelled manifest state instead
+			// reported by the cancelled manifest state instead
 		}
 	}
-	await stopRunningSubagentWithDeps(running, closeRunningSurface);
+	await stopRunningSubagentWithDeps(running, closeRunningBlock);
 	updateWidget();
 }
 
@@ -198,8 +198,7 @@ function getWaitRuntime(): WaitRuntime {
 		cacheCompletedSubagentResult,
 		updateWidget,
 		deliverCompletedSubagentResultViaSteer,
-		stopRunningSubagent: (running) => stopRunningSubagentWithDeps(running, closeRunningSurface),
-		closeSurface: closeRexSurface,
+		stopRunningSubagent: (running) => stopRunningSubagentWithDeps(running, closeRunningBlock),
 	};
 }
 
@@ -261,7 +260,7 @@ export async function launchSubagent(
 function getInteractiveWatchRuntime(): InteractiveWatchRuntime {
 	return {
 		cleanupNoSessionSessionFile,
-		closeRunningSurface,
+		closeRunningBlock,
 		restartForTimeoutWrapUp: (running, signal) =>
 			restartSubagentForTimeoutWrapUp(running, signal),
 	};
@@ -278,7 +277,7 @@ function getShutdownRuntime(): ShutdownRuntime {
 		completedSubagentResults,
 		parentCloseEscalationMs: 5000,
 		updateWidget,
-		closeRunningSurface,
+		closeRunningBlock,
 	};
 }
 

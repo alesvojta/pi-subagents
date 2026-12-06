@@ -1,4 +1,4 @@
-import { createRexCommandSurface } from "../../src/rex/blocks.ts";
+import { openBlock } from "../../src/rex/blocks.ts";
 import {
 	planRexAutoPlacement,
 	type RexBlockGeometry,
@@ -49,7 +49,7 @@ describe("Rex auto placement plan", () => {
 });
 
 describe("Rex layout geometry", () => {
-	const caller = { sessionId: REX_SESSION, blockId: REX_PARENT };
+	const own = { sessionId: REX_SESSION, blockId: REX_PARENT };
 	const displayed = { columns: 124, rows: 40, desired: [{ client_id: "client:app" }] };
 	const session = {
 		session_id: REX_SESSION,
@@ -65,18 +65,18 @@ describe("Rex layout geometry", () => {
 		],
 	};
 
-	it("measures every tiled block, including background windows, against the caller's viewport", () => {
-		const geometry = rexLayoutGeometry(session, caller, displayed);
+	it("measures every tiled block, including background windows, against the parent's own viewport", () => {
+		const geometry = rexLayoutGeometry(session, own, displayed);
 		assert.deepEqual(geometry.get(REX_PARENT), { blockId: REX_PARENT, windowId: REX_WINDOW, columns: 124, rows: 40 });
 		assert.deepEqual(geometry.get(REX_CHILD), { blockId: REX_CHILD, windowId: REX_WINDOW, columns: 76, rows: 40 });
 		assert.deepEqual(geometry.get(REX_SECOND_CHILD), { blockId: REX_SECOND_CHILD, windowId: "window:agents", columns: 200, rows: 40 });
 		assert.equal(geometry.has("block:floating"), false);
 	});
 
-	it("reports nothing when the caller is not displayed or the session does not match", () => {
-		assert.equal(rexLayoutGeometry(session, caller, { columns: 80, rows: 24, desired: [] }).size, 0);
-		assert.equal(rexLayoutGeometry({ ...session, session_id: "session:other" }, caller, displayed).size, 0);
-		assert.equal(rexLayoutGeometry(session, { ...caller, blockId: "block:missing" }, displayed).size, 0);
+	it("reports nothing when the parent's own block is not displayed or the session does not match", () => {
+		assert.equal(rexLayoutGeometry(session, own, { columns: 80, rows: 24, desired: [] }).size, 0);
+		assert.equal(rexLayoutGeometry({ ...session, session_id: "session:other" }, own, displayed).size, 0);
+		assert.equal(rexLayoutGeometry(session, { ...own, blockId: "block:missing" }, displayed).size, 0);
 	});
 });
 
@@ -84,10 +84,10 @@ describe("Rex placement launches", () => {
 	it("fills the parent window, then opens one shared Agents window", () => {
 		const f = useFakeRex();
 		f.setState({ viewport: { columns: 198, rows: 35 } });
-		assert.equal(createRexCommandSurface("one", ["pi"], "/p"), REX_CHILD);
-		assert.equal(createRexCommandSurface("two", ["pi"], "/p"), REX_SECOND_CHILD);
-		assert.equal(createRexCommandSurface("three", ["pi"], "/p"), CHILD_3);
-		assert.equal(createRexCommandSurface("four", ["pi"], "/p"), CHILD_4);
+		assert.equal(openBlock("one", ["pi"], "/p"), REX_CHILD);
+		assert.equal(openBlock("two", ["pi"], "/p"), REX_SECOND_CHILD);
+		assert.equal(openBlock("three", ["pi"], "/p"), CHILD_3);
+		assert.equal(openBlock("four", ["pi"], "/p"), CHILD_4);
 		const calls = creations(f.calls());
 		assert.deepEqual(placement(calls[0]), ["split", "-b", REX_PARENT, "--split", "right", "--ratio", "38"]);
 		assert.deepEqual(placement(calls[1]), ["split", "-b", REX_CHILD, "--split", "below", "--ratio", "50"]);
@@ -98,18 +98,18 @@ describe("Rex placement launches", () => {
 
 	it("leaves a block the user moved to another window alone", () => {
 		const f = useFakeRex();
-		createRexCommandSurface("one", ["pi"], "/p");
+		openBlock("one", ["pi"], "/p");
 		f.updateState((state) => ({ windows: { ...state.windows, [REX_CHILD]: "window:55555555-5555-4555-8555-555555555555" } }));
-		createRexCommandSurface("two", ["pi"], "/p");
+		openBlock("two", ["pi"], "/p");
 		const calls = creations(f.calls());
 		// The parent kept 62% of 200 columns, so only an even split leaves both halves usable.
 		assert.deepEqual(placement(calls[1]), ["split", "-b", REX_PARENT, "--split", "right", "--ratio", "50"]);
 	});
 
-	it("opens a window when the caller's size is unknown or not displayed, without guessing a split", () => {
+	it("opens a window when the parent's own size is unknown or not displayed, without guessing a split", () => {
 		for (const state of [{ sizeFail: true }, { unseen: true }]) {
 			const f = useFakeRex();f.setState(state);
-			assert.equal(createRexCommandSurface("one", ["pi"], "/p"), REX_CHILD);
+			assert.equal(openBlock("one", ["pi"], "/p"), REX_CHILD);
 			assert.deepEqual(placement(creations(f.calls())[0]), ["window", "new", "Agents"]);
 		}
 	});
@@ -117,8 +117,8 @@ describe("Rex placement launches", () => {
 	it("honours explicit policies, with the per-launch policy over the parent default", () => {
 		const f = useFakeRex();
 		process.env.PI_SUBAGENT_REX_PLACEMENT = "down";
-		createRexCommandSurface("down", ["pi"], "/p");
-		createRexCommandSurface("own tab", ["pi"], "/p", { policy: "tab" });
+		openBlock("down", ["pi"], "/p");
+		openBlock("own tab", ["pi"], "/p", { policy: "tab" });
 		const calls = creations(f.calls());
 		assert.deepEqual(placement(calls[0]), ["split", "-b", REX_PARENT, "--split", "below", "--ratio", "50"]);
 		assert.deepEqual(placement(calls[1]), ["window", "new", "own tab"]);
@@ -127,7 +127,7 @@ describe("Rex placement launches", () => {
 
 	it("never retries a failed or ambiguous window creation", () => {
 		const f = useFakeRex();f.setState({ sizeFail: true, windowFail: true });
-		assert.throws(() => createRexCommandSurface("one", ["pi"], "/p"));
+		assert.throws(() => openBlock("one", ["pi"], "/p"));
 		assert.equal(creations(f.calls()).length, 1);
 	});
 });

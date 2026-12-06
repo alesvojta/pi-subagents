@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { waitForChildExit } from "../../src/runtime/child-exit.ts";
 import { assert, createTestDir, describe, existsSync, it, rmSync, writeFileSync } from "../support/index.ts";
-import { REX_CHILD, useFakeRex } from "../support/rex.ts";
+import { ownedChild, REX_CHILD, useFakeRex } from "../support/rex.ts";
 
 describe("waitForChildExit", () => {
 	it("returns a done result from the session exit sidecar", async () => {
@@ -11,7 +11,7 @@ describe("waitForChildExit", () => {
 		writeFileSync(`${sessionFile}.exit`, JSON.stringify({ type: "done" }));
 
 		try {
-			const result = await waitForChildExit("ignored", new AbortController().signal, {
+			const result = await waitForChildExit(ownedChild(), new AbortController().signal, {
 				interval: 10,
 				sessionFile,
 			});
@@ -37,7 +37,7 @@ describe("waitForChildExit", () => {
 		);
 
 		try {
-			const result = await waitForChildExit("ignored", new AbortController().signal, {
+			const result = await waitForChildExit(ownedChild(), new AbortController().signal, {
 				interval: 10,
 				sessionFile,
 			});
@@ -60,7 +60,7 @@ describe("waitForChildExit", () => {
 		writeFileSync(sessionFile, "");
 		writeFileSync(`${sessionFile}.exit`, JSON.stringify({ type: "done" }));
 
-		const result = await waitForChildExit(REX_CHILD, new AbortController().signal, { interval: 10, sessionFile });
+		const result = await waitForChildExit(ownedChild(), new AbortController().signal, { interval: 10, sessionFile });
 		assert.deepEqual(result, { reason: "done", exitCode: 0 });
 		assert.equal(existsSync(`${sessionFile}.exit`), false);
 	});

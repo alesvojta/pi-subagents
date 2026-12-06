@@ -1,4 +1,3 @@
-import { rexChildTarget } from "../../src/rex/identity.ts";
 import { completedSubagentResults, runningSubagents } from "../../src/runtime/state.ts";
 import { cleanPeekScreen, PEEK_MAX_CHARS, peekSubagent } from "../../src/tools/subagent-peek.ts";
 import { registerSubagentsView } from "../../src/tools/subagents-view.ts";
@@ -10,7 +9,7 @@ import {
 	resetSubagentStateForTest,
 	setRunningSubagentForTest,
 } from "../support/index.ts";
-import { REX_CHILD, REX_PARENT, REX_SECOND_CHILD, REX_SESSION, useFakeRex } from "../support/rex.ts";
+import { ownedChild, REX_CHILD, REX_SECOND_CHILD, REX_SESSION, useFakeRex } from "../support/rex.ts";
 
 function runningChild(id: string, name: string, blockId?: string, extra: Record<string, unknown> = {}) {
 	setRunningSubagentForTest({
@@ -23,7 +22,7 @@ function runningChild(id: string, name: string, blockId?: string, extra: Record<
 		parentClosePolicy: "terminate",
 		startTime: Date.now(),
 		sessionFile: `/tmp/${id}.jsonl`,
-		...(blockId ? { surface: blockId, rexTarget: rexChildTarget({ sessionId: REX_SESSION, blockId: REX_PARENT }, blockId) } : {}),
+		...(blockId ? { block: ownedChild(blockId) } : {}),
 		...extra,
 	} as any);
 }

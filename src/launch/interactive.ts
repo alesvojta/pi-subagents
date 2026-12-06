@@ -1,8 +1,8 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { getSubagentDisplayTitle, isSetTabTitleToolEnabled } from "../agents/titles.ts";
-import { createRexCommandSurface } from "../rex/blocks.ts";
-import { requireInsideRex, requireRexCaller, rexChildTarget } from "../rex/identity.ts";
+import { openBlock } from "../rex/blocks.ts";
+import { ownedBlock, requireInsideRex, requireOwnRexBlock } from "../rex/identity.ts";
 import { clearSubagentExitSidecar } from "../session/exit-sidecar.ts";
 import { buildPiPromptArgs } from "../session/session-files.ts";
 import { getSubagentToolLaunchArgs } from "../tools/policy.ts";
@@ -64,7 +64,7 @@ export async function launchInteractiveSubagent(
 	});
 	resolveRuntimeExecutable(); // Fail before creating a pane or writing a private capsule.
 	getPiInvocation([]);
-	const surfaceName = prepared.sessionTitle ?? params.name;
+	const blockTitle = prepared.sessionTitle ?? params.name;
 	const modeHint = prepared.agentDefs?.autoExit
 		? "Complete your task autonomously."
 		: "Manual lifecycle: the operator must close this foreground pane when done. Stay in this pane and wait for the operator to interact with you. Do not exit on your own. The operator can interact with you at any time.";
@@ -132,10 +132,10 @@ export async function launchInteractiveSubagent(
 
 	const startTime = Date.now();
 	requireInsideRex();
-	const rexTarget = requireRexCaller();
+	const parentBlock = requireOwnRexBlock();
 	const envVars = {
 		...launch.envVars,
-		PI_SUBAGENT_INITIAL_TITLE: surfaceName,
+		PI_SUBAGENT_INITIAL_TITLE: blockTitle,
 		// The child receives the parent's clock, not its own: pane startup time
 		// belongs to the same deadline the watcher enforces.
 		...(prepared.agentDefs?.timeout || prepared.agentDefs?.idleTimeout
@@ -161,22 +161,22 @@ export async function launchInteractiveSubagent(
 		piArgs,
 		envOverrides: envVars,
 		denyEnv: prepared.agentDefs?.denyEnv,
-		rexParent: rexTarget,
+		rexParent: parentBlock,
 	});
-	let surface: string;
+	let blockId: string;
 	try {
-		surface = createRexCommandSurface(surfaceName, argv, launch.forcedCwd ?? prepared.runtimePaths.effectiveCwd ?? ctx.cwd, {
+		blockId = openBlock(blockTitle, argv, launch.forcedCwd ?? prepared.runtimePaths.effectiveCwd ?? ctx.cwd, {
 			policy: launch.launchMetadata.rexPlacementPolicy,
 		});
-		traceSubagentLaunch("interactive.surface", {
+		traceSubagentLaunch("interactive.block", {
 			id,
 			name: params.name,
-			surface,
+			blockId,
 		});
 		traceSubagentLaunch("interactive.send", {
 			id,
 			name: params.name,
-			surface,
+			blockId,
 			sessionFile: prepared.subagentSessionFile,
 			piArgs,
 			capsulePath,
@@ -204,7 +204,7 @@ export async function launchInteractiveSubagent(
 		noSession,
 		reportContextUsage: resolveSubagentReportContextUsage(prepared.agentDefs),
 		...resolveSubagentTimeoutState(prepared.agentDefs),
-		surface,
+		block: ownedBlock(parentBlock, blockId),
 		startTime,
 		sessionFile: prepared.subagentSessionFile,
 		launchEntryCount,
@@ -212,6 +212,5 @@ export async function launchInteractiveSubagent(
 		modelRef: prepared.effectiveModelRef,
 		launchMetadata: launch.launchMetadata,
 		disposeLaunchCapsule: dispose,
-		rexTarget: rexChildTarget(rexTarget, surface),
 	};
 }

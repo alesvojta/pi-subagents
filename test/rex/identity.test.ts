@@ -1,5 +1,5 @@
-import { createRexCommandSurface } from "../../src/rex/blocks.ts";
-import { isInsideRex, REX_SETUP_HINT, requireInsideRex, rexCaller } from "../../src/rex/identity.ts";
+import { openBlock } from "../../src/rex/blocks.ts";
+import { isInsideRex, REX_SETUP_HINT, requireInsideRex, ownRexBlock } from "../../src/rex/identity.ts";
 import { assert, describe, it } from "../support/index.ts";
 import { REX_PARENT, REX_SESSION, useFakeRex } from "../support/rex.ts";
 
@@ -11,7 +11,7 @@ describe("Rex identity", () => {
 		assert.match(REX_SETUP_HINT, /Rex terminal/);
 	});
 
-	it("selects Rex with only Rex caller markers", () => {
+	it("selects Rex with only Rex block markers", () => {
 		useFakeRex();
 		assert.equal(isInsideRex(), true);
 	});
@@ -23,12 +23,12 @@ describe("Rex identity", () => {
 		assert.throws(() => requireInsideRex(), /Pi is not running inside Rex/);
 	});
 
-	it("resolves the caller's session from REX_BLOCK and still honors a matching explicit REX_SESSION", () => {
+	it("resolves the own block's session from REX_BLOCK and still honors a matching explicit REX_SESSION", () => {
 		useFakeRex();
 		assert.equal(process.env.REX_SESSION, undefined);
-		assert.deepEqual(rexCaller(), { sessionId: REX_SESSION, blockId: REX_PARENT });
+		assert.deepEqual(ownRexBlock(), { sessionId: REX_SESSION, blockId: REX_PARENT });
 		process.env.REX_SESSION = REX_SESSION;
-		assert.deepEqual(rexCaller(), { sessionId: REX_SESSION, blockId: REX_PARENT });
+		assert.deepEqual(ownRexBlock(), { sessionId: REX_SESSION, blockId: REX_PARENT });
 		assert.equal(isInsideRex(), true);
 	});
 
@@ -48,11 +48,11 @@ describe("Rex identity", () => {
 		}
 	});
 
-	it("refuses stale, malformed, or wrong-owner caller lookup without mutation", () => {
+	it("refuses stale, malformed, or wrong-owner own-block lookup without mutation", () => {
 		for (const state of [{ lookupFail: true }, { malformed: true }, { wrongBlock: true }, { wrongSession: true }]) {
 			const f = useFakeRex();f.setState(state);
 			assert.equal(isInsideRex(), false);
-			assert.throws(() => createRexCommandSurface("Child", ["pi"], "/project"));
+			assert.throws(() => openBlock("Child", ["pi"], "/project"));
 			assert.deepEqual(mutations(f.calls()), []);
 		}
 	});

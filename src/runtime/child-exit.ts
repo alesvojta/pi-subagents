@@ -1,5 +1,5 @@
-import { waitForRexExit } from "../rex/blocks.ts";
-import type { RexChildTarget } from "../rex/identity.ts";
+import { waitForBlockExit } from "../rex/blocks.ts";
+import type { OwnedBlock } from "../rex/identity.ts";
 import { type ChildExit, consumeSubagentExitSignal } from "../session/exit-sidecar.ts";
 
 /**
@@ -7,13 +7,12 @@ import { type ChildExit, consumeSubagentExitSignal } from "../session/exit-sidec
  * otherwise Rex reports the block's exit status as `exited`.
  */
 export async function waitForChildExit(
-	surface: string,
+	block: OwnedBlock,
 	signal: AbortSignal,
 	options: {
 		interval: number;
 		sessionFile?: string;
 		onTick?: (elapsed: number) => void;
-		rexTarget?: RexChildTarget;
 	},
 ): Promise<ChildExit> {
 	const start = Date.now();
@@ -22,7 +21,7 @@ export async function waitForChildExit(
 	const ready = readOutcome();
 	if (ready) return ready;
 	const waiterAbort = new AbortController();
-	const waiter = waitForRexExit(surface, waiterAbort.signal, options.rexTarget).then(
+	const waiter = waitForBlockExit(block, waiterAbort.signal).then(
 		(exitCode): ChildExit => readOutcome() ?? { reason: "exited", exitCode },
 		(error): ChildExit => { const outcome = readOutcome(); if (outcome) return outcome; throw error; },
 	);

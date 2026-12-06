@@ -1,6 +1,6 @@
 import { type ChildProcess, execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
-import type { RexTarget } from "./identity.ts";
+import type { RexBlock } from "./identity.ts";
 
 /**
  * One `rex events` subscription per Rex session replaces a `rex wait` process
@@ -24,10 +24,11 @@ const RECONNECT_MIN_MS = 250;
 const RECONNECT_MAX_MS = 10_000;
 const KILL_GRACE_MS = 250;
 
-export class RexChildGoneError extends Error {
-	constructor(message: string) {
-		super(message);
-		this.name = "RexChildGoneError";
+/** The block is in no Rex session: Rex answered `not found` for exactly that block. */
+export class BlockGoneError extends Error {
+	constructor(blockId: string, detail: string) {
+		super(`Rex block ${blockId} ${detail}`);
+		this.name = "BlockGoneError";
 	}
 }
 
@@ -82,8 +83,8 @@ function settle(stream: SessionStream, blockId: string, outcome: number | Error)
 	});
 }
 
-function blockClosed(blockId: string): RexChildGoneError {
-	return new RexChildGoneError(`Rex child block ${blockId} closed before reporting an exit status`);
+function blockClosed(blockId: string): BlockGoneError {
+	return new BlockGoneError(blockId, "closed before reporting an exit status");
 }
 
 /** The session that holds the block now, through its own ID; null when Rex has no such block. */
@@ -242,7 +243,7 @@ function attach(sessionId: string, blockId: string, waiters: Waiter[]): void {
 }
 
 /** Resolves with the child's exit status; rejects on abort or when the block is gone. */
-export function watchRexChildExit(target: RexTarget, signal: AbortSignal): Promise<number> {
+export function watchRexChildExit(target: RexBlock, signal: AbortSignal): Promise<number> {
 	if (signal.aborted) return Promise.reject(new Error("Aborted while waiting for Rex child"));
 	let waiter!: Waiter;
 	const pending = new Promise<number>((resolve, reject) => {

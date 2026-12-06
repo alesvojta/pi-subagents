@@ -147,12 +147,11 @@ export interface RunningSubagent {
 	timeoutExpiry?: { kind: SubagentTimeoutKind; seconds: number };
 	/** Pending SIGKILL escalation for a timeout kill. */
 	timeoutKillTimer?: ReturnType<typeof setTimeout>;
-	/** Set when closing a pane child's surface failed, so the kill may not have taken. */
+	/** Set when closing an interactive child's block failed, so the kill may not have taken. */
 	timeoutKillFailed?: boolean;
 	resultOwner?: { kind: CompletedDelivery; ownerId: string };
 	completionPromise?: Promise<SubagentResult>;
 	spawnWidthSlotAcquired?: boolean;
-	surface?: string;
 	childProcess?: ChildProcess;
 	stderrTail?: string;
 	stdoutTail?: string;
@@ -189,13 +188,13 @@ export interface RunningSubagent {
 	/** Verified fan-out: this session observes the run but is not an
 	 * authorized recipient, so it may not cancel the run. */
 	verifiedRunCancelDenied?: boolean;
-	/** Captured child ownership; cleanup must not depend on the parent block remaining live. */
-	rexTarget?: import("./rex/identity.ts").RexChildTarget;
+	/** The interactive child's Rex block, captured at launch; a background child has none. Cleanup must not depend on the parent block remaining live. */
+	block?: import("./rex/identity.ts").OwnedBlock;
 	/** Durable record that lets a reloaded or restarted parent watch this Rex child again. */
 	rexRecordFile?: string;
 	/** Set when this parent stops watching a still-running Rex child so a later parent can reattach it. */
 	rexHandedOff?: boolean;
-	surfaceClosePromise?: Promise<void>;
+	blockClosePromise?: Promise<void>;
 }
 
 export interface StartedSubagentToolDetails {

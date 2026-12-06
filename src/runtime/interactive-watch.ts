@@ -1,7 +1,7 @@
 import { existsSync, statSync } from "node:fs";
 import { traceSubagentLaunch } from "../launch/trace.ts";
 import { disposeSubagentLaunchCapsule } from "../launch/env-capsule.ts";
-import { readRexScreenAsync, tailLines } from "../rex/blocks.ts";
+import { readBlockScreenAsync, tailLines } from "../rex/blocks.ts";
 import { type ChildExit, consumeSubagentExitSignal, hasSubagentExitSidecar } from "../session/exit-sidecar.ts";
 import { findLastSubagentOutputWithSource, getEntryCount, getNewEntries } from "../session/session.ts";
 import { writeSubagentTimeoutSidecar } from "../session/timeout-sidecar.ts";
@@ -20,7 +20,7 @@ import { startTimeoutWrapUpWithinDeadline } from "./timeout-restart.ts";
 
 export interface InteractiveWatchRuntime {
 	cleanupNoSessionSessionFile(running: RunningSubagent): void;
-	closeRunningSurface(running: RunningSubagent): Promise<void>;
+	closeRunningBlock(running: RunningSubagent): Promise<void>;
 	restartForTimeoutWrapUp?(running: RunningSubagent, signal: AbortSignal): Promise<void>;
 	waitForChildExit?: typeof waitForChildExit;
 }
@@ -28,32 +28,32 @@ export interface InteractiveWatchRuntime {
 type InteractiveGenerationOutcome = { kind: "restart" } | { kind: "result"; result: SubagentResult };
 
 /**
- * Kill a pane child by closing the surface that owns it.
+ * Kill an interactive child by closing the block it runs in.
  *
  * A pane child has no pid here, so this is the only lever, and a close that
  * fails silently would leave the runaway alive while the parent is told it was
  * killed. Retrying and recording the failure is the closest equivalent to the
  * background path's SIGTERM/SIGKILL escalation.
  */
-async function closeTimedOutSurface(
+async function closeTimedOutBlock(
 	running: RunningSubagent,
 	runtime: InteractiveWatchRuntime,
 	abortOnFailure: boolean,
 ): Promise<boolean> {
-	const targetSurface = running.surface;
-	if (!targetSurface) return true;
+	const targetBlock = running.block;
+	if (!targetBlock) return true;
 	const backoffMs = [0, 250, 1000];
 	for (let attempt = 0; attempt < backoffMs.length; attempt++) {
 		if (backoffMs[attempt] > 0) await new Promise((resolve) => setTimeout(resolve, backoffMs[attempt]));
-		if (running.surface !== targetSurface) return true;
+		if (running.block !== targetBlock) return true;
 		try {
-			await runtime.closeRunningSurface(running);
+			await runtime.closeRunningBlock(running);
 			running.timeoutKillFailed = false;
 			return true;
 		} catch (error) {
 			traceSubagentLaunch("interactive.timeout.closeFailed", {
 				name: running.name,
-				surface: targetSurface,
+				block: targetBlock.blockId,
 				attempt: attempt + 1,
 				errorMessage: error instanceof Error ? error.message : String(error),
 			});
@@ -61,7 +61,7 @@ async function closeTimedOutSurface(
 	}
 	// Every attempt failed, so the pane may still be alive. The parent must not
 	// be handed a flat "was killed" for a child that might still be running, and
-	// the watcher must not keep polling a surface that will not die.
+	// the watcher must not keep polling a block that will not die.
 	running.timeoutKillFailed = true;
 	if (abortOnFailure) running.abortController?.abort();
 	return false;
@@ -153,7 +153,7 @@ export async function watchSubagent(
 					restart: runtime.restartForTimeoutWrapUp,
 					stopStarted: async (current) => {
 						try {
-							await runtime.closeRunningSurface(current);
+							await runtime.closeRunningBlock(current);
 						} catch {
 							current.timeoutKillFailed = true;
 						}
@@ -195,8 +195,8 @@ async function watchInteractiveGeneration(
 	signal: AbortSignal,
 ): Promise<InteractiveGenerationOutcome> {
 	const { name, task, startTime, sessionFile } = running;
-	const surface = running.surface;
-	if (!surface) throw new Error("watchSubagent called on a background agent (no surface)");
+	const block = running.block;
+	if (!block) throw new Error("watchSubagent called on a background agent (no block)");
 	let deadlineTimer: ReturnType<typeof setTimeout> | undefined;
 
 	const updateStats = () => {
@@ -220,7 +220,7 @@ async function watchInteractiveGeneration(
 			// terms; the deadline it crossed while exiting is not a runaway.
 			if (hasSubagentExitSidecar(running.sessionFile)) return;
 			running.timeoutExpiry = expired;
-			void closeTimedOutSurface(running, runtime, true);
+			void closeTimedOutBlock(running, runtime, true);
 			armDeadlineTimer();
 			return;
 		}
@@ -230,7 +230,7 @@ async function watchInteractiveGeneration(
 			const baseline =
 				wrapUp.kind === "timeout" ? running.startTime : (running.lastProgressAt ?? running.startTime);
 			running.timeoutWrapUpDeadlineAt = baseline + wrapUp.seconds * 1000;
-			void closeTimedOutSurface(running, runtime, false);
+			void closeTimedOutBlock(running, runtime, false);
 		}
 		armDeadlineTimer();
 	};
@@ -253,20 +253,19 @@ async function watchInteractiveGeneration(
 	try {
 		traceSubagentLaunch("interactive.watch.start", {
 			name,
-			surface,
+			block: block.blockId,
 			sessionFile,
 			signalAborted: signal.aborted,
 		});
-		const childExit = await (runtime.waitForChildExit ?? waitForChildExit)(surface, signal, {
+		const childExit = await (runtime.waitForChildExit ?? waitForChildExit)(block, signal, {
 			interval: 1000,
 			sessionFile,
-			rexTarget: running.rexTarget,
 			onTick: updateStats,
 		});
 
 		traceSubagentLaunch("interactive.watch.childExit", {
 			name,
-			surface,
+			block: block.blockId,
 			sessionFile,
 			childExit,
 		});
@@ -283,17 +282,17 @@ async function watchInteractiveGeneration(
 			exitSignal?.reason !== "ping"
 		) {
 			try {
-				await runtime.closeRunningSurface(running);
+				await runtime.closeRunningBlock(running);
 			} catch {}
 			return { kind: "restart" };
 		}
 		const elapsed = Math.floor((Date.now() - startTime) / 1000);
 		let { summary, summarySource } = getSummary(running, childExit);
-		if (childExit.exitCode !== 0 && summarySource === "runtime" && running.rexTarget) {
+		if (childExit.exitCode !== 0 && summarySource === "runtime") {
 			// The child has already finished; diagnostic I/O must not turn its failure into a timeout.
 			if (deadlineTimer) { clearTimeout(deadlineTimer); deadlineTimer = undefined; }
 			try {
-				const screen = tailLines(await readRexScreenAsync(surface, running.rexTarget), 20).trim().slice(-4000);
+				const screen = tailLines(await readBlockScreenAsync(block), 20).trim().slice(-4000);
 				if (screen) summary += `\n\nRex terminal output (exit ${childExit.exitCode}):\n${screen}`;
 			} catch { /* Diagnostics must not replace the child's original status. */ }
 		}
@@ -301,7 +300,7 @@ async function watchInteractiveGeneration(
 		const finalContextUsage = resolveFinalContextUsage(running, pickFinalUsageSource(childExit, exitSignal));
 		const timeoutFields = recordTimeoutOutcome(running, childExit);
 		try {
-			await runtime.closeRunningSurface(running);
+			await runtime.closeRunningBlock(running);
 		} catch {}
 		return {
 			kind: "result",
@@ -327,21 +326,21 @@ async function watchInteractiveGeneration(
 		const errorMessage = err instanceof Error ? err.message : String(err);
 		traceSubagentLaunch("interactive.watch.error", {
 			name,
-			surface,
+			block: block.blockId,
 			sessionFile,
 			errorMessage,
 			signalAborted: signal.aborted,
 		});
 		if (running.rexHandedOff && signal.aborted) return { kind: "result", result: buildInteractiveCancellationResult(running) };
 		try {
-			await runtime.closeRunningSurface(running);
+			await runtime.closeRunningBlock(running);
 		} catch {}
 		if (running.timeoutWrapUp && !running.timeoutWrapUpMode && !running.timeoutExpiry && !signal.aborted) {
 			return { kind: "restart" };
 		}
 
-		// A spent budget explains the failed poll: the watcher closed the surface
-		// out from under it. Reporting "cancelled" or a raw surface error here
+		// A spent budget explains the failed poll: the watcher closed the block
+		// out from under it. Reporting "cancelled" or a raw block error here
 		// would hide the only fact the parent needs.
 		const timeoutFields = recordTimeoutOutcome(running);
 		if (timeoutFields.timedOut) {

@@ -22,7 +22,7 @@ import {
 	watchRexJob,
 } from "../jobs/job-launch.ts";
 import { reattachRexJobs } from "../jobs/job-reattach.ts";
-import { rexCaller } from "../rex/identity.ts";
+import { ownRexBlock } from "../rex/identity.ts";
 import {
 	REX_JOB_LIST_TOOL_NAME,
 	REX_JOB_LOG_TOOL_NAME,
@@ -119,7 +119,7 @@ const JOBS_USAGE = "Usage: /jobs | /jobs log <id> [lines] | /jobs stop <id> | /j
 
 /** Background shell jobs exist only inside Rex; outside it neither the tools nor the commands are registered. */
 export function registerJobTools(pi: ExtensionAPI, shouldRegister: (name: string) => boolean): void {
-	if (!rexCaller()) return;
+	if (!ownRexBlock()) return;
 
 	pi.on("session_start", (_event, ctx) => {
 		// Print-mode runs leave reattach to the next interactive start of the session.

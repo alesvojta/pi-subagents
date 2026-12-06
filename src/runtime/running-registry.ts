@@ -109,12 +109,12 @@ export function findTrackedSubagent(query: string): {
 
 export async function stopRunningSubagent(
 	running: RunningSubagent,
-	closeSurface: (running: RunningSubagent) => Promise<void>,
+	closeBlock: (running: RunningSubagent) => Promise<void>,
 ): Promise<void> {
 	clearSubagentShutdownTimer(running);
 	running.abortController?.abort();
 
-	// Always kill the child process/surface regardless of abortController.
+	// Always kill the child process or block regardless of abortController.
 	// abortController only stops the watcher polling loop; the child would
 	// otherwise keep running and deliver stale results via steer.
 	if (running.childProcess?.pid) {
@@ -125,7 +125,7 @@ export async function stopRunningSubagent(
 		}
 	}
 	try {
-		await closeSurface(running);
+		await closeBlock(running);
 	} catch {} finally {
 		disposeSubagentLaunchCapsule(running);
 	}

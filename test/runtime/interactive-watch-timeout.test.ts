@@ -3,6 +3,7 @@ import { watchSubagent } from "../../src/runtime/interactive-watch.ts";
 import { stopRunningSubagent } from "../../src/runtime/running-registry.ts";
 import { writeSubagentExitSidecar } from "../../src/session/exit-sidecar.ts";
 import { readSubagentTimeoutSidecar } from "../../src/session/timeout-sidecar.ts";
+import type { OwnedBlock } from "../../src/rex/identity.ts";
 import type { RunningSubagent } from "../../src/types.ts";
 import {
 	afterEach,
@@ -14,8 +15,14 @@ import {
 	rmSync,
 	sleep,
 } from "../support/index.ts";
+import { REX_PARENT, REX_SESSION } from "../support/rex.ts";
 
 const dirs: string[] = [];
+
+/** A block ID Rex would never return, so a real wait on it fails without calling Rex. */
+function paneBlock(blockId: string): OwnedBlock {
+	return { sessionId: REX_SESSION, blockId, parentBlockId: REX_PARENT };
+}
 
 function settleWithin<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
 	return Promise.race([
@@ -52,7 +59,7 @@ function makeRunning(sessionFile: string, overrides: Partial<RunningSubagent> = 
 		async: true,
 		startTime: Date.now(),
 		sessionFile,
-		surface: "pi-subagents-nonexistent-surface",
+		block: paneBlock("pi-subagents-nonexistent-block"),
 		...overrides,
 	};
 }
@@ -72,7 +79,7 @@ describe("interactive watcher timeout outcome", () => {
 		for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 	});
 
-	it("reports the spent budget rather than a surface error", async () => {
+	it("reports the spent budget rather than a block error", async () => {
 		const sessionFile = makeSession();
 		const running = makeRunning(sessionFile, {
 			timeoutBudget: { timeoutSeconds: 1 },
@@ -84,7 +91,7 @@ describe("interactive watcher timeout outcome", () => {
 			running,
 			{
 				cleanupNoSessionSessionFile() {},
-				async closeRunningSurface() {
+				async closeRunningBlock() {
 					closed += 1;
 				},
 			},
@@ -94,7 +101,7 @@ describe("interactive watcher timeout outcome", () => {
 		assert.equal(result.timedOut, "timeout");
 		assert.equal(result.timedOutAfter, 1);
 		assert.ok(closed > 0, "the pane must be closed");
-		assert.doesNotMatch(result.summary, /Failed to read subagent surface/);
+		assert.doesNotMatch(result.summary, /Invalid Rex child ownership/);
 		assert.match(result.summary, /Halfway through the sweep\./);
 		assert.deepEqual(readSubagentTimeoutSidecar(sessionFile), {
 			kind: "timeout",
@@ -113,7 +120,7 @@ describe("interactive watcher timeout outcome", () => {
 
 		const result = await watchSubagent(
 			running,
-			{ cleanupNoSessionSessionFile() {}, async closeRunningSurface() {} },
+			{ cleanupNoSessionSessionFile() {}, async closeRunningBlock() {} },
 			new AbortController().signal,
 		);
 
@@ -128,7 +135,7 @@ describe("interactive watcher timeout outcome", () => {
 
 	it("reports the kill even though the closing pane publishes a done sidecar", async () => {
 		const sessionFile = makeSession();
-		// Closing the surface makes the child's Pi process shut down and record an
+		// Closing the block makes the child's Pi process shut down and record an
 		// ordinary completion. That must not erase the timeout.
 		writeSubagentExitSidecar(sessionFile, { type: "done" });
 		const running = makeRunning(sessionFile, {
@@ -138,7 +145,7 @@ describe("interactive watcher timeout outcome", () => {
 
 		const result = await watchSubagent(
 			running,
-			{ cleanupNoSessionSessionFile() {}, async closeRunningSurface() {} },
+			{ cleanupNoSessionSessionFile() {}, async closeRunningBlock() {} },
 			new AbortController().signal,
 		);
 
@@ -161,7 +168,7 @@ describe("interactive watcher timeout outcome", () => {
 
 		const result = await watchSubagent(
 			running,
-			{ cleanupNoSessionSessionFile() {}, async closeRunningSurface() {} },
+			{ cleanupNoSessionSessionFile() {}, async closeRunningBlock() {} },
 			new AbortController().signal,
 		);
 
@@ -170,13 +177,13 @@ describe("interactive watcher timeout outcome", () => {
 		assert.equal(readSubagentTimeoutSidecar(sessionFile), null);
 	});
 
-	it("still reports a plain surface failure as an error when no budget was spent", async () => {
+	it("still reports a plain block failure as an error when no budget was spent", async () => {
 		const sessionFile = makeSession();
 		const running = makeRunning(sessionFile);
 
 		const result = await watchSubagent(
 			running,
-			{ cleanupNoSessionSessionFile() {}, async closeRunningSurface() {} },
+			{ cleanupNoSessionSessionFile() {}, async closeRunningBlock() {} },
 			new AbortController().signal,
 		);
 
@@ -195,19 +202,19 @@ describe("interactive watcher timeout outcome", () => {
 		let generation = 0;
 		let restarts = 0;
 		let releaseFirstPoll: (() => void) | undefined;
-		let firstSurfaceClosed = false;
+		let firstBlockClosed = false;
 
 		const result = await watchSubagent(
 			running,
 			{
 				cleanupNoSessionSessionFile() {},
-				async closeRunningSurface() {
-					firstSurfaceClosed = true;
+				async closeRunningBlock() {
+					firstBlockClosed = true;
 					releaseFirstPoll?.();
 				},
 				async restartForTimeoutWrapUp(current: RunningSubagent) {
 					restarts += 1;
-					current.surface = "wrap-up-surface";
+					current.block = paneBlock("wrap-up-block");
 					const entries = [
 						{
 							type: "message",
@@ -221,14 +228,14 @@ describe("interactive watcher timeout outcome", () => {
 					for (const entry of entries) appendFileSync(sessionFile, `${JSON.stringify(entry)}\n`);
 				},
 				async waitForChildExit(
-					_surface: string,
+					_block: OwnedBlock,
 					_signal: AbortSignal,
 					options: { onTick?: () => void },
 				) {
 					generation += 1;
 					if (generation === 1) {
 						await sleep(1050);
-						if (!firstSurfaceClosed) {
+						if (!firstBlockClosed) {
 							const closed = new Promise<void>((resolve) => {
 								releaseFirstPoll = resolve;
 							});
@@ -259,19 +266,19 @@ describe("interactive watcher timeout outcome", () => {
 		});
 		let generation = 0;
 		let releaseFirstPoll: (() => void) | undefined;
-		let firstSurfaceClosed = false;
+		let firstBlockClosed = false;
 
 		const result = await settleWithin(
 			watchSubagent(
 				running,
 				{
 					cleanupNoSessionSessionFile() {},
-					async closeRunningSurface() {
-						firstSurfaceClosed = true;
+					async closeRunningBlock() {
+						firstBlockClosed = true;
 						releaseFirstPoll?.();
 					},
 					async restartForTimeoutWrapUp(current: RunningSubagent) {
-						current.surface = "short-wrap-up-surface";
+						current.block = paneBlock("short-wrap-up-block");
 						appendFileSync(
 							sessionFile,
 							`${JSON.stringify({
@@ -284,7 +291,7 @@ describe("interactive watcher timeout outcome", () => {
 					async waitForChildExit() {
 						generation += 1;
 						if (generation === 1) {
-							if (!firstSurfaceClosed) {
+							if (!firstBlockClosed) {
 								await new Promise<void>((resolve) => {
 									releaseFirstPoll = resolve;
 								});
@@ -310,7 +317,7 @@ describe("interactive watcher timeout outcome", () => {
 			startTime: Date.now(),
 			timeoutBudget: { timeoutSeconds: 2 },
 			timeoutWarnThreshold: 50,
-			surface: "original-surface",
+			block: paneBlock("original-block"),
 		});
 		let generation = 0;
 		let originalCloseCalls = 0;
@@ -323,8 +330,8 @@ describe("interactive watcher timeout outcome", () => {
 				running,
 				{
 					cleanupNoSessionSessionFile() {},
-					async closeRunningSurface(current: RunningSubagent) {
-						if (current.surface === "original-surface") {
+					async closeRunningBlock(current: RunningSubagent) {
+						if (current.block?.blockId === "original-block") {
 							originalCloseCalls += 1;
 							releaseFirstPoll?.();
 							if (originalCloseCalls === 1) {
@@ -332,12 +339,12 @@ describe("interactive watcher timeout outcome", () => {
 							}
 							return;
 						}
-						if (current.surface === "replacement-surface" && !replacementFinished) {
+						if (current.block?.blockId === "replacement-block" && !replacementFinished) {
 							replacementClosedEarly = true;
 						}
 					},
 					async restartForTimeoutWrapUp(current: RunningSubagent) {
-						current.surface = "replacement-surface";
+						current.block = paneBlock("replacement-block");
 						appendFileSync(
 							sessionFile,
 							`${JSON.stringify({
@@ -347,7 +354,7 @@ describe("interactive watcher timeout outcome", () => {
 							})}\n`,
 						);
 					},
-					async waitForChildExit(_surface: string, _signal: AbortSignal, options: { onTick?: () => void }) {
+					async waitForChildExit(_block: OwnedBlock, _signal: AbortSignal, options: { onTick?: () => void }) {
 						generation += 1;
 						if (generation === 1) {
 							await sleep(1050);
@@ -380,7 +387,7 @@ describe("interactive watcher timeout outcome", () => {
 			startTime: Date.now(),
 			timeoutBudget: { timeoutSeconds: 4 },
 			timeoutWarnThreshold: 25,
-			surface: "original-surface",
+			block: paneBlock("original-block"),
 			abortController: controller,
 		});
 		let generation = 0;
@@ -391,23 +398,23 @@ describe("interactive watcher timeout outcome", () => {
 		});
 		let replacementClosed = false;
 		let originalClosed = false;
-		const closeSurface = async (current: RunningSubagent) => {
-			if (current.surface === "original-surface") {
+		const closeBlock = async (current: RunningSubagent) => {
+			if (current.block?.blockId === "original-block") {
 				originalClosed = true;
 				releaseFirstPoll?.();
 			}
-			if (current.surface === "replacement-surface") replacementClosed = true;
+			if (current.block?.blockId === "replacement-block") replacementClosed = true;
 		};
 
 		const resultPromise = watchSubagent(
 			running,
 			{
 				cleanupNoSessionSessionFile() {},
-				closeRunningSurface: closeSurface,
+				closeRunningBlock: closeBlock,
 				async restartForTimeoutWrapUp(current: RunningSubagent) {
 					restartEntered();
 					await sleep(100);
-					current.surface = "replacement-surface";
+					current.block = paneBlock("replacement-block");
 					appendFileSync(
 						sessionFile,
 						`${JSON.stringify({
@@ -417,7 +424,7 @@ describe("interactive watcher timeout outcome", () => {
 						})}\n`,
 					);
 				},
-				async waitForChildExit(_surface: string, _signal: AbortSignal, options: { onTick?: () => void }) {
+				async waitForChildExit(_block: OwnedBlock, _signal: AbortSignal, options: { onTick?: () => void }) {
 					generation += 1;
 					if (generation === 1) {
 						await sleep(1050);
@@ -437,7 +444,7 @@ describe("interactive watcher timeout outcome", () => {
 		);
 
 		await settleWithin(entered, 2500, "interactive restart entry");
-		await stopRunningSubagent(running, closeSurface);
+		await stopRunningSubagent(running, closeBlock);
 		const result = await settleWithin(resultPromise, 3000, "interactive manual stop during restart");
 
 		assert.equal(result.error, "cancelled");
