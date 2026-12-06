@@ -1,6 +1,6 @@
-import { waitForChildExit } from "../../src/runtime/child-exit.ts";
 import { closeRexSurface, readRexScreen, waitForRexExit } from "../../src/rex/blocks.ts";
 import { liveRexEventStreams, RexChildGoneError } from "../../src/rex/events.ts";
+import { waitForChildExit } from "../../src/runtime/child-exit.ts";
 import { assert, describe, it, readFileSync, writeFileSync } from "../support/index.ts";
 import { REX_CHILD, REX_OTHER_SESSION, REX_SECOND_CHILD, REX_SESSION, useFakeRex } from "../support/rex.ts";
 

@@ -3,8 +3,8 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { closeRexSurface, createRexCommandSurface, waitForRexExit } from "../rex/blocks.ts";
-import { type RexChildTarget, requireRexCaller, rexChildTarget } from "../rex/identity.ts";
 import { RexChildGoneError } from "../rex/events.ts";
+import { type RexChildTarget, requireRexCaller, rexChildTarget } from "../rex/identity.ts";
 import { resolveSupervisorRuntime } from "../vf/supervisor/spawn.ts";
 import {
 	claimJobDelivery,

@@ -50,8 +50,7 @@
 	},
 	"knip": {
 		"ignoreBinaries": [
-			"rex",
-			"where.exe"
+			"rex"
 		],
 		"ignoreFiles": [
 			"scripts/live-vf-candidate-router.mjs",
