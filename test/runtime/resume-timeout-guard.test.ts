@@ -44,7 +44,7 @@ function writeTimedOutSession(
 		})}\n`,
 	);
 	writeSubagentLaunchMetadataEntry(sessionFile, {
-		version: 1,
+		version: 2,
 		timestamp: new Date().toISOString(),
 		name: "runaway",
 		mode: "background",

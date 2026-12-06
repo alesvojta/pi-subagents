@@ -34,6 +34,27 @@ const resumeRuntime = () => ({ ...runtime, isMuxAvailable: () => true,
 	getWatcherSignal: (_running: unknown, controller: AbortController) => controller.signal,
 	startWidgetRefresh: () => {}, runningSubagents: new Map() });
 
+function assertVersion2LaunchMetadata(sessionFile: string): void {
+	assert.equal(readSubagentLaunchMetadataForTest(sessionFile)?.version, 2);
+	const line = readFileSync(sessionFile, "utf8").split("\n").find((entry) => entry.includes("pi-subagents_launch_metadata"));
+	assert.ok(line);
+	assert.doesNotMatch(line, /"\w*[bB]ackend"/, "version 2 records no backend field");
+}
+
+function rewriteAsVersion1(sessionFile: string, rexSessionId: string): void {
+	const entries = readFileSync(sessionFile, "utf8").trim().split("\n").map((line) => JSON.parse(line));
+	for (const entry of entries) {
+		if (entry.customType === "pi-subagents_launch_metadata") {
+			entry.data = { ...entry.data, version: 1, muxBackend: "rex", rexSessionId };
+		}
+	}
+	writeFileSync(sessionFile, entries.map((entry) => JSON.stringify(entry)).join("\n") + "\n");
+}
+
+const preRexOnly = (sessionFile: string) => new RegExp(
+	`^Error: Session ${sessionFile.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} was launched before the Rex-only release and cannot be resumed\\. ` +
+	"Start a new child, or open the session by hand with `pi --session .+`\\.$");
+
 function capsuleFrom(calls: string[][]): { path: string; argv: string[] } {
 	const split = calls.filter((call) => call[1] === "split").at(-1)!;
 	const argv = split.slice(split.indexOf("--") + 1);
@@ -41,14 +62,14 @@ function capsuleFrom(calls: string[][]): { path: string; argv: string[] } {
 }
 
 describe("Rex interactive launch integration", () => {
-	it("launches with shared capsule, agent cwd and persisted backend; no shell staging", async () => {
+	it("launches with shared capsule, agent cwd and version 2 metadata; no shell staging", async () => {
 		const f = launchFixture();
 		const running = await launchInteractiveSubagent(params, f.ctx, runtime);
 		assert.equal(running.surface, REX_CHILD);
 		assert.deepEqual(running.rexTarget, { sessionId: REX_SESSION, blockId: REX_CHILD, parentBlockId: REX_PARENT });
 		assert.equal(readSubagentLaunchMetadataForTest(running.sessionFile)?.rexSessionId, REX_SESSION);
-		assert.equal(running.launchMetadata?.muxBackend, "rex");
-		assert.equal(readSubagentLaunchMetadataForTest(running.sessionFile)?.muxBackend, "rex");
+		assert.equal(running.launchMetadata?.version, 2);
+		assertVersion2LaunchMetadata(running.sessionFile);
 		const { path, argv } = capsuleFrom(f.calls());
 		try {
 			const capsule = JSON.parse(readFileSync(path, "utf8"));
@@ -65,7 +86,7 @@ describe("Rex interactive launch integration", () => {
 		} finally { disposeEnvCapsule(path); }
 	});
 
-	it("resumes through native Rex argv and refuses persisted backend mismatch", async () => {
+	it("resumes through native Rex argv and refuses a context without Rex", async () => {
 		const f = launchFixture();
 		const first = await launchInteractiveSubagent(params, f.ctx, runtime);
 		disposeEnvCapsule(capsuleFrom(f.calls()).path);
@@ -81,7 +102,7 @@ describe("Rex interactive launch integration", () => {
 		} finally { await stopRunningSubagent(resumed); }
 		assert.equal(existsSync(capsule.path), false);
 		delete process.env.REX_SESSION;delete process.env.REX_BLOCK;
-		await assert.rejects(resumeSubagentSession({ sessionFile: first.sessionFile }, resumeRuntime()), /Cannot resume rex child in unknown context/);
+		await assert.rejects(resumeSubagentSession({ sessionFile: first.sessionFile }, resumeRuntime()), /Pi is not running inside Rex/);
 	});
 
 	it("applies and persists the agent's Rex placement over the parent default", async () => {
@@ -99,7 +120,7 @@ describe("Rex interactive launch integration", () => {
 		assert.equal(readSubagentLaunchMetadataForTest(running.sessionFile)?.rexPlacementPolicy, "tab");
 	});
 
-	it("persists standalone ownership before launch and guards its resume backend", async () => {
+	it("persists standalone Rex ownership before launch and guards its resume", async () => {
 		const f = launchFixture();
 		const definition = join(f.cwd, ".pi", "agents", "rex-worker.md");
 		writeFileSync(definition, readFileSync(definition, "utf8").replace("auto-exit: true", "auto-exit: true\nsession-mode: standalone"));
@@ -107,14 +128,14 @@ describe("Rex interactive launch integration", () => {
 		disposeEnvCapsule(capsuleFrom(f.calls()).path);
 		const saved = readSubagentLaunchMetadataForTest(first.sessionFile);
 		assert.equal(saved?.sessionMode, "standalone");
-		assert.equal(saved?.muxBackend, "rex");
+		assertVersion2LaunchMetadata(first.sessionFile);
 		assert.equal(saved?.rexSessionId, REX_SESSION);
 		assert.equal(JSON.parse(readFileSync(first.sessionFile, "utf8").split("\n")[0]).parentSession, undefined);
 		const resumed = await resumeSubagentSession({ sessionFile: first.sessionFile, task: "Continue." }, resumeRuntime());
 		assert.equal(resumed.rexTarget?.sessionId, REX_SESSION);
 		disposeEnvCapsule(capsuleFrom(f.calls()).path);
 		delete process.env.REX_SESSION;delete process.env.REX_BLOCK;
-		await assert.rejects(resumeSubagentSession({ sessionFile: first.sessionFile }, resumeRuntime()), /Cannot resume rex child in unknown context/);
+		await assert.rejects(resumeSubagentSession({ sessionFile: first.sessionFile }, resumeRuntime()), /Pi is not running inside Rex/);
 	});
 
 	it("refuses resuming a saved Rex child from another project session", async () => {
@@ -144,20 +165,31 @@ describe("Rex interactive launch integration", () => {
 		assert.equal(f.calls().filter((call) => call[1] === "split").length, splits);
 	});
 
-	it("blocks resuming a child saved under another backend in Rex", async () => {
+	it("fails resume and wrap-up of a session launched before the Rex-only release, before any Rex check", async () => {
 		const f = launchFixture();
 		const first = await launchInteractiveSubagent(params, f.ctx, runtime);
 		first.disposeLaunchCapsule?.();
-		const entries = readFileSync(first.sessionFile, "utf8").trim().split("\n").map((line) => JSON.parse(line));
-		for (const entry of entries) {
-			if (entry.customType === "pi-subagents_launch_metadata") {
-				entry.data.muxBackend = "legacy-mux";delete entry.data.rexSessionId;
-			}
-		}
-		writeFileSync(first.sessionFile, entries.map((entry) => JSON.stringify(entry)).join("\n") + "\n");
-		const before = f.calls().filter((call) => call[1] === "split").length;
-		await assert.rejects(resumeSubagentSession({ sessionFile: first.sessionFile }, resumeRuntime()), /Cannot resume legacy-mux child in rex/);
-		assert.equal(f.calls().filter((call) => call[1] === "split").length, before);
+		// Another Rex session id proves the version check runs before the Rex session check.
+		rewriteAsVersion1(first.sessionFile, "session:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+		const before = readFileSync(first.sessionFile, "utf8");
+		const splits = () => f.calls().filter((call) => call[1] === "split" || call[1] === "window").length;
+		const splitsBefore = splits();
+		const expected = preRexOnly(first.sessionFile);
+		await assert.rejects(resumeSubagentSession({ sessionFile: first.sessionFile, task: "Continue." }, resumeRuntime()), expected);
+		await assert.rejects(resumeSubagentSession({ sessionFile: first.sessionFile, mode: "background" }, resumeRuntime()), expected);
+
+		// A child reattached after reload carries version 1 metadata in memory into wrap-up.
+		first.launchMetadata = JSON.parse(before.split("\n").find((line) => line.includes("pi-subagents_launch_metadata"))!).data;
+		first.timeoutWrapUp = { kind: "timeout", seconds: 10, threshold: 80 };
+		await assert.rejects(restartSubagentForTimeoutWrapUp(first), expected);
+
+		// Version 1 wins over the outside-Rex error too: it cannot be resumed anywhere.
+		delete process.env.REX_BLOCK;delete process.env.REX_SESSION;
+		await assert.rejects(resumeSubagentSession({ sessionFile: first.sessionFile }, { ...resumeRuntime(), isMuxAvailable: () => false }), expected);
+		await assert.rejects(restartSubagentForTimeoutWrapUp(first), expected);
+
+		assert.equal(readFileSync(first.sessionFile, "utf8"), before);
+		assert.equal(splits(), splitsBefore);
 	});
 
 	it("runtime kill closes recorded child after parent block disappears", async () => {

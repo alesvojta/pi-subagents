@@ -17,7 +17,7 @@ import {
 
 function launchMetadata(cwd: string): PersistedSubagentLaunchMetadata {
 	return {
-		version: 1,
+		version: 2,
 		timestamp: "2026-06-01T00:00:00.000Z",
 		name: "child-audit",
 		title: "Child audit",

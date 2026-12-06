@@ -3,7 +3,6 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { dirname, join } from "node:path";
 import { SessionManager } from "@earendil-works/pi-coding-agent";
 import type { AgentDefaults } from "../agents/definitions.ts";
-import type { MuxBackend } from "../mux/core.ts";
 import type { RexPlacementPolicy } from "../mux/rex-placement.ts";
 import type { ParentClosePolicy, SubagentParamsInput } from "../types.ts";
 import { getEntries } from "./session.ts";
@@ -22,15 +21,13 @@ export interface ChildContextBoundaryOptions {
 export type ResumeMode = "interactive" | "background";
 
 export interface PersistedSubagentLaunchMetadata {
-	version: 1;
+	version: 2;
 	timestamp: string;
 	name: string;
 	title?: string;
 	sessionTitle?: string;
 	agent?: string;
 	mode: ResumeMode;
-	/** Interactive backend at launch; transitions into or out of Rex require matching ownership. */
-	muxBackend?: MuxBackend;
 	/** Rex resumes must remain in the original owning project session. */
 	rexSessionId?: string;
 	sessionMode: SubagentSessionMode;
@@ -88,6 +85,40 @@ export interface PersistedSubagentLaunchMetadata {
 }
 
 const SUBAGENT_LAUNCH_METADATA_CUSTOM_TYPE = "pi-subagents_launch_metadata";
+
+/**
+ * Version 1 launch metadata comes from sessions launched before the Rex-only
+ * release. ADR 0001: it is never read, and resume or wrap-up of such a session
+ * fails instead of silently treating it as a session without metadata.
+ */
+function isPreRexOnlyLaunchMetadata(data: unknown): boolean {
+	return typeof data === "object" && data !== null && (data as { version?: unknown }).version === 1;
+}
+
+function preRexOnlySessionError(sessionFile: string): Error {
+	return new Error(
+		`Session ${sessionFile} was launched before the Rex-only release and cannot be resumed. ` +
+			`Start a new child, or open the session by hand with \`pi --session ${sessionFile}\`.`,
+	);
+}
+
+/** Wrap-up restarts from in-memory metadata, which a child reattached after reload may carry from before the upgrade. */
+export function assertLaunchMetadataAfterRexOnly(metadata: unknown, sessionFile: string): void {
+	if (isPreRexOnlyLaunchMetadata(metadata)) throw preRexOnlySessionError(sessionFile);
+}
+
+export function assertSessionLaunchedAfterRexOnly(sessionFile: string): void {
+	let entries: Array<Record<string, unknown>>;
+	try {
+		entries = getEntries(sessionFile) as Array<Record<string, unknown>>;
+	} catch {
+		return;
+	}
+	for (const entry of entries) {
+		if (entry?.type !== "custom" || entry.customType !== SUBAGENT_LAUNCH_METADATA_CUSTOM_TYPE) continue;
+		assertLaunchMetadataAfterRexOnly(entry.data, sessionFile);
+	}
+}
 
 /**
  * Generate a unique session file path for a subagent.
@@ -337,7 +368,7 @@ export function readSubagentLaunchMetadataEntries(path: string): PersistedSubage
 		for (const entry of entries) {
 			if (entry?.type !== "custom" || entry.customType !== SUBAGENT_LAUNCH_METADATA_CUSTOM_TYPE) continue;
 			const data = entry.data as Partial<PersistedSubagentLaunchMetadata> | undefined;
-			if (!data || data.version !== 1 || !isResumeMode(data.mode)) continue;
+			if (!data || data.version !== 2 || !isResumeMode(data.mode)) continue;
 			metadata.push(data as PersistedSubagentLaunchMetadata);
 		}
 	} catch {

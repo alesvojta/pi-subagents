@@ -33,10 +33,10 @@ async function resumeRexChild(task: string, extra: Record<string, unknown> = {})
 	writeFileSync(sessionFile, `${JSON.stringify({ type: "session", version: 3, id: "child-session",
 		timestamp: new Date().toISOString(), cwd: dir })}\n`);
 	await writeSubagentLaunchMetadataEntryForTest(sessionFile, {
-		version: 1, timestamp: new Date().toISOString(), name: "resume-child", agent: "scout", mode: "interactive",
+		version: 2, timestamp: new Date().toISOString(), name: "resume-child", agent: "scout", mode: "interactive",
 		sessionMode: "fork", autoExit: true, parentClosePolicy: "terminate", async: true, denyTools: [],
 		noContextFiles: false, noSession: false, agentConfigDir: dir, cwd: dir, boundarySystemPrompt: false,
-		muxBackend: "rex", rexSessionId: REX_SESSION, ...extra,
+		rexSessionId: REX_SESSION, ...extra,
 	});
 	const running = await resumeSubagentSession({ sessionFile, task }, resumeRuntime());
 	try {

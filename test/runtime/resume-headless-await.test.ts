@@ -27,7 +27,7 @@ function writeAsyncChildSession(dir: string): string {
 		})}\n`,
 	);
 	writeSubagentLaunchMetadataEntry(sessionFile, {
-		version: 1,
+		version: 2,
 		timestamp: new Date().toISOString(),
 		name: "async-child",
 		mode: "background",

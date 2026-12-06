@@ -10,7 +10,7 @@ import {
 describe("resume model launch configuration", () => {
 	it("resolves resume model override unless launch metadata opts out", async () => {
 		const base = {
-			version: 1 as const,
+			version: 2 as const,
 			timestamp: "2026-05-08T00:00:00.000Z",
 			name: "code-review",
 			mode: "background" as const,
@@ -48,7 +48,7 @@ describe("resume model launch configuration", () => {
 
 	it("rejects resume model overrides outside persisted allowed models", () => {
 		const base = {
-			version: 1 as const,
+			version: 2 as const,
 			timestamp: "2026-05-08T00:00:00.000Z",
 			name: "code-review",
 			mode: "background" as const,
@@ -92,7 +92,7 @@ describe("resume model launch configuration", () => {
 
 	it("implicitly allows the persisted default model plus its thinking on resume", () => {
 		const base = {
-			version: 1 as const,
+			version: 2 as const,
 			timestamp: "2026-05-08T00:00:00.000Z",
 			name: "reviewer",
 			mode: "background" as const,
@@ -130,7 +130,7 @@ describe("resume model launch configuration", () => {
 	it("accepts newly supported Pi thinking levels on resume", () => {
 		const overridden = resolveResumeLaunchMetadataForInvocationForTest(
 			{
-				version: 1,
+				version: 2,
 				timestamp: "2026-05-08T00:00:00.000Z",
 				name: "reviewer",
 				mode: "background",
@@ -167,7 +167,7 @@ describe("resume model launch configuration", () => {
 	it("clears stale thinking when resume override drops unsupported inherited thinking", async () => {
 		const overridden = resolveResumeLaunchMetadataForInvocationForTest(
 			{
-				version: 1,
+				version: 2,
 				timestamp: "2026-05-08T00:00:00.000Z",
 				name: "scout",
 				mode: "background",
@@ -217,7 +217,7 @@ describe("resume model launch configuration", () => {
 	it("applies explicit resume thinking override when model string omits thinking", async () => {
 		const overridden = resolveResumeLaunchMetadataForInvocationForTest(
 			{
-				version: 1,
+				version: 2,
 				timestamp: "2026-05-08T00:00:00.000Z",
 				name: "scout",
 				mode: "background",
@@ -262,7 +262,7 @@ describe("resume model launch configuration", () => {
 	it("records ignored model and thinking overrides separately", () => {
 		const metadata = resolveResumeLaunchMetadataForInvocationForTest(
 			{
-				version: 1,
+				version: 2,
 				timestamp: "2026-05-08T00:00:00.000Z",
 				name: "scout",
 				mode: "background",
@@ -294,7 +294,7 @@ describe("resume model launch configuration", () => {
 			() =>
 				resolveResumeLaunchMetadataForInvocationForTest(
 					{
-						version: 1,
+						version: 2,
 						timestamp: "2026-05-08T00:00:00.000Z",
 						name: "legacy",
 						mode: "background",

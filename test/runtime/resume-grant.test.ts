@@ -45,7 +45,7 @@ function launchMetadata(
 ): PersistedSubagentLaunchMetadata {
 	const cwd = dirname(sessionFile);
 	return {
-		version: 1,
+		version: 2,
 		timestamp: new Date().toISOString(),
 		name: "worker-child",
 		agent: "worker",
@@ -99,7 +99,7 @@ describe("resume spawn grant", () => {
 		const narrowedGranted = narrowSpawnBudget({ spawnBudget: 2 }, null, null);
 		const narrowedExhausted = narrowSpawnBudget({ spawnBudget: 1 }, 1, null);
 		const metadata = {
-			version: 1 as const,
+			version: 2 as const,
 			timestamp: "2026-05-08T00:00:00.000Z",
 			name: "resumed-child",
 			mode: "background" as const,

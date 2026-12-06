@@ -35,7 +35,7 @@ describe("auto-exit persistence (legacy background metadata)", () => {
 
 		// Write metadata with auto-exit: false (as the agent file specifies)
 		await writeSubagentLaunchMetadataEntryForTest(sessionFile, {
-			version: 1,
+			version: 2,
 			timestamp: new Date().toISOString(),
 			name: "test-child",
 			mode: "background",
@@ -84,7 +84,7 @@ describe("auto-exit persistence (legacy background metadata)", () => {
 
 		// Write metadata as it would be persisted after the fix
 		await writeSubagentLaunchMetadataEntryForTest(sessionFile, {
-			version: 1,
+			version: 2,
 			timestamp: new Date().toISOString(),
 			name: "resume-child",
 			mode: "background",
@@ -134,7 +134,7 @@ describe("auto-exit persistence (legacy background metadata)", () => {
 
 		// Metadata without autoExit field
 		await writeSubagentLaunchMetadataEntryForTest(sessionFile, {
-			version: 1,
+			version: 2,
 			timestamp: new Date().toISOString(),
 			name: "no-autoexit-child",
 			mode: "background",
@@ -173,7 +173,7 @@ describe("auto-exit persistence (legacy background metadata)", () => {
 		);
 
 		await writeSubagentLaunchMetadataEntryForTest(sessionFile, {
-			version: 1,
+			version: 2,
 			timestamp: new Date().toISOString(),
 			name: "autoexit-child",
 			mode: "background",

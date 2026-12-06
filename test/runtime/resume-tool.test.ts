@@ -156,7 +156,7 @@ describe("subagent_resume approval args", () => {
 				}) + "\n",
 			);
 			await writeSubagentLaunchMetadataEntryForTest(sessionFile, {
-				version: 1,
+				version: 2,
 				timestamp: new Date().toISOString(),
 				name: "context-aware-child",
 				mode: "background",
@@ -200,7 +200,7 @@ describe("subagent_resume approval args", () => {
 				}) + "\n",
 			);
 			await writeSubagentLaunchMetadataEntryForTest(sessionFile, {
-				version: 1,
+				version: 2,
 				timestamp: new Date().toISOString(),
 				name: "quiet-context-child",
 				mode: "background",
@@ -244,7 +244,7 @@ describe("subagent_resume approval args", () => {
 				}) + "\n",
 			);
 			await writeSubagentLaunchMetadataEntryForTest(sessionFile, {
-				version: 1,
+				version: 2,
 				timestamp: new Date().toISOString(),
 				name: "resume-child",
 				mode: "background",
@@ -290,7 +290,7 @@ describe("subagent_resume approval args", () => {
 				}) + "\n",
 			);
 			await writeSubagentLaunchMetadataEntryForTest(sessionFile, {
-				version: 1,
+				version: 2,
 				timestamp: new Date().toISOString(),
 				name: "trusted-background",
 				mode: "background",
@@ -365,7 +365,7 @@ describe("subagent_resume extension parity", () => {
 				}) + "\n",
 			);
 			await writeSubagentLaunchMetadataEntryForTest(sessionFile, {
-				version: 1,
+				version: 2,
 				timestamp: new Date().toISOString(),
 				name: "resume-child",
 				mode: "background",
@@ -485,7 +485,7 @@ cat > '${stdinLog}'
 				}) + "\n",
 			);
 			await writeSubagentLaunchMetadataEntryForTest(sessionFile, {
-				version: 1,
+				version: 2,
 				timestamp: new Date().toISOString(),
 				name: "resume-child",
 				agent: "scout",
@@ -554,7 +554,7 @@ describe("subagent_resume same-session guard", () => {
 			}) + "\n",
 		);
 		await writeSubagentLaunchMetadataEntryForTest(sessionFile, {
-			version: 1,
+			version: 2,
 			timestamp: "2026-05-08T00:00:00.000Z",
 			name: "scout",
 			agent: "scout",

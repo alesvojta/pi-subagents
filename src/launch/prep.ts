@@ -348,7 +348,7 @@ export function buildPersistedSubagentLaunchMetadata(
 					: undefined;
 
 	return {
-		version: 1,
+		version: 2,
 		timestamp: new Date().toISOString(),
 		name: params.name,
 		...(params.title ? { title: params.title } : {}),

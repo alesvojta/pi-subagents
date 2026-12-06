@@ -299,7 +299,7 @@ describe("subagents-view overlay", () => {
 					type: "custom",
 					customType: "pi-subagents_launch_metadata",
 					data: {
-						version: 1,
+						version: 2,
 						timestamp: "2026-05-24T00:00:00.000Z",
 						name: "scout",
 						mode: "background",
@@ -687,7 +687,7 @@ describe("subagents-view overlay", () => {
 				})}\n${JSON.stringify({
 					type: "custom",
 					customType: "pi-subagents_launch_metadata",
-					data: { version: 1, mode: "background" },
+					data: { version: 2, mode: "background" },
 				})}\n${JSON.stringify({
 					type: "message",
 					message: {

@@ -47,10 +47,10 @@ async function writeRexChildSession(dir: string, extra: Record<string, unknown> 
 	writeFileSync(sessionFile, `${JSON.stringify({ type: "session", version: 3, id: "child-session",
 		timestamp: new Date().toISOString(), cwd: dir })}\n`);
 	await writeSubagentLaunchMetadataEntryForTest(sessionFile, {
-		version: 1, timestamp: new Date().toISOString(), name: "resume-child", agent: "scout", mode: "interactive",
+		version: 2, timestamp: new Date().toISOString(), name: "resume-child", agent: "scout", mode: "interactive",
 		sessionMode: "fork", parentClosePolicy: "terminate", async: true, denyTools: [], noContextFiles: false,
 		noSession: false, agentConfigDir: dir, cwd: dir, boundarySystemPrompt: false,
-		muxBackend: "rex", rexSessionId: REX_SESSION, ...extra,
+		rexSessionId: REX_SESSION, ...extra,
 	});
 	return sessionFile;
 }
@@ -89,7 +89,7 @@ printenv | sort > '${envLog}'
 				}) + "\n",
 			);
 			await writeSubagentLaunchMetadataEntryForTest(sessionFile, {
-				version: 1,
+				version: 2,
 				timestamp: new Date().toISOString(),
 				name: "resume-child",
 				agent: "scout",
@@ -184,7 +184,7 @@ printenv | sort > '${envLog}'
 				}) + "\n",
 			);
 			await writeSubagentLaunchMetadataEntryForTest(sessionFile, {
-				version: 1,
+				version: 2,
 				timestamp: new Date().toISOString(),
 				name: "legacy-background",
 				mode: "background",

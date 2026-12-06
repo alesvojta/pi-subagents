@@ -32,7 +32,7 @@ async function readNonEmptyFileEventually(path: string): Promise<string> {
 
 function makeMetadata(dir: string): PersistedSubagentLaunchMetadata {
 	return {
-		version: 1,
+		version: 2,
 		timestamp: new Date().toISOString(),
 		name: "timeout-child",
 		agent: "scout",
@@ -86,7 +86,7 @@ function makeRexRunning(dir: string, extra: Partial<PersistedSubagentLaunchMetad
 		`${JSON.stringify({ type: "session", version: 3, id: "child", timestamp: new Date().toISOString(), cwd: dir })}\n`);
 	const running = makeRunning(dir, sessionFile);
 	running.mode = "interactive";
-	running.launchMetadata = { ...makeMetadata(dir), mode: "interactive", muxBackend: "rex", rexSessionId: REX_SESSION, ...extra };
+	running.launchMetadata = { ...makeMetadata(dir), mode: "interactive", rexSessionId: REX_SESSION, ...extra };
 	return running;
 }
 

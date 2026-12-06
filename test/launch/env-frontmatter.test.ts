@@ -128,7 +128,7 @@ describe("env frontmatter field", () => {
 		const dir = createTestDir();
 		const child = join(dir, "child.jsonl");
 		await writeSubagentLaunchMetadataEntryForTest(child, {
-			version: 1,
+			version: 2,
 			timestamp: "2026-05-08T00:00:00.000Z",
 			name: "env-child",
 			mode: "background",

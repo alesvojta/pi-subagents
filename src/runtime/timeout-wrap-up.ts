@@ -20,8 +20,9 @@ import { buildInteractiveShellCommand } from "../launch/shell-command.ts";
 import { getSkillVisibilitySpec, PI_SUBAGENT_SKILL_VISIBILITY } from "../launch/skill-visibility.ts";
 import { createRexCommandSurface, requireRexCaller, rexChildTarget } from "../mux/rex.ts";
 import { closeSurfaceAsync } from "../mux/io.ts";
-import { getMuxBackend, requireMuxBackend } from "../mux.ts";
+import { requireMuxBackend } from "../mux.ts";
 import { clearSubagentExitSidecar } from "../session/exit-sidecar.ts";
+import { assertLaunchMetadataAfterRexOnly } from "../session/session-files.ts";
 import { PI_SUBAGENT_CONTEXT_WARN_STEP, PI_SUBAGENT_CONTEXT_WARN_THRESHOLD } from "../tools/context-reminders.ts";
 import {
 	formatTimeoutWarning,
@@ -65,6 +66,8 @@ async function getWrapUpLaunchParts(running: RunningSubagent, signal?: AbortSign
 }> {
 	const metadata = running.launchMetadata;
 	if (!metadata) throw new Error("The original launch metadata is unavailable.");
+	// Before the Rex check in the interactive branch: version 1 cannot be restarted anywhere.
+	assertLaunchMetadataAfterRexOnly(metadata, running.sessionFile);
 	const subagentDonePath = join(dirname(fileURLToPath(import.meta.url)), "..", "tools", "subagent-done.ts");
 	const invocationMetadata = {
 		...metadata,
@@ -169,11 +172,7 @@ export async function restartSubagentForTimeoutWrapUp(
 	resolveRuntimeExecutable();
 	getPiInvocation([]);
 	const metadata = running.launchMetadata!;
-	const backend = getMuxBackend();
-	if (metadata.muxBackend && metadata.muxBackend !== backend && (metadata.muxBackend === "rex" || backend === "rex")) {
-		throw new Error(`Cannot restart ${metadata.muxBackend} child in ${backend ?? "unknown"} context`);
-	}
-	requireMuxBackend(backend);
+	requireMuxBackend();
 	const rexTarget = requireRexCaller();
 	if (metadata.rexSessionId && metadata.rexSessionId !== rexTarget.sessionId) {
 		throw new Error("Cannot restart Rex child in a different Rex session");

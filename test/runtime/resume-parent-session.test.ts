@@ -39,7 +39,7 @@ async function resumedChildEnv(parentSessionId: string | undefined): Promise<str
 		`${JSON.stringify({ type: "session", version: 3, id: "child", timestamp: new Date().toISOString(), cwd: dir })}\n`,
 	);
 	await writeSubagentLaunchMetadataEntryForTest(sessionFile, {
-		version: 1,
+		version: 2,
 		timestamp: new Date().toISOString(),
 		name: "resume-child",
 		agent: "scout",

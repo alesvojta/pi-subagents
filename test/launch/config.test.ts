@@ -258,7 +258,7 @@ describe("agent launch configuration", () => {
 	it("keeps approval args before persisted flags so flags remain the escape hatch", async () => {
 		assert.deepEqual(
 			await getPersistedSessionParityArgsForTest({
-				version: 1,
+				version: 2,
 				timestamp: "2026-05-08T00:00:00.000Z",
 				name: "trusted-child",
 				mode: "interactive",
@@ -286,7 +286,7 @@ describe("agent launch configuration", () => {
 
 	it("keeps a resumed child's spawning tools in its narrowed tools allowlist", async () => {
 		const metadata = {
-			version: 1 as const,
+			version: 2 as const,
 			timestamp: "2026-05-08T00:00:00.000Z",
 			name: "spawning-child",
 			mode: "background" as const,
@@ -701,7 +701,7 @@ describe("agent launch configuration", () => {
 		assert.equal(buildResumePiArgsForTest("child.jsonl", "interactive").includes(weirdTask), false);
 
 		const metadata = {
-			version: 1 as const,
+			version: 2 as const,
 			timestamp: "2026-05-08T00:00:00.000Z",
 			name: "resumed-child",
 			mode: "background" as const,
@@ -779,7 +779,7 @@ describe("agent launch configuration", () => {
 		const dir = createTestDir();
 		const child = join(dir, "interactive-metadata-child.jsonl");
 		await writeSubagentLaunchMetadataEntryForTest(child, {
-			version: 1,
+			version: 2,
 			timestamp: "2026-05-08T00:00:00.000Z",
 			name: "interactive-child",
 			mode: "interactive",
@@ -832,7 +832,7 @@ describe("agent launch configuration", () => {
 		const dir = createTestDir();
 		const child = join(dir, "direct-metadata-child.jsonl");
 		await writeSubagentLaunchMetadataEntryForTest(child, {
-			version: 1,
+			version: 2,
 			timestamp: "2026-05-08T00:00:00.000Z",
 			name: "direct-child",
 			mode: "background",
@@ -865,7 +865,7 @@ describe("agent launch configuration", () => {
 		const dir = createTestDir();
 		const child = join(dir, "standalone-child.jsonl");
 		await writeSubagentLaunchMetadataEntryForTest(child, {
-			version: 1,
+			version: 2,
 			timestamp: "2026-05-08T00:00:00.000Z",
 			name: "standalone-child",
 			mode: "background",

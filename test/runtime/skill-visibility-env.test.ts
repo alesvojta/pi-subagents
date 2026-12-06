@@ -58,7 +58,7 @@ async function resumeAndCapture(dir: string, skills: string | undefined): Promis
 			`${JSON.stringify({ type: "session", version: 3, id: "child", timestamp: new Date().toISOString(), cwd: dir })}\n`,
 		);
 		await writeSubagentLaunchMetadataEntryForTest(sessionFile, {
-			version: 1,
+			version: 2,
 			timestamp: new Date().toISOString(),
 			name: "visibility-child",
 			agent: "scout",
@@ -134,7 +134,7 @@ describe("skill visibility env on resume and timeout wrap-up", () => {
 			process.env.PI_SUBAGENT_PI_COMMAND = writeCapturePi(dir, envLog);
 			process.env.PI_SUBAGENT_SKILL_VISIBILITY = skills === "tdd" ? "context7=auto" : "";
 			const metadata: PersistedSubagentLaunchMetadata = {
-				version: 1,
+				version: 2,
 				timestamp: new Date().toISOString(),
 				name: "wrapup-child",
 				agent: "scout",

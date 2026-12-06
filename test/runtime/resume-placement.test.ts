@@ -41,7 +41,7 @@ describe("subagent_resume name identity", () => {
 		writeFileSync(sessionFile, `${JSON.stringify(header)}\n`);
 
 		await writeSubagentLaunchMetadataEntryForTest(sessionFile, {
-			version: 1,
+			version: 2,
 			timestamp: new Date().toISOString(),
 			name: "magician",
 			title: "Say hi",
@@ -83,7 +83,7 @@ describe("subagent_resume name identity", () => {
 		);
 
 		await writeSubagentLaunchMetadataEntryForTest(sessionFile, {
-			version: 1,
+			version: 2,
 			timestamp: new Date().toISOString(),
 			name: "scout",
 			agent: "scout",

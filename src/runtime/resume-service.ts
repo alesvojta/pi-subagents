@@ -29,11 +29,12 @@ import { expandSubagentTask } from "../launch/task-expansion.ts";
 import { resolveSubagentCwd } from "../launch/runtime-paths.ts";
 import { buildInteractiveShellCommand } from "../launch/shell-command.ts";
 import { createRexCommandSurface, requireRexCaller, rexChildTarget } from "../mux/rex.ts";
-import { getMuxBackend, requireMuxBackend } from "../mux.ts";
+import { requireMuxBackend } from "../mux.ts";
 import { clearSubagentExitSidecar } from "../session/exit-sidecar.ts";
 import { clearSubagentTimeoutSidecar, readSubagentTimeoutSidecar } from "../session/timeout-sidecar.ts";
 import { getEntryCount } from "../session/session.ts";
 import {
+	assertSessionLaunchedAfterRexOnly,
 	isResumeMode,
 	type PersistedSubagentLaunchMetadata,
 	readSubagentExtensionEntry,
@@ -226,6 +227,8 @@ async function resumeSubagentSessionWithoutWidth(
 	if (!existsSync(sessionFile)) {
 		throw new Error(`Session file not found: ${sessionFile}`);
 	}
+	// Before every other check, including the Rex ones: version 1 cannot be resumed anywhere.
+	assertSessionLaunchedAfterRexOnly(sessionFile);
 
 	const explicitMode = isResumeMode(input.mode) ? input.mode : undefined;
 	const metadata = resolveResumeLaunchMetadata(sessionFile, explicitMode);
@@ -472,12 +475,7 @@ async function resumeSubagentSessionWithoutWidth(
 		resolveRuntimeExecutable();
 		getPiInvocation([]);
 		const surfaceName = invocationMetadata?.sessionTitle ?? displayName;
-		const backend = getMuxBackend();
-		if (invocationMetadata?.muxBackend && invocationMetadata.muxBackend !== backend &&
-			(invocationMetadata.muxBackend === "rex" || backend === "rex")) {
-			throw new Error(`Cannot resume ${invocationMetadata.muxBackend} child in ${backend ?? "unknown"} context`);
-		}
-		requireMuxBackend(backend);
+		requireMuxBackend();
 		const rexTarget = requireRexCaller();
 		if (invocationMetadata?.rexSessionId && invocationMetadata.rexSessionId !== rexTarget.sessionId) {
 			throw new Error("Cannot resume Rex child in a different Rex session");

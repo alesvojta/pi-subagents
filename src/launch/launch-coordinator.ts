@@ -78,10 +78,10 @@ export async function coordinateSubagentLaunch(
 	);
 	const systemPrompt = getCoordinatedSystemPrompt(prepared);
 	const agentEnv = parseEnvString(prepared.agentDefs?.env);
-	const rexPlacementPolicy =
-		options.mode === "interactive" && getMuxBackend() === "rex"
-			? resolveRexPlacementPolicy(agentEnv.PI_SUBAGENT_REX_PLACEMENT ?? process.env.PI_SUBAGENT_REX_PLACEMENT)
-			: undefined;
+	const interactiveInRex = options.mode === "interactive" && getMuxBackend() === "rex";
+	const rexPlacementPolicy = interactiveInRex
+		? resolveRexPlacementPolicy(agentEnv.PI_SUBAGENT_REX_PLACEMENT ?? process.env.PI_SUBAGENT_REX_PLACEMENT)
+		: undefined;
 	const launchMetadata = buildPersistedSubagentLaunchMetadata(
 		prepared,
 		params,
@@ -91,11 +91,10 @@ export async function coordinateSubagentLaunch(
 		systemPrompt?.text ?? (prepared.identityInSystemPrompt ? prepared.identity : options.systemPrompt),
 		rexPlacementPolicy ? { rexPlacementPolicy } : undefined,
 	);
-	if (options.mode === "interactive") launchMetadata.muxBackend = getMuxBackend() ?? undefined;
-	if (launchMetadata.muxBackend === "rex") launchMetadata.rexSessionId = requireRexCaller().sessionId;
+	if (interactiveInRex) launchMetadata.rexSessionId = requireRexCaller().sessionId;
 	const storage = new ChildSessionStorage(prepared.subagentSessionFile);
-	// Standalone Rex sessions still need durable backend ownership before a later resume.
-	if (existsSync(prepared.subagentSessionFile) || launchMetadata.muxBackend === "rex") {
+	// Standalone Rex sessions still need their owning Rex session recorded before a later resume.
+	if (existsSync(prepared.subagentSessionFile) || interactiveInRex) {
 		if (seedMode === "fork") storage.writeModelState(launchMetadata);
 		await storage.writeLaunchMetadataWhenReady(launchMetadata, 0);
 	}
