@@ -1,9 +1,9 @@
 import { appendFileSync } from "node:fs";
+import type { OwnedBlock } from "../../src/rex/identity.ts";
 import { watchSubagent } from "../../src/runtime/interactive-watch.ts";
 import { stopRunningSubagent } from "../../src/runtime/running-registry.ts";
 import { writeSubagentExitSidecar } from "../../src/session/exit-sidecar.ts";
 import { readSubagentTimeoutSidecar } from "../../src/session/timeout-sidecar.ts";
-import type { OwnedBlock } from "../../src/rex/identity.ts";
 import type { RunningSubagent } from "../../src/types.ts";
 import {
 	afterEach,

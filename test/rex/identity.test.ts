@@ -1,5 +1,5 @@
 import { openBlock } from "../../src/rex/blocks.ts";
-import { isInsideRex, REX_SETUP_HINT, requireInsideRex, ownRexBlock } from "../../src/rex/identity.ts";
+import { isInsideRex, ownRexBlock, REX_SETUP_HINT, requireInsideRex } from "../../src/rex/identity.ts";
 import { assert, describe, it } from "../support/index.ts";
 import { REX_PARENT, REX_SESSION, useFakeRex } from "../support/rex.ts";
 
