@@ -1,5 +1,9 @@
 import { openBlock } from "../rex/blocks.ts";
-import { type OwnedBlock, ownedBlock, requireOwnRexBlock } from "../rex/identity.ts";
+import {
+	type OwnedBlock,
+	ownedBlock,
+	requireOwnRexBlock,
+} from "../rex/identity.ts";
 import type { RexPlacementContext } from "../rex/placement.ts";
 import { writeLaunchCapsule } from "./env-capsule.ts";
 
@@ -40,7 +44,8 @@ export interface ChildBlock {
 export function openChildBlock(input: ChildBlockInput): ChildBlock {
 	const parentBlock = requireOwnRexBlock();
 	const saved = input.savedRexSession;
-	if (saved?.sessionId && saved.sessionId !== parentBlock.sessionId) throw new Error(saved.mismatchError);
+	if (saved?.sessionId && saved.sessionId !== parentBlock.sessionId)
+		throw new Error(saved.mismatchError);
 	const { argv, capsulePath, dispose } = writeLaunchCapsule({
 		cwd: input.cwd,
 		piArgs: input.piArgs,
@@ -50,7 +55,11 @@ export function openChildBlock(input: ChildBlockInput): ChildBlock {
 	});
 	try {
 		const blockId = openBlock(input.title, argv, input.cwd, input.placement);
-		return { block: ownedBlock(parentBlock, blockId), capsulePath, disposeCapsule: dispose };
+		return {
+			block: ownedBlock(parentBlock, blockId),
+			capsulePath,
+			disposeCapsule: dispose,
+		};
 	} catch (error) {
 		// The block never started the runner, so nothing will consume the
 		// capsule. Delete it rather than leaving credentials on disk.
