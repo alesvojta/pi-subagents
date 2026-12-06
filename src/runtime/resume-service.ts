@@ -11,7 +11,7 @@ import { resolveDenyEnvPatterns } from "../launch/child-env.ts";
 import { CHILD_CONTEXT_BOUNDARY_SYSTEM_PROMPT } from "../launch/context-boundary.ts";
 import { parseEnvString } from "../launch/env.ts";
 import { getSkillVisibilitySpec, PI_SUBAGENT_SKILL_VISIBILITY } from "../launch/skill-visibility.ts";
-import { assertInteractiveChildInRex, resolveSubagentTimeoutState } from "../launch/policy.ts";
+import { resolveSubagentTimeoutState } from "../launch/policy.ts";
 import {
 	getExtensionLaunchArgs,
 	getPersistedPromptLaunchArgs,
@@ -28,8 +28,8 @@ import {
 import { expandSubagentTask } from "../launch/task-expansion.ts";
 import { resolveSubagentCwd } from "../launch/runtime-paths.ts";
 import { buildInteractiveShellCommand } from "../launch/shell-command.ts";
-import { createRexCommandSurface, requireRexCaller, rexChildTarget } from "../mux/rex.ts";
-import { requireMuxBackend } from "../mux.ts";
+import { createRexCommandSurface } from "../rex/blocks.ts";
+import { assertInteractiveChildInRex, requireInsideRex, requireRexCaller, rexChildTarget } from "../rex/identity.ts";
 import { clearSubagentExitSidecar } from "../session/exit-sidecar.ts";
 import { clearSubagentTimeoutSidecar, readSubagentTimeoutSidecar } from "../session/timeout-sidecar.ts";
 import { getEntryCount } from "../session/session.ts";
@@ -68,7 +68,7 @@ import {
 } from "./spawn-width.ts";
 
 export interface ResumeServiceRuntime {
-	isMuxAvailable(): boolean;
+	isInsideRex(): boolean;
 	watchBackgroundSubagent(running: RunningSubagent, signal: AbortSignal): Promise<SubagentResult>;
 	watchSubagent(running: RunningSubagent, signal: AbortSignal): Promise<SubagentResult>;
 	getWatcherSignal(running: RunningSubagent, controller: AbortController): AbortSignal;
@@ -284,7 +284,7 @@ async function resumeSubagentSessionWithoutWidth(
 	const displayName = input.name ?? name;
 
 	if (metadata.mode === "interactive") {
-		assertInteractiveChildInRex(input.agent ?? targetAgent ?? name, runtime.isMuxAvailable());
+		assertInteractiveChildInRex(input.agent ?? targetAgent ?? name, runtime.isInsideRex());
 	}
 
 	// Guard: reject duplicate resume of the same session file
@@ -475,7 +475,7 @@ async function resumeSubagentSessionWithoutWidth(
 		resolveRuntimeExecutable();
 		getPiInvocation([]);
 		const surfaceName = invocationMetadata?.sessionTitle ?? displayName;
-		requireMuxBackend();
+		requireInsideRex();
 		const rexTarget = requireRexCaller();
 		if (invocationMetadata?.rexSessionId && invocationMetadata.rexSessionId !== rexTarget.sessionId) {
 			throw new Error("Cannot resume Rex child in a different Rex session");

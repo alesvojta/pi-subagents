@@ -1,4 +1,4 @@
-import { rexChildTarget } from "../../src/mux/rex.ts";
+import { rexChildTarget } from "../../src/rex/identity.ts";
 import { SubagentsOverlayController as SubagentsOverlay } from "../../src/tools/overlay/index.ts";
 import { focusSubagent } from "../../src/tools/subagent-focus.ts";
 import { registerSubagentsView } from "../../src/tools/subagents-view.ts";

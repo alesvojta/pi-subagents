@@ -15,7 +15,7 @@ import { lastRexLaunch, REX_SESSION, useFakeRex } from "../support/rex.ts";
 
 const quietResult = async () => ({ name: "", task: "", summary: "", exitCode: 0, elapsed: 0 });
 const resumeRuntime = () => ({
-	isMuxAvailable: () => true,
+	isInsideRex: () => true,
 	watchBackgroundSubagent: quietResult,
 	watchSubagent: quietResult,
 	getWatcherSignal: (_running: unknown, controller: AbortController) => controller.signal,

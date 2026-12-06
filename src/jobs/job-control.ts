@@ -3,7 +3,7 @@ import { closeSync, createReadStream, existsSync, openSync, readdirSync, readSyn
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { stripVTControlCharacters } from "node:util";
-import { closeRexSurface, focusRexChild, RexPaneGoneError } from "../mux/rex.ts";
+import { closeRexSurface, focusRexChild, RexPaneGoneError } from "../rex/blocks.ts";
 import {
 	isJobId,
 	type JobResult,

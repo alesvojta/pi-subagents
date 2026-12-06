@@ -1,7 +1,7 @@
 import { stripVTControlCharacters } from "node:util";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
-import { readScreenAsync } from "../mux.ts";
+import { readRexScreenAsync, tailLines } from "../rex/blocks.ts";
 import { findRunningSubagent, findTrackedSubagent } from "../runtime/running-registry.ts";
 import { runningSubagents } from "../runtime/state.ts";
 import type { RunningSubagent } from "../types.ts";
@@ -24,7 +24,9 @@ const PEEK_DESCRIPTION =
 /** Rules and frames (box drawing, block elements) carry no transcript text. */
 const DECORATION_LINE = /^[\s─-▟]*$/;
 
-type ScreenReader = typeof readScreenAsync;
+type ScreenReader = (surface: string, lines: number, owned?: RunningSubagent["rexTarget"]) => Promise<string>;
+
+const readScreenTail: ScreenReader = async (surface, lines, owned) => tailLines(await readRexScreenAsync(surface, owned), lines);
 
 function label(running: Pick<RunningSubagent, "name" | "id">): string {
 	return `subagent "${running.name}" (${running.id})`;
@@ -66,7 +68,7 @@ function isPaneGone(error: unknown, surface: string): boolean {
 	return stderr.includes(`"${surface}" not found`);
 }
 
-export async function peekSubagent(ref: string, lines?: number, readScreen: ScreenReader = readScreenAsync): Promise<string> {
+export async function peekSubagent(ref: string, lines?: number, readScreen: ScreenReader = readScreenTail): Promise<string> {
 	const query = ref.trim();
 	// A resumed child is running again under the ID of its cached completion, so running wins.
 	const live = findRunningSubagent(query);

@@ -1,9 +1,6 @@
 import { existsSync } from "node:fs";
-import {
-	getMuxBackend,
-	requireRexCaller,
-	resolveRexPlacementPolicy,
-} from "../mux.ts";
+import { isInsideRex, requireRexCaller } from "../rex/identity.ts";
+import { resolveRexPlacementPolicy } from "../rex/placement.ts";
 import { ChildSessionStorage } from "../session/child-session-storage.ts";
 import { getEntryCount } from "../session/session.ts";
 import {
@@ -78,7 +75,7 @@ export async function coordinateSubagentLaunch(
 	);
 	const systemPrompt = getCoordinatedSystemPrompt(prepared);
 	const agentEnv = parseEnvString(prepared.agentDefs?.env);
-	const interactiveInRex = options.mode === "interactive" && getMuxBackend() === "rex";
+	const interactiveInRex = options.mode === "interactive" && isInsideRex();
 	const rexPlacementPolicy = interactiveInRex
 		? resolveRexPlacementPolicy(agentEnv.PI_SUBAGENT_REX_PLACEMENT ?? process.env.PI_SUBAGENT_REX_PLACEMENT)
 		: undefined;

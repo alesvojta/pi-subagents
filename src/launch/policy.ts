@@ -2,7 +2,7 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import type { AgentDefaults } from "../agents/definitions.ts";
 import { getAgentConfigDir } from "../agents/definitions.ts";
-import { isMuxAvailable } from "../mux.ts";
+import { assertInteractiveChildInRex } from "../rex/identity.ts";
 import { parseTimeoutWarnThreshold } from "../tools/timeout-reminders.ts";
 import type { ParentClosePolicy, RunningSubagent, SubagentParamsInput, SubagentTimeoutBudget } from "../types.ts";
 
@@ -49,18 +49,6 @@ export function resolveSubagentBlocking(
 	agentDefs: AgentDefaults | null,
 ): boolean {
 	return agentDefs?.async === false;
-}
-
-/**
- * Interactive children open a Rex pane, so they need a parent running in Rex.
- * There is no silent switch to a background run: launch, resume, and timeout
- * wrap-up all fail with the same error outside Rex.
- */
-export function assertInteractiveChildInRex(agent: string, inRex: boolean = isMuxAvailable()): void {
-	if (inRex) return;
-	throw new Error(
-		`Interactive child "${agent}" needs Pi running inside Rex. Start Pi in a Rex block, or set "mode: background" for this agent.`,
-	);
 }
 
 export function shouldUseBackgroundLaunch(

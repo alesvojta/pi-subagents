@@ -11,14 +11,14 @@ if (process.env.PI_SUBAGENT_ALLOW_LIVE_WINDOWS !== "1") {
   console.log("SKIP: set PI_SUBAGENT_ALLOW_LIVE_WINDOWS=1 to create an isolated Rex test session.");
   process.exit(0);
 }
-const { createRexCommandSurface, closeRexSurface, rexChildTarget, waitForRexExit, readRexScreen, sendRexCommand, renameRexChild } = await import("../src/mux/rex.ts");
-const { liveRexEventStreams } = await import("../src/mux/rex-events.ts");
-const { getMuxBackend } = await import("../src/mux/core.ts");
+const { createRexCommandSurface, closeRexSurface, waitForRexExit, readRexScreen, renameRexChild } = await import("../src/rex/blocks.ts");
+const { isInsideRex, rexChildTarget } = await import("../src/rex/identity.ts");
+const { liveRexEventStreams } = await import("../src/rex/events.ts");
 const { pollForExit } = await import("../src/mux/poll.ts");
 const { buildInteractiveShellCommand } = await import("../src/launch/shell-command.ts");
 const { watchSubagent } = await import("../src/runtime/interactive-watch.ts");
 const { registerSetTabTitleTool } = await import("../src/tools/set-tab-title.ts");
-const root = realpathSync(mkdtempSync(join(tmpdir(), "pi-rex-mux-smoke-")));
+const root = realpathSync(mkdtempSync(join(tmpdir(), "pi-rex-blocks-smoke-")));
 const children = new Map();
 const rex = (...args) => execFileSync("rex", ["--autostart=false", ...args], { encoding: "utf8", timeout: 15_000 });
 const json = (...args) => JSON.parse(rex(...args));
@@ -31,14 +31,14 @@ const liveRexEventProcesses = () => {
   } catch { return 0; }
 };
 try {
-  const created = json("new", `pi-rex-mux-smoke-${process.pid}`, "--window", "Smoke anchor", "-c", root,
+  const created = json("new", `pi-rex-blocks-smoke-${process.pid}`, "--window", "Smoke anchor", "-c", root,
     "--shell=none", "--json", "--", process.execPath, "-e", "setInterval(()=>{},1000)");
   session = created.session_id;
   anchor = created.initial_windows[0].block_ids[0];
   // Rex terminals set only REX_BLOCK; the session is resolved from it.
   delete process.env.REX_SESSION;
   process.env.REX_BLOCK = anchor;
-  assert.equal(getMuxBackend(), "rex");
+  assert.equal(isInsideRex(), true);
   const parent = { sessionId: session, blockId: anchor };
   const create = (argv, label = "Smoke child") => {
     const block = createRexCommandSurface(label, argv, root);
@@ -56,12 +56,11 @@ try {
   }
   console.log("PASS: native split and live/already-exited wait payloads");
 
-  const input = create([process.execPath, "-e", "process.stdin.setEncoding('utf8');process.stdin.once('data',d=>{console.log('INPUT:'+JSON.stringify(d));process.exit(0)})"]);
-  sendRexCommand(input, "quotes ' and --literal", children.get(input));
-  assert.equal(await waitForRexExit(input, new AbortController().signal, children.get(input)), 0);
-  assert.match(readRexScreen(input, children.get(input)), /INPUT:.*quotes/);
-  close(input);
-  console.log("PASS: scoped literal input and capture");
+  const output = create([process.execPath, "-e", "console.log('OUTPUT:'+JSON.stringify(process.argv[1]))", "quotes ' and --literal"]);
+  assert.equal(await waitForRexExit(output, new AbortController().signal, children.get(output)), 0);
+  assert.match(readRexScreen(output, children.get(output)), /OUTPUT:.*quotes/);
+  close(output);
+  console.log("PASS: scoped capture of literal argv output");
 
   const running = create([process.execPath, "-e", "setInterval(()=>{},1000)"]);
   const waiterAbort = new AbortController();
@@ -201,7 +200,7 @@ try {
   assert.match(readRexScreen(orphan, saved), /^/);
   close(orphan);
   console.log("PASS: owned child cleanup after parent block disappears");
-  console.log("REX_LIVE_MUX_SMOKE_OK");
+  console.log("REX_LIVE_BLOCKS_SMOKE_OK");
 } finally {
   for (const [block, target] of children) {
     try { closeRexSurface(block, target); } catch (error) { console.error(`Cleanup ${block}: ${error.message}`); }

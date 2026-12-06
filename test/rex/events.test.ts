@@ -1,6 +1,6 @@
 import { pollForExit } from "../../src/mux/poll.ts";
-import { closeRexSurface, readRexScreen, waitForRexExit } from "../../src/mux/rex.ts";
-import { liveRexEventStreams, RexChildGoneError } from "../../src/mux/rex-events.ts";
+import { closeRexSurface, readRexScreen, waitForRexExit } from "../../src/rex/blocks.ts";
+import { liveRexEventStreams, RexChildGoneError } from "../../src/rex/events.ts";
 import { assert, describe, it, readFileSync, writeFileSync } from "../support/index.ts";
 import { REX_CHILD, REX_OTHER_SESSION, REX_SECOND_CHILD, REX_SESSION, useFakeRex } from "../support/rex.ts";
 

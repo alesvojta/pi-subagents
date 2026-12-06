@@ -2,7 +2,8 @@ import { existsSync, statSync } from "node:fs";
 import { traceSubagentLaunch } from "../launch/trace.ts";
 import type { PollResult } from "../mux/poll.ts";
 import { disposeSubagentLaunchCapsule } from "../launch/env-capsule.ts";
-import { consumeSubagentExitSignal, pollForExit, readScreenAsync } from "../mux.ts";
+import { consumeSubagentExitSignal, pollForExit } from "../mux/poll.ts";
+import { readRexScreenAsync, tailLines } from "../rex/blocks.ts";
 import { hasSubagentExitSidecar } from "../session/exit-sidecar.ts";
 import { findLastSubagentOutputWithSource, getEntryCount, getNewEntries } from "../session/session.ts";
 import { writeSubagentTimeoutSidecar } from "../session/timeout-sidecar.ts";
@@ -293,7 +294,7 @@ async function watchInteractiveGeneration(
 			// The child has already finished; diagnostic I/O must not turn its failure into a timeout.
 			if (deadlineTimer) { clearTimeout(deadlineTimer); deadlineTimer = undefined; }
 			try {
-				const screen = (await readScreenAsync(surface, 20, running.rexTarget)).trim().slice(-4000);
+				const screen = tailLines(await readRexScreenAsync(surface, running.rexTarget), 20).trim().slice(-4000);
 				if (screen) summary += `\n\nRex terminal output (exit ${pollResult.exitCode}):\n${screen}`;
 			} catch { /* Diagnostics must not replace the child's original status. */ }
 		}

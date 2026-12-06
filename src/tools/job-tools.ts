@@ -22,7 +22,7 @@ import {
 	watchRexJob,
 } from "../jobs/job-launch.ts";
 import { reattachRexJobs } from "../jobs/job-reattach.ts";
-import { rexCaller } from "../mux/rex.ts";
+import { rexCaller } from "../rex/identity.ts";
 import {
 	REX_JOB_LIST_TOOL_NAME,
 	REX_JOB_LOG_TOOL_NAME,

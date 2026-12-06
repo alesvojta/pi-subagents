@@ -112,7 +112,6 @@ export interface SubagentToolRuntime {
 	startWidgetRefresh(): void;
 	getLaunchedSubagentResult(running: RunningSubagent, signal?: AbortSignal): Promise<ToolResult>;
 	stopRunningSubagent(running: RunningSubagent): Promise<void>;
-	muxUnavailableResult(action: string): unknown;
 }
 
 type SubagentToolParams = Partial<SubagentParamsInput> & {

@@ -11,17 +11,6 @@ export {
 	shouldMarkUserTookOver,
 } from "../../src/auto-exit.ts";
 export {
-	closeSurface,
-	getMuxBackend,
-	isMuxAvailable,
-	muxSetupHint,
-	pollForExit,
-	readScreen,
-	readScreenAsync,
-	renameCurrentTab,
-	sendCommand,
-} from "../../src/mux.ts";
-export {
 	appendBranchSummary,
 	copySessionFile,
 	findLastAssistantMessage,

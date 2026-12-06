@@ -29,7 +29,7 @@ function launchFixture() {
 const runtime = { getContextWindow: () => 4096 };
 const params = { name: "rex-test-worker", title: "Rex backend launch test", agent: "rex-worker", task: "Test native launch." };
 const quietResult = async () => ({ name: "", task: "", summary: "", exitCode: 0, elapsed: 0 });
-const resumeRuntime = () => ({ ...runtime, isMuxAvailable: () => true,
+const resumeRuntime = () => ({ ...runtime, isInsideRex: () => true,
 	watchSubagent: quietResult, watchBackgroundSubagent: quietResult,
 	getWatcherSignal: (_running: unknown, controller: AbortController) => controller.signal,
 	startWidgetRefresh: () => {}, runningSubagents: new Map() });
@@ -159,8 +159,8 @@ describe("Rex interactive launch integration", () => {
 		const splits = f.calls().filter((call) => call[1] === "split").length;
 		delete process.env.REX_BLOCK;delete process.env.REX_SESSION;
 		const outsideRex = /^Error: Interactive child "rex-worker" needs Pi running inside Rex\. Start Pi in a Rex block, or set "mode: background" for this agent\.$/;
-		await assert.rejects(resumeSubagentSession({ sessionFile: first.sessionFile }, { ...resumeRuntime(), isMuxAvailable: () => false }), outsideRex);
-		await assert.rejects(resumeSubagentSession({ sessionFile: first.sessionFile, agent: "rex-worker" }, { ...resumeRuntime(), isMuxAvailable: () => false }), outsideRex);
+		await assert.rejects(resumeSubagentSession({ sessionFile: first.sessionFile }, { ...resumeRuntime(), isInsideRex: () => false }), outsideRex);
+		await assert.rejects(resumeSubagentSession({ sessionFile: first.sessionFile, agent: "rex-worker" }, { ...resumeRuntime(), isInsideRex: () => false }), outsideRex);
 		assert.equal(readFileSync(first.sessionFile, "utf8"), before);
 		assert.equal(f.calls().filter((call) => call[1] === "split").length, splits);
 	});
@@ -187,7 +187,7 @@ describe("Rex interactive launch integration", () => {
 
 		// Version 1 wins over the outside-Rex error too: it cannot be resumed anywhere.
 		delete process.env.REX_BLOCK;delete process.env.REX_SESSION;
-		await assert.rejects(resumeSubagentSession({ sessionFile: first.sessionFile }, { ...resumeRuntime(), isMuxAvailable: () => false }), expected);
+		await assert.rejects(resumeSubagentSession({ sessionFile: first.sessionFile }, { ...resumeRuntime(), isInsideRex: () => false }), expected);
 		await assert.rejects(restartSubagentForTimeoutWrapUp(first), expected);
 
 		assert.equal(readFileSync(first.sessionFile, "utf8"), before);

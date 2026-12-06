@@ -1,7 +1,8 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 import { isSetTabTitleToolEnabled } from "../agents/titles.ts";
-import { isMuxAvailable, muxSetupHint, renameCurrentTab } from "../mux.ts";
+import { renameRexChild } from "../rex/blocks.ts";
+import { isInsideRex, REX_SETUP_HINT } from "../rex/identity.ts";
 import { asSubagentToolResult } from "../runtime/state.ts";
 import { SET_TAB_TITLE_TOOL_NAME } from "./tool-names.ts";
 
@@ -21,7 +22,7 @@ export function shouldRegisterSetTabTitleTool(deniedTools: ReadonlySet<string>):
 
 /**
  * Register the optional set_tab_title tool. Self-contained: it reads the
- * opt-in env var, checks the live mux backend, and renames the current tab.
+ * opt-in env var, checks that Pi runs inside Rex, and renames the current tab.
  * Safe to call from both parent and child (mandatory)
  * extension entry points.
  */
@@ -38,19 +39,19 @@ export function registerSetTabTitleTool(pi: ExtensionAPI): void {
 			}),
 		}),
 		execute: async (_toolCallId, params) => {
-			if (!isMuxAvailable()) {
+			if (!isInsideRex()) {
 				return asSubagentToolResult({
 					content: [
 						{
 							type: "text" as const,
-							text: `Rex is not available. ${muxSetupHint()}`,
+							text: `Rex is not available. ${REX_SETUP_HINT}`,
 						},
 					],
 					details: { error: "mux not available" },
 				});
 			}
 			try {
-				const changed = renameCurrentTab(params.title);
+				const changed = renameRexChild(params.title);
 				if (changed === false) {
 					return asSubagentToolResult({
 						content: [{ type: "text" as const, text: "Title unchanged: preserving a manual title or a block not owned by this child." }],

@@ -17,7 +17,7 @@ import {
 // ── Helpers ────────────────────────────────────────────────────────
 
 const testRuntime = {
-	isMuxAvailable: () => false,
+	isInsideRex: () => false,
 	watchBackgroundSubagent: async () => ({
 		name: "",
 		task: "",
@@ -747,7 +747,7 @@ describe("subagents-view overlay", () => {
 });
 
 const mockRuntime = {
-	isMuxAvailable: () => false,
+	isInsideRex: () => false,
 	watchBackgroundSubagent: async () => ({
 		name: "",
 		task: "",

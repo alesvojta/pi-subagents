@@ -1,54 +1,13 @@
 import { assert, describe, it, writeFileSync } from "../support/index.ts";
-import { getMuxBackend, requireMuxBackend } from "../../src/mux/core.ts";
-import { closeSurface, closeSurfaceAsync, readScreen, readScreenAsync, sendCommand } from "../../src/mux/io.ts";
-import { renameCurrentTab } from "../../src/mux/surfaces.ts";
-import { createRexCommandSurface, focusRexChild, RexPaneGoneError, rexCaller, waitForRexExit, rexChildTarget } from "../../src/mux/rex.ts";
+import { closeRexSurface, createRexCommandSurface, focusRexChild, readRexScreen, readRexScreenAsync, renameRexChild, RexPaneGoneError, waitForRexExit } from "../../src/rex/blocks.ts";
+import { rexChildTarget } from "../../src/rex/identity.ts";
 import { pollForExit } from "../../src/mux/poll.ts";
 import { REX_CHILD, REX_PARENT, REX_SESSION, useFakeRex } from "../support/rex.ts";
 
 const mutations = (calls: string[][]) => calls.filter((args) => !args.includes("inspect") && !args.includes("capture") && !args.includes("events") &&
 	!(args.includes("call") && (args.includes("size") || args.includes("process"))));
 
-describe("native Rex backend", () => {
-	it("selects Rex with only Rex caller markers", () => {
-		useFakeRex();
-		assert.equal(getMuxBackend(), "rex");
-	});
-
-	it("resolves the caller's session from REX_BLOCK and still honors a matching explicit REX_SESSION", () => {
-		useFakeRex();
-		assert.equal(process.env.REX_SESSION, undefined);
-		assert.deepEqual(rexCaller(), { sessionId: REX_SESSION, blockId: REX_PARENT });
-		process.env.REX_SESSION = REX_SESSION;
-		assert.deepEqual(rexCaller(), { sessionId: REX_SESSION, blockId: REX_PARENT });
-		assert.equal(getMuxBackend(), "rex");
-	});
-
-	it("fails closed for incomplete, invalid and absent contexts", () => {
-		for (const changes of [
-			{ REX_BLOCK: undefined }, { REX_BLOCK: "focused" },
-			{ REX_SESSION: "work" }, { REX_SESSION: "session:55555555-5555-4555-8555-555555555555" },
-			{ REX_SESSION: undefined, REX_BLOCK: undefined },
-		]) {
-			const f = useFakeRex();
-			for (const [key, value] of Object.entries(changes)) {
-				if (value === undefined) delete process.env[key]; else process.env[key] = value;
-			}
-			assert.equal(getMuxBackend(), null, JSON.stringify(changes));
-			assert.throws(() => requireMuxBackend(), /No backend fallback/);
-			assert.deepEqual(mutations(f.calls()), []);
-		}
-	});
-
-	it("refuses stale, malformed, or wrong-owner caller lookup without mutation", () => {
-		for (const state of [{ lookupFail: true }, { malformed: true }, { wrongBlock: true }, { wrongSession: true }]) {
-			const f = useFakeRex();f.setState(state);
-			assert.equal(getMuxBackend(), null);
-			assert.throws(() => createRexCommandSurface("Child", ["pi"], "/project"));
-			assert.deepEqual(mutations(f.calls()), []);
-		}
-	});
-
+describe("Rex blocks", () => {
 	it("creates exact argv beside explicit parent, preserving cwd and focus", () => {
 		const f = useFakeRex();
 		const argv = ["/path with spaces/node", "runner.mjs", "$(not shell); 'quoted'"];
@@ -67,15 +26,13 @@ describe("native Rex backend", () => {
 		}
 	});
 
-	it("scopes capture, input and close to child block and refuses parent control", async () => {
+	it("scopes capture and close to child block and refuses parent control", async () => {
 		const f = useFakeRex();
-		assert.match(readScreen(REX_CHILD), /line two/);
-		assert.match(await readScreenAsync(REX_CHILD), /line two/);
-		sendCommand(REX_CHILD, "--text with quotes '");
-		closeSurface(REX_CHILD);
-		assert.throws(() => closeSurface(REX_PARENT), /caller's own block/);
-		assert.throws(() => sendCommand(REX_PARENT, "oops"), /caller's own block/);
-		assert.throws(() => closeSurface("--all"), /Invalid Rex/);
+		assert.match(readRexScreen(REX_CHILD), /line two/);
+		assert.match(await readRexScreenAsync(REX_CHILD), /line two/);
+		closeRexSurface(REX_CHILD);
+		assert.throws(() => closeRexSurface(REX_PARENT), /caller's own block/);
+		assert.throws(() => closeRexSurface("--all"), /Invalid Rex/);
 		for (const call of mutations(f.calls())) {
 			assert.equal(call[0], "--autostart=false");
 			assert.equal(call[call.indexOf("-s") + 1], REX_SESSION);
@@ -86,20 +43,20 @@ describe("native Rex backend", () => {
 
 	it("protects shared window/session names and only names an identified child block", () => {
 		const f = useFakeRex();
-		renameCurrentTab("Do not change manual parent title");
+		renameRexChild("Do not change manual parent title");
 		assert.deepEqual(mutations(f.calls()), []);
 		process.env.PI_SUBAGENT_NAME = "test-child";
 		process.env.PI_SUBAGENT_SURFACE = REX_PARENT;
 		process.env.PI_SUBAGENT_INITIAL_TITLE = "[worker] Initial task";
 		f.setState({ label: "[s] [worker] Initial task" });
-		renameCurrentTab("Child task");
+		renameRexChild("Child task");
 		assert.deepEqual(mutations(f.calls()), [["--autostart=false", "block", "rename", "-s", REX_SESSION,
 			"--", REX_PARENT, "[s] [worker] Child task"]]);
 		f.setState({ label: "[o] [worker] Child task" });
-		renameCurrentTab("Next task");
+		renameRexChild("Next task");
 		assert.equal(mutations(f.calls()).at(-1)?.at(-1), "[o] [worker] Next task");
 		f.setState({ label: "[o] My manual title" });
-		renameCurrentTab("Overwrite manual title");
+		renameRexChild("Overwrite manual title");
 		assert.equal(mutations(f.calls()).length, 2);
 	});
 
@@ -123,11 +80,10 @@ describe("native Rex backend", () => {
 		const owned = rexChildTarget({ sessionId: REX_SESSION, blockId: REX_PARENT }, REX_CHILD);
 		f.setState({ parentGone: true, lastExit: { [REX_CHILD]: { exit_code: 0 } } });
 		delete process.env.REX_SESSION;delete process.env.REX_BLOCK;
-		assert.match(readScreen(REX_CHILD, 50, owned), /line two/);
-		sendCommand(REX_CHILD, "message", owned);
+		assert.match(readRexScreen(REX_CHILD, owned), /line two/);
 		assert.equal((await pollForExit(REX_CHILD, new AbortController().signal, { interval: 10, rexTarget: owned })).exitCode, 0);
-		await closeSurfaceAsync(REX_CHILD, owned);
-		assert.throws(() => closeSurface(REX_PARENT, owned), /match saved ownership/);
+		closeRexSurface(REX_CHILD, owned);
+		assert.throws(() => closeRexSurface(REX_PARENT, owned), /match saved ownership/);
 		assert.throws(() => rexChildTarget({ sessionId: REX_SESSION, blockId: REX_PARENT }, REX_PARENT), /ownership/);
 		assert.ok(!f.calls().some((args) => args.includes(REX_PARENT)));
 	});

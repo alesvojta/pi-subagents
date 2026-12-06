@@ -84,7 +84,7 @@ describe("subagent_resume coordinator-only-turn", () => {
 describe("subagent_resume approval args", () => {
 	function createResumeRuntime() {
 		return {
-			isMuxAvailable: () => true,
+			isInsideRex: () => true,
 			watchBackgroundSubagent: async () => ({
 				name: "",
 				task: "",
@@ -325,7 +325,7 @@ describe("subagent_resume approval args", () => {
 describe("subagent_resume extension parity", () => {
 	function createResumeRuntime() {
 		return {
-			isMuxAvailable: () => true,
+			isInsideRex: () => true,
 			watchBackgroundSubagent: async () => ({
 				name: "",
 				task: "",
@@ -506,7 +506,7 @@ cat > '${stdinLog}'
 			await resumeSubagentSession(
 				{ sessionFile, task: "Background marker: !`printf background-marker`" },
 				{
-					isMuxAvailable: () => true,
+					isInsideRex: () => true,
 					watchBackgroundSubagent: async () => ({
 						name: "",
 						task: "",
@@ -587,7 +587,7 @@ describe("subagent_resume same-session guard", () => {
 				resumeSubagentSession(
 					{ sessionFile, model: "zai-messages/glm-5-turbo", thinking: "off" },
 					{
-						isMuxAvailable: () => true,
+						isInsideRex: () => true,
 						watchBackgroundSubagent: async () => ({
 							name: "",
 							task: "",

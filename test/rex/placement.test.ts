@@ -1,10 +1,10 @@
-import { createRexCommandSurface } from "../../src/mux/rex.ts";
+import { createRexCommandSurface } from "../../src/rex/blocks.ts";
 import {
 	planRexAutoPlacement,
 	type RexBlockGeometry,
 	resolveRexPlacementPolicy,
 	rexLayoutGeometry,
-} from "../../src/mux/rex-placement.ts";
+} from "../../src/rex/placement.ts";
 import { assert, describe, it } from "../support/index.ts";
 import { REX_CHILD, REX_PARENT, REX_SECOND_CHILD, REX_SESSION, REX_WINDOW, useFakeRex } from "../support/rex.ts";
 

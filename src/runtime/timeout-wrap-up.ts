@@ -8,7 +8,6 @@ import { getPiInvocation, getSubagentChildProcessEnv, resolveRuntimeExecutable }
 import { resolveDenyEnvPatterns } from "../launch/child-env.ts";
 import { CHILD_CONTEXT_BOUNDARY_SYSTEM_PROMPT } from "../launch/context-boundary.ts";
 import { parseEnvString } from "../launch/env.ts";
-import { assertInteractiveChildInRex } from "../launch/policy.ts";
 import {
 	getExtensionLaunchArgs,
 	getPersistedPromptLaunchArgs,
@@ -18,9 +17,8 @@ import { writeResumeTaskArtifact } from "../launch/prompt-artifacts.ts";
 import { buildResumePiArgs, getResumeCwd } from "../launch/resume.ts";
 import { buildInteractiveShellCommand } from "../launch/shell-command.ts";
 import { getSkillVisibilitySpec, PI_SUBAGENT_SKILL_VISIBILITY } from "../launch/skill-visibility.ts";
-import { createRexCommandSurface, requireRexCaller, rexChildTarget } from "../mux/rex.ts";
-import { closeSurfaceAsync } from "../mux/io.ts";
-import { requireMuxBackend } from "../mux.ts";
+import { closeRexSurface, createRexCommandSurface } from "../rex/blocks.ts";
+import { assertInteractiveChildInRex, requireInsideRex, requireRexCaller, rexChildTarget } from "../rex/identity.ts";
 import { clearSubagentExitSidecar } from "../session/exit-sidecar.ts";
 import { assertLaunchMetadataAfterRexOnly } from "../session/session-files.ts";
 import { PI_SUBAGENT_CONTEXT_WARN_STEP, PI_SUBAGENT_CONTEXT_WARN_THRESHOLD } from "../tools/context-reminders.ts";
@@ -172,7 +170,7 @@ export async function restartSubagentForTimeoutWrapUp(
 	resolveRuntimeExecutable();
 	getPiInvocation([]);
 	const metadata = running.launchMetadata!;
-	requireMuxBackend();
+	requireInsideRex();
 	const rexTarget = requireRexCaller();
 	if (metadata.rexSessionId && metadata.rexSessionId !== rexTarget.sessionId) {
 		throw new Error("Cannot restart Rex child in a different Rex session");
@@ -213,7 +211,7 @@ export async function restartSubagentForTimeoutWrapUp(
 		disposeSubagentLaunchCapsule(running);
 		if (surface) {
 			try {
-				await closeSurfaceAsync(surface, running.rexTarget);
+				closeRexSurface(surface, running.rexTarget);
 			} catch {
 				running.timeoutKillFailed = true;
 			}

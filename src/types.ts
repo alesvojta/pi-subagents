@@ -190,7 +190,7 @@ export interface RunningSubagent {
 	 * authorized recipient, so it may not cancel the run. */
 	verifiedRunCancelDenied?: boolean;
 	/** Captured child ownership; cleanup must not depend on the parent block remaining live. */
-	rexTarget?: import("./mux/rex.ts").RexChildTarget;
+	rexTarget?: import("./rex/identity.ts").RexChildTarget;
 	/** Durable record that lets a reloaded or restarted parent watch this Rex child again. */
 	rexRecordFile?: string;
 	/** Set when this parent stops watching a still-running Rex child so a later parent can reattach it. */

@@ -74,7 +74,7 @@ function createRuntime(
 		},
 	};
 	const runtime = {
-		isMuxAvailable: () => false,
+		isInsideRex: () => false,
 		watchBackgroundSubagent: async () => ({
 			name: "",
 			task: "",

@@ -1,6 +1,6 @@
 import { type ChildProcess, execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
-import type { RexTarget } from "./rex.ts";
+import type { RexTarget } from "./identity.ts";
 
 /**
  * One `rex events` subscription per Rex session replaces a `rex wait` process

@@ -8,8 +8,7 @@ import { type InteractiveLaunchRuntime, launchInteractiveSubagent } from "../lau
 import type { SubagentLaunchContext } from "../launch/prep.ts";
 import { cleanupNoSessionSessionFile } from "../launch/prep.ts";
 import { disposeSubagentLaunchCapsule } from "../launch/env-capsule.ts";
-import { closeSurfaceAsync } from "../mux/io.ts";
-import { closeSurface } from "../mux.ts";
+import { closeRexSurface } from "../rex/blocks.ts";
 import type {
 	CompletedSubagentResult,
 	RunningSubagent,
@@ -103,7 +102,7 @@ async function closeRunningSurface(running: RunningSubagent): Promise<void> {
 	if (running.surfaceClosePromise) return running.surfaceClosePromise;
 	if (!running.surface) { disposeSubagentLaunchCapsule(running); return; }
 	const surface = running.surface;
-	const closePromise = closeSurfaceAsync(surface, running.rexTarget);
+	const closePromise = (async () => closeRexSurface(surface, running.rexTarget))();
 	running.surfaceClosePromise = closePromise;
 	try {
 		await closePromise;
@@ -200,7 +199,7 @@ function getWaitRuntime(): WaitRuntime {
 		updateWidget,
 		deliverCompletedSubagentResultViaSteer,
 		stopRunningSubagent: (running) => stopRunningSubagentWithDeps(running, closeRunningSurface),
-		closeSurface,
+		closeSurface: closeRexSurface,
 	};
 }
 

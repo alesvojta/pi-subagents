@@ -1,4 +1,4 @@
-import { rexChildTarget } from "../../src/mux/rex.ts";
+import { rexChildTarget } from "../../src/rex/identity.ts";
 import { completedSubagentResults, runningSubagents } from "../../src/runtime/state.ts";
 import { cleanPeekScreen, PEEK_MAX_CHARS, peekSubagent } from "../../src/tools/subagent-peek.ts";
 import { registerSubagentsView } from "../../src/tools/subagents-view.ts";

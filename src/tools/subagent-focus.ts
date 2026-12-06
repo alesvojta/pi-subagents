@@ -1,4 +1,5 @@
-import { focusRexChild, RexPaneGoneError, rexCaller } from "../mux/rex.ts";
+import { focusRexChild, RexPaneGoneError } from "../rex/blocks.ts";
+import { rexCaller } from "../rex/identity.ts";
 import { runningSubagents } from "../runtime/state.ts";
 import type { RunningSubagent } from "../types.ts";
 

@@ -66,7 +66,7 @@ function writeTimedOutSession(
 function createResumeRuntime() {
 	const empty = async () => ({ name: "", task: "", summary: "", exitCode: 0, elapsed: 0 });
 	return {
-		isMuxAvailable: () => true,
+		isInsideRex: () => true,
 		watchBackgroundSubagent: empty,
 		watchSubagent: empty,
 		getWatcherSignal: (_running: unknown, controller: AbortController) => controller.signal,

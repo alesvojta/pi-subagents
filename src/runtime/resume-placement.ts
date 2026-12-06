@@ -1,5 +1,5 @@
 import { parseEnvString } from "../launch/env.ts";
-import { resolveRexPlacementPolicy } from "../mux.ts";
+import { resolveRexPlacementPolicy } from "../rex/placement.ts";
 import type { PersistedSubagentLaunchMetadata } from "../session/session-files.ts";
 
 // A resume prefers the agent's own env value, then the current parent default,

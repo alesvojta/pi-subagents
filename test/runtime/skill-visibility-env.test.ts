@@ -78,7 +78,7 @@ async function resumeAndCapture(dir: string, skills: string | undefined): Promis
 		await resumeSubagentSession(
 			{ sessionFile, task: "Visibility env probe." },
 			{
-				isMuxAvailable: () => true,
+				isInsideRex: () => true,
 				watchBackgroundSubagent: async () => ({
 					name: "",
 					task: "",

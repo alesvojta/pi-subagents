@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { clearSubagentExitSidecar, getSubagentExitSidecarPath } from "../session/exit-sidecar.ts";
-import { waitForRexExit, type RexChildTarget } from "./rex.ts";
+import { waitForRexExit } from "../rex/blocks.ts";
+import type { RexChildTarget } from "../rex/identity.ts";
 
 export interface PollResult {
 	reason: "done" | "ping" | "sentinel" | "error";

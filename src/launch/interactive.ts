@@ -1,8 +1,8 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { getSubagentDisplayTitle, isSetTabTitleToolEnabled } from "../agents/titles.ts";
-import { createRexCommandSurface, requireRexCaller, rexChildTarget } from "../mux/rex.ts";
-import { requireMuxBackend } from "../mux.ts";
+import { createRexCommandSurface } from "../rex/blocks.ts";
+import { requireInsideRex, requireRexCaller, rexChildTarget } from "../rex/identity.ts";
 import { clearSubagentExitSidecar } from "../session/exit-sidecar.ts";
 import { buildPiPromptArgs } from "../session/session-files.ts";
 import { getSubagentToolLaunchArgs } from "../tools/policy.ts";
@@ -131,7 +131,7 @@ export async function launchInteractiveSubagent(
 	}
 
 	const startTime = Date.now();
-	requireMuxBackend();
+	requireInsideRex();
 	const rexTarget = requireRexCaller();
 	const envVars = {
 		...launch.envVars,

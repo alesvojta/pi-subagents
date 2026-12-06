@@ -26,7 +26,7 @@ import { parseSpawnEnv } from "./spawn/policy.ts";
 export { resolveSubagentConfigDir } from "./launch/runtime-paths.ts";
 export { buildSkillLaunchPlan as buildSkillLaunchPlanForTest } from "./launch/skills.ts";
 
-import { isMuxAvailable, muxSetupHint } from "./mux.ts";
+import { isInsideRex } from "./rex/identity.ts";
 import {
 	formatElapsed,
 	getLaunchedSubagentResult,
@@ -131,13 +131,6 @@ let pendingAmbientRoster: {
 	entries: AgentListEntry[];
 	supersedes?: true;
 } | null = null;
-
-function muxUnavailableResult() {
-	return {
-		content: [{ type: "text" as const, text: `Rex is not available. ${muxSetupHint()}` }],
-		details: { error: "mux not available" },
-	};
-}
 
 export default function subagentsExtension(pi: ExtensionAPI) {
 	// Register nothing when the user has no named agents. The factory re-runs
@@ -401,13 +394,12 @@ export default function subagentsExtension(pi: ExtensionAPI) {
 		startWidgetRefresh,
 		getLaunchedSubagentResult,
 		stopRunningSubagent,
-		muxUnavailableResult,
 	});
 
 	if (shouldRegister(SUBAGENT_PEEK_TOOL_NAME)) registerSubagentPeekTool(pi);
 
 	registerSubagentResumeTool(pi, shouldRegister, {
-		isMuxAvailable,
+		isInsideRex,
 		watchBackgroundSubagent,
 		watchSubagent,
 		getWatcherSignal,
@@ -426,7 +418,7 @@ export default function subagentsExtension(pi: ExtensionAPI) {
 	registerSubagentsView(
 		pi,
 		{
-			isMuxAvailable,
+			isInsideRex,
 			watchBackgroundSubagent,
 			watchSubagent,
 			getWatcherSignal,

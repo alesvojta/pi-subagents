@@ -1,7 +1,7 @@
 import { mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { getSessionArtifactDir } from "../artifact-storage.ts";
-import { rexChildTarget } from "../mux/rex.ts";
+import { rexChildTarget } from "../rex/identity.ts";
 import type { RunningSubagent } from "../types.ts";
 
 /**
