@@ -6,6 +6,7 @@ import { loadAgentDefaults as loadAgentDefaultsFromDefinitions } from "../agents
 import { assertModelAllowed, buildModelRef, splitModelRef } from "../agents/model-refs.ts";
 import { getArtifactStorageRoot } from "../artifact-storage.ts";
 import { buildAppendSystemInheritancePlan } from "../launch/append-system.ts";
+import { openChildBlock } from "../launch/child-block.ts";
 import { getPiInvocation, getSubagentChildProcessEnv, resolveRuntimeExecutable } from "../launch/child-command.ts";
 import { resolveDenyEnvPatterns } from "../launch/child-env.ts";
 import { CHILD_CONTEXT_BOUNDARY_SYSTEM_PROMPT } from "../launch/context-boundary.ts";
@@ -27,9 +28,7 @@ import {
 } from "../launch/resume.ts";
 import { expandSubagentTask } from "../launch/task-expansion.ts";
 import { resolveSubagentCwd } from "../launch/runtime-paths.ts";
-import { writeLaunchCapsule } from "../launch/env-capsule.ts";
-import { openBlock } from "../rex/blocks.ts";
-import { assertInteractiveChildInRex, ownedBlock, requireInsideRex, requireOwnRexBlock } from "../rex/identity.ts";
+import { assertInteractiveChildInRex, requireInsideRex } from "../rex/identity.ts";
 import { clearSubagentExitSidecar } from "../session/exit-sidecar.ts";
 import { clearSubagentTimeoutSidecar, readSubagentTimeoutSidecar } from "../session/timeout-sidecar.ts";
 import { getEntryCount } from "../session/session.ts";
@@ -476,36 +475,26 @@ async function resumeSubagentSessionWithoutWidth(
 		getPiInvocation([]);
 		const blockTitle = invocationMetadata?.sessionTitle ?? displayName;
 		requireInsideRex();
-		const parentBlock = requireOwnRexBlock();
-		if (invocationMetadata?.rexSessionId && invocationMetadata.rexSessionId !== parentBlock.sessionId) {
-			throw new Error("Cannot resume Rex child in a different Rex session");
-		}
-		resumeEnvVars.PI_SUBAGENT_INITIAL_TITLE = blockTitle;
 		const piArgs = buildResumePiArgs(sessionFile, "interactive");
 		piArgs.push(...extensionArgs, ...parityArgs);
 		if (expandedTask !== undefined) {
 			const taskPath = writeResumeTaskArtifact(name, expandedTask, sessionFile, resumeCwd ?? process.cwd());
 			piArgs.push(`@${taskPath}`);
 		}
-		const { argv, dispose } = writeLaunchCapsule({
-			cwd: resumeCwd ?? undefined,
+		const { block, disposeCapsule } = openChildBlock({
+			title: blockTitle,
 			piArgs,
-			envOverrides: resumeEnvVars,
+			cwd: resumeCwd ?? process.cwd(),
+			env: resumeEnvVars,
 			denyEnv: invocationMetadata?.denyEnv,
-			parentBlock,
+			placement: { policy: resolveResumeRexPlacementPolicy(invocationMetadata, process.env.PI_SUBAGENT_REX_PLACEMENT) },
+			savedRexSession: {
+				sessionId: invocationMetadata?.rexSessionId,
+				mismatchError: "Cannot resume Rex child in a different Rex session",
+			},
 		});
-		running.disposeLaunchCapsule = dispose;
-		try {
-			const blockId = openBlock(blockTitle, argv, resumeCwd ?? process.cwd(), {
-				policy: resolveResumeRexPlacementPolicy(invocationMetadata, process.env.PI_SUBAGENT_REX_PLACEMENT),
-			});
-			running.block = ownedBlock(parentBlock, blockId);
-		} catch (error) {
-			// Nothing consumed the capsule; do not leave credentials behind.
-			dispose();
-			running.disposeLaunchCapsule = undefined;
-			throw error;
-		}
+		running.disposeLaunchCapsule = disposeCapsule;
+		running.block = block;
 	}
 
 	if (shouldPersistInvocationMetadata) {

@@ -3,7 +3,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { getArtifactStorageRoot } from "../artifact-storage.ts";
 import { buildAppendSystemInheritancePlan } from "../launch/append-system.ts";
-import { disposeSubagentLaunchCapsule, writeLaunchCapsule } from "../launch/env-capsule.ts";
+import { type ChildBlock, openChildBlock } from "../launch/child-block.ts";
+import { disposeSubagentLaunchCapsule } from "../launch/env-capsule.ts";
 import { getPiInvocation, getSubagentChildProcessEnv, resolveRuntimeExecutable } from "../launch/child-command.ts";
 import { resolveDenyEnvPatterns } from "../launch/child-env.ts";
 import { CHILD_CONTEXT_BOUNDARY_SYSTEM_PROMPT } from "../launch/context-boundary.ts";
@@ -16,8 +17,8 @@ import {
 import { writeResumeTaskArtifact } from "../launch/prompt-artifacts.ts";
 import { buildResumePiArgs, getResumeCwd } from "../launch/resume.ts";
 import { getSkillVisibilitySpec, PI_SUBAGENT_SKILL_VISIBILITY } from "../launch/skill-visibility.ts";
-import { closeBlock, openBlock } from "../rex/blocks.ts";
-import { assertInteractiveChildInRex, type OwnedBlock, ownedBlock, requireInsideRex, requireOwnRexBlock } from "../rex/identity.ts";
+import { closeBlock } from "../rex/blocks.ts";
+import { assertInteractiveChildInRex, requireInsideRex } from "../rex/identity.ts";
 import { clearSubagentExitSidecar } from "../session/exit-sidecar.ts";
 import { assertLaunchMetadataAfterRexOnly } from "../session/session-files.ts";
 import { PI_SUBAGENT_CONTEXT_WARN_STEP, PI_SUBAGENT_CONTEXT_WARN_THRESHOLD } from "../tools/context-reminders.ts";
@@ -170,14 +171,8 @@ export async function restartSubagentForTimeoutWrapUp(
 	getPiInvocation([]);
 	const metadata = running.launchMetadata!;
 	requireInsideRex();
-	const parentBlock = requireOwnRexBlock();
-	if (metadata.rexSessionId && metadata.rexSessionId !== parentBlock.sessionId) {
-		throw new Error("Cannot restart Rex child in a different Rex session");
-	}
-	launch.env.PI_SUBAGENT_INITIAL_TITLE = metadata.sessionTitle ?? running.title ?? running.name;
 	throwIfAborted(signal);
-	let block: OwnedBlock | undefined;
-	let disposeCapsule: (() => void) | undefined;
+	let opened: ChildBlock | undefined;
 	try {
 		const piArgs = buildResumePiArgs(running.sessionFile, "interactive");
 		piArgs.push(...launch.args);
@@ -188,29 +183,29 @@ export async function restartSubagentForTimeoutWrapUp(
 			launch.cwd ?? process.cwd(),
 		);
 		piArgs.push(`@${taskPath}`);
-		const { argv, dispose } = writeLaunchCapsule({
-			cwd: launch.cwd ?? undefined,
+		opened = openChildBlock({
+			title: metadata.sessionTitle ?? running.title ?? running.name,
 			piArgs,
-			envOverrides: launch.env,
+			cwd: launch.cwd ?? process.cwd(),
+			env: launch.env,
 			denyEnv: metadata.denyEnv,
-			parentBlock,
+			placement: { policy: metadata.rexPlacementPolicy },
+			savedRexSession: {
+				sessionId: metadata.rexSessionId,
+				mismatchError: "Cannot restart Rex child in a different Rex session",
+			},
 		});
-		disposeCapsule = dispose;
-		running.disposeLaunchCapsule = dispose;
-		const blockId = openBlock(metadata.sessionTitle ?? running.title ?? running.name, argv, launch.cwd ?? process.cwd(), {
-			policy: metadata.rexPlacementPolicy,
-		});
-		block = ownedBlock(parentBlock, blockId);
-		running.block = block;
+		running.disposeLaunchCapsule = opened.disposeCapsule;
+		running.block = opened.block;
 		throwIfAborted(signal);
 		refreshRexChildRecord(running);
 	} catch (error) {
 		// Nothing consumed the capsule; do not leave credentials behind.
-		disposeCapsule?.();
+		opened?.disposeCapsule();
 		disposeSubagentLaunchCapsule(running);
-		if (block) {
+		if (opened) {
 			try {
-				closeBlock(block);
+				closeBlock(opened.block);
 			} catch {
 				running.timeoutKillFailed = true;
 			}

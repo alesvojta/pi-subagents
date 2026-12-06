@@ -1,8 +1,7 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { getSubagentDisplayTitle, isSetTabTitleToolEnabled } from "../agents/titles.ts";
-import { openBlock } from "../rex/blocks.ts";
-import { ownedBlock, requireInsideRex, requireOwnRexBlock } from "../rex/identity.ts";
+import { requireInsideRex } from "../rex/identity.ts";
 import { clearSubagentExitSidecar } from "../session/exit-sidecar.ts";
 import { buildPiPromptArgs } from "../session/session-files.ts";
 import { getSubagentToolLaunchArgs } from "../tools/policy.ts";
@@ -12,7 +11,7 @@ import { buildAppendSystemInheritancePlan } from "./append-system.ts";
 import { CHILD_CONTEXT_BOUNDARY_SYSTEM_PROMPT } from "./context-boundary.ts";
 import { coordinateSubagentLaunch } from "./launch-coordinator.ts";
 import { getPiInvocation, resolveRuntimeExecutable } from "./child-command.ts";
-import { writeLaunchCapsule } from "./env-capsule.ts";
+import { openChildBlock } from "./child-block.ts";
 import { PI_SUBAGENT_TIMEOUT_STARTED_AT } from "../tools/timeout-reminders.ts";
 import {
 	resolveSubagentNoContextFiles,
@@ -132,10 +131,8 @@ export async function launchInteractiveSubagent(
 
 	const startTime = Date.now();
 	requireInsideRex();
-	const parentBlock = requireOwnRexBlock();
 	const envVars = {
 		...launch.envVars,
-		PI_SUBAGENT_INITIAL_TITLE: blockTitle,
 		// The child receives the parent's clock, not its own: pane startup time
 		// belongs to the same deadline the watcher enforces.
 		...(prepared.agentDefs?.timeout || prepared.agentDefs?.idleTimeout
@@ -156,38 +153,28 @@ export async function launchInteractiveSubagent(
 
 	const { launchEntryCount } = launch;
 	clearSubagentExitSidecar(prepared.subagentSessionFile);
-	const { argv, capsulePath, dispose } = writeLaunchCapsule({
-		cwd: launch.forcedCwd ?? prepared.runtimePaths.effectiveCwd ?? undefined,
+	const { block, capsulePath, disposeCapsule } = openChildBlock({
+		title: blockTitle,
 		piArgs,
-		envOverrides: envVars,
+		cwd: launch.forcedCwd ?? prepared.runtimePaths.effectiveCwd ?? ctx.cwd,
+		env: envVars,
 		denyEnv: prepared.agentDefs?.denyEnv,
-		parentBlock,
+		placement: { policy: launch.launchMetadata.rexPlacementPolicy },
 	});
-	let blockId: string;
-	try {
-		blockId = openBlock(blockTitle, argv, launch.forcedCwd ?? prepared.runtimePaths.effectiveCwd ?? ctx.cwd, {
-			policy: launch.launchMetadata.rexPlacementPolicy,
-		});
-		traceSubagentLaunch("interactive.block", {
-			id,
-			name: params.name,
-			blockId,
-		});
-		traceSubagentLaunch("interactive.send", {
-			id,
-			name: params.name,
-			blockId,
-			sessionFile: prepared.subagentSessionFile,
-			piArgs,
-			capsulePath,
-			envKeys: Object.keys(envVars).sort(),
-		});
-	} catch (error) {
-		// The block never started the runner, so nothing will consume the
-		// capsule. Delete it rather than leaving credentials on disk.
-		dispose();
-		throw error;
-	}
+	traceSubagentLaunch("interactive.block", {
+		id,
+		name: params.name,
+		blockId: block.blockId,
+	});
+	traceSubagentLaunch("interactive.send", {
+		id,
+		name: params.name,
+		blockId: block.blockId,
+		sessionFile: prepared.subagentSessionFile,
+		piArgs,
+		capsulePath,
+		envKeys: Object.keys(envVars).sort(),
+	});
 	return {
 		id,
 		name: params.name,
@@ -204,13 +191,13 @@ export async function launchInteractiveSubagent(
 		noSession,
 		reportContextUsage: resolveSubagentReportContextUsage(prepared.agentDefs),
 		...resolveSubagentTimeoutState(prepared.agentDefs),
-		block: ownedBlock(parentBlock, blockId),
+		block,
 		startTime,
 		sessionFile: prepared.subagentSessionFile,
 		launchEntryCount,
 		modelContextWindow: runtime.getContextWindow(prepared.effectiveModelRef),
 		modelRef: prepared.effectiveModelRef,
 		launchMetadata: launch.launchMetadata,
-		disposeLaunchCapsule: dispose,
+		disposeLaunchCapsule: disposeCapsule,
 	};
 }
