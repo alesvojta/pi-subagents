@@ -56,7 +56,7 @@ export function restoreTrackedEnv(): void {
 
 beforeEach(() => {
 	clearIsolatedSubagentEnv();
-	// Fake mux tests must never discover a real caller inherited from the test runner.
+	// Fake Rex tests must never discover a real caller inherited from the test runner.
 	for (const key of ["REX_SESSION", "REX_BLOCK"]) delete process.env[key];
 });
 

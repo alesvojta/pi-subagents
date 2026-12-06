@@ -60,7 +60,7 @@ function makeRunning(sessionFile: string, overrides: Partial<RunningSubagent> = 
 /**
  * What the parent is told once a pane child's budget is spent.
  *
- * Scope, stated plainly: a mux surface cannot be faked here, so every case
+ * Scope, stated plainly: a Rex block cannot be faked here, so every case
  * below drives the failed-poll path with an expiry already recorded. That is
  * the outcome-shaping half of the interactive timeout. The other half — the
  * poll tick that notices the expiry, closes the pane, and the try-branch that

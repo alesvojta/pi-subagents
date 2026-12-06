@@ -16,7 +16,7 @@ export interface InteractiveShellCommandInput {
 }
 
 export interface InteractiveShellCommand {
-	/** Native mux launch argv. Environment and Pi args remain in the private capsule. */
+	/** Native Rex launch argv. Environment and Pi args remain in the private capsule. */
 	argv: string[];
 	capsulePath: string;
 	/**

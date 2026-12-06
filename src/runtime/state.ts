@@ -24,7 +24,7 @@ function getSubagentCompletionStatus(
 	if (getSubagentTerminalStopReason(result.summary)) return "failed";
 	if (result.exitCode === 0) return "completed";
 	// Manual interactive children (auto-exit: false) complete when the operator
-	// closes the pane. A forced mux/pane close can leave the shell EXIT-trap with a
+	// closes the pane. A forced pane close can leave the shell EXIT-trap with a
 	// non-zero status; if the child already produced a real final assistant message
 	// and the watcher did not hit an error path, that close is a successful operator
 	// close rather than a crash.

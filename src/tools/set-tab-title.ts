@@ -47,7 +47,7 @@ export function registerSetTabTitleTool(pi: ExtensionAPI): void {
 							text: `Rex is not available. ${REX_SETUP_HINT}`,
 						},
 					],
-					details: { error: "mux not available" },
+					details: { error: "rex not available" },
 				});
 			}
 			try {

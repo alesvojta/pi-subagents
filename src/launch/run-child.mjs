@@ -10,7 +10,7 @@ import { execFileSync, spawn } from "node:child_process";
 // Env data crosses this boundary as JSON, never as shell source, so values and
 // names with shell-hostile characters cannot become code. This file must stay
 // plain JavaScript with no package imports: it runs under whatever runtime the
-// parent used, in whatever shell the mux pane provided.
+// parent used, in whatever shell the Rex block provided.
 
 const capsulePath = process.argv[2];
 if (!capsulePath) {

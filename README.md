@@ -1044,7 +1044,7 @@ npm test
 Rex-focused fake tests:
 
 ```bash
-node --test --test-concurrency=1 test/mux/rex.test.ts test/launch/rex-interactive-launch.test.ts
+node --test --test-concurrency=1 test/rex/identity.test.ts test/rex/blocks.test.ts test/launch/rex-interactive-launch.test.ts
 ```
 
 The Rex suites cover strict detection, explicit target ownership, native argv launch, child identity, wait payload validation, durable completion/ping signals, waiter cancellation, cleanup after parent removal, resume guards, and manual-title protection.
@@ -1052,10 +1052,10 @@ The Rex suites cover strict detection, explicit target ownership, native argv la
 The guarded Rex CLI smoke uses a new temporary session and Node probe processes. It does not call a model or copy authentication files:
 
 ```bash
-PI_SUBAGENT_ALLOW_LIVE_WINDOWS=1 npm run test:live-rex-mux
+PI_SUBAGENT_ALLOW_LIVE_WINDOWS=1 npm run test:live-rex-blocks
 ```
 
-It checks live and already-exited process waits, input/capture, cancellation, ping before exit, capsule identity, manual titles, and cleanup after removing the test parent. Without the opt-in, it prints `SKIP` before creating anything. A CLI smoke does not replace model-backed Pi orchestration tests.
+It checks live and already-exited process waits, capture, cancellation, ping before exit, capsule identity, manual titles, and cleanup after removing the test parent. Without the opt-in, it prints `SKIP` before creating anything. A CLI smoke does not replace model-backed Pi orchestration tests.
 
 Live tests:
 

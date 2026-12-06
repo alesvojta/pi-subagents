@@ -11,7 +11,7 @@ export const REX_WINDOW = "window:44444444-4444-4444-8444-444444444444";
 /** A second session that `rex window move --to` can carry a child's window into. */
 export const REX_OTHER_SESSION = "session:55555555-5555-4555-8555-555555555555";
 
-/** Fake CLI is the only executable on PATH. No test can contact a live mux. */
+/** Fake CLI is the only executable on PATH. No test can contact a live Rex server. */
 export function useFakeRex() {
 	const dir = createTestDir();
 	const log = join(dir, "commands.jsonl");

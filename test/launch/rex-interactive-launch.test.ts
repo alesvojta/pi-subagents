@@ -45,7 +45,7 @@ function rewriteAsVersion1(sessionFile: string, rexSessionId: string): void {
 	const entries = readFileSync(sessionFile, "utf8").trim().split("\n").map((line) => JSON.parse(line));
 	for (const entry of entries) {
 		if (entry.customType === "pi-subagents_launch_metadata") {
-			entry.data = { ...entry.data, version: 1, muxBackend: "rex", rexSessionId };
+			entry.data = { ...entry.data, version: 1, rexSessionId };
 		}
 	}
 	writeFileSync(sessionFile, entries.map((entry) => JSON.stringify(entry)).join("\n") + "\n");

@@ -148,7 +148,7 @@ describe("context-exhausted resume guard", () => {
 			const tool = registerResumeTool(createResumeRuntime());
 
 			// Without an explicit mode this session has no launch metadata, so the
-			// resume falls back to interactive and would open a real mux pane.
+			// resume falls back to interactive and would open a real Rex block.
 			const result = await withoutAmbientSpawnGrant(() =>
 				tool.execute("call-2", { sessionFile, mode: "background" }, undefined, undefined, { hasUI: true, sessionManager: { getSessionId: () => "parent-session" } }),
 			);

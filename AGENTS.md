@@ -21,7 +21,7 @@ Source layout:
 - `src/runtime/` owns running state, wait/join, shutdown, background/interactive watchers, result routing, and widgets.
 - `src/session/` owns JSONL session helpers and trimmed fork-session logic.
 - `src/tools/` owns Pi tool/command implementations and tool policy.
-- `src/mux/` owns multiplexer internals; `src/mux.ts` is the public barrel.
+- `src/rex/` owns Rex CLI access: identity, blocks, placement, events. No barrel; import the file directly.
 - `src/jobs/` owns Rex background shell jobs: the on-disk job contract, the in-pane runner, and launch/watch/delivery. Their tool and command live in `src/tools/job-tools.ts`.
 - `src/artifact-storage.ts` owns artifact storage roots/paths. `src/launch/prompt-artifacts.ts` owns writing launch prompt/task artifact files. Do not blur these names.
 - `src/types.ts` is shared runtime type surface only; do not turn it into a junk drawer.
@@ -73,7 +73,7 @@ That script enforces `src/**` <= 600 LOC and `test/**` <= 1000 LOC and exits non
 
 ## Live behavior validation
 
-Unit tests use fake mux backends. For changes to subagent runtime behavior, also run live repros. Do not rely on fakes alone for:
+Unit tests use a fake `rex` CLI. For changes to subagent runtime behavior, also run live repros. Do not rely on fakes alone for:
 
 - detached/background launches
 - blocking / wait / join / detach semantics
@@ -81,7 +81,7 @@ Unit tests use fake mux backends. For changes to subagent runtime behavior, also
 - frontmatter runtime behavior
 - env-var-controlled runtime branches
 - session / steer / resume behavior
-- mux / pane lifecycle behavior
+- Rex block lifecycle
 
 ### Model refs are per-user
 

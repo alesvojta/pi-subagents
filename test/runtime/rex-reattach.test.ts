@@ -122,11 +122,11 @@ describe("Rex child records", () => {
 	it("does not record children it could never reattach", () => {
 		useParentScope();
 		const background = rexChild({ mode: "background" });
-		const otherMux = rexChild({ rexTarget: undefined, surface: "pane:1" });
+		const foreignPane = rexChild({ rexTarget: undefined, surface: "pane:1" });
 		recordRexChild(background);
-		recordRexChild(otherMux);
+		recordRexChild(foreignPane);
 		assert.equal(background.rexRecordFile, undefined);
-		assert.equal(otherMux.rexRecordFile, undefined);
+		assert.equal(foreignPane.rexRecordFile, undefined);
 		setRexChildRecordScope(undefined);
 		const unscoped = rexChild();
 		recordRexChild(unscoped);

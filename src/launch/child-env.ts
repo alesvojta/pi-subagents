@@ -2,7 +2,7 @@
  * Child environment policy shared by background and interactive launches.
  *
  * Layers, in precedence order (later wins):
- *   1. pane identity   — mux/terminal context of the pane the child runs in
+ *   1. pane identity   — Rex/terminal context of the pane the child runs in
  *   2. parent snapshot — the launching pi process env, minus denied names
  *   3. overrides       — frontmatter `env:` plus PI_* control variables
  *
@@ -81,7 +81,7 @@ export function stripVolatileShellEnv<T extends Record<string, string>>(env: T):
 }
 
 /**
- * Extract pane identity from the pane shell's env. Only mux/terminal context is
+ * Extract pane identity from the pane shell's env. Only Rex/terminal context is
  * taken; everything else (including secrets) is ignored so the pane's daemon
  * env can never override the parent snapshot.
  */
