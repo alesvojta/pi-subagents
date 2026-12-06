@@ -16,9 +16,20 @@ This fork's `main` branch builds on upstream `edxeth/pi-subagents`. It adds the 
 pi install git:github.com/alesvojta/pi-subagents@main
 ```
 
-For future upstream updates, merge `upstream/main` (`edxeth/pi-subagents`) into the fork's `main` branch. Do not reset the fork to upstream, because that would remove the Rex changes.
-
 If `edxeth/pi-subagents` or `sevaiam/pi-subagents` is already configured, replace that package declaration instead of loading both packages. They register the same tool names. Restart Pi after changing the launcher package.
+
+## Rex-only fork
+
+This fork supports only Rex. It no longer merges `upstream/main` (`edxeth/pi-subagents`); useful upstream changes are ported by hand.
+
+Release notes for the Rex-only release:
+
+- Interactive children run only inside Rex. Outside Rex, launching, resuming, or wrapping up an interactive child fails with an error instead of falling back to the background. Runs without a UI still start background children.
+- Removed environment variables: `PI_SUBAGENT_MUX`, `PI_SUBAGENT_SHELL_READY_DELAY_MS`, `PI_SUBAGENT_RENAME_TMUX_WINDOW`, `PI_SUBAGENT_RENAME_TMUX_SESSION`, `PI_SUBAGENT_HERDR_PLACEMENT`, `PI_SUBAGENT_HERDR_MIN_COLUMNS`, `PI_SUBAGENT_HERDR_MIN_ROWS`, `PI_SUBAGENT_ZELLIJ_PLACEMENT`, `PI_SUBAGENT_ZELLIJ_MIN_COLUMNS`, `PI_SUBAGENT_ZELLIJ_MIN_ROWS`. They are ignored if set.
+- Removed npm scripts: `test:live-herdr-*`.
+- Herdr work reporting is gone.
+- `set_tab_title` no longer renames a Herdr workspace or a tmux window.
+- Sessions launched before this release (launch metadata version 1) cannot be resumed. Start a new child, or open the session by hand with `pi --session <file>`. See [ADR 0001](docs/adr/0001-no-resume-of-pre-rex-only-sessions.md).
 
 ## The model
 
@@ -979,7 +990,7 @@ Rex observes process exit through one shared `rex events` subscription per Rex s
 
 Parent callbacks and automatic child cleanup apply to children launched by this extension. A manually opened root Pi window does not become a tracked child and stays open after its model turn. A child with `auto-exit: false` or operator takeover can also stay open. See [Child lifecycle](#child-lifecycle).
 
-Recorded Rex children can resume only in their original Rex project session. Resumes between Rex and another recorded backend are rejected. Existing cross-backend resumes that do not involve Rex remain allowed.
+Recorded Rex children can resume only in their original Rex project session. A session launched before the Rex-only release cannot be resumed: `subagent_resume` and timeout wrap-up fail with an error that tells you to start a new child or open the session by hand with `pi --session`. See [Rex-only fork](#rex-only-fork).
 
 Each Rex child block shows its status (Rex program status, OSC 7501): working, blocked on a dialog, done, or error. Pi reports these states itself while it runs. If the child crashes, is killed by a signal, or exits with a non-zero code, the child launcher reports `error` in the same status record, because Pi can no longer report it. A clean exit leaves the status to Pi. Other backends get no status output.
 
