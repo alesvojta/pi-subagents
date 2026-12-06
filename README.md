@@ -1036,21 +1036,24 @@ Only jobs in the current session's artifact directory are reachable; job IDs fro
 
 ## Environment variables
 
-User-facing knobs:
+User-facing variables, grouped by topic (general, Rex placement, titles, verifier):
 
 | Variable | Use |
 | --- | --- |
 | `PI_ORCHESTRATOR_MODE` | Set `1` to turn the parent into an orchestrator (delegation-only tools, replacement system prompt) |
 | `PI_SUBAGENT_PI_COMMAND` | Launch children through a wrapper command |
 | `PI_CODING_AGENT_DIR` | Use a different Pi agent config root |
+| `PI_ARTIFACT_PROJECT_ROOT` | Override internal artifact storage root |
+| `PI_SUBAGENT_ENV_DENY` | Comma- or newline-separated variable names that children do not inherit from the parent (`*` is a wildcard). Applies together with each agent's `deny-env` |
+| `PI_SUBAGENT_SPAWN_DEPTH` | Global ceiling for `spawn-depth`. An agent file can tighten it for its own subtree but never raise it |
+| `PI_SUBAGENT_SPAWN_WIDTH` | Global ceiling for `spawn-width`. An agent file can tighten it for its own subtree but never raise it |
 | `PI_SUBAGENT_DISABLE_COORDINATOR_ONLY_TURN` | Set `1` to let the parent keep running after async launches |
 | `PI_SUBAGENT_DISABLE_CHILD_CONTEXT_BOUNDARY` | Set `1` for raw forks with no boundary marker |
-| `PI_SUBAGENT_DISABLE_SESSION_TITLES` | Disable automatic child session names |
-| `PI_ARTIFACT_PROJECT_ROOT` | Override internal artifact storage root |
-| `PI_SUBAGENT_ENABLE_SET_BLOCK_TITLE` | Register the optional `set_block_title` tool |
-| `PI_SUBAGENT_REX_PLACEMENT` | Rex policy: `auto`, `right`, `down`, or `window` |
+| `PI_SUBAGENT_REX_PLACEMENT` | Rex placement policy: `auto` (default), `right`, `down`, or `window`. See [Placement](#placement) |
 | `PI_SUBAGENT_REX_MIN_COLUMNS` | Minimum columns preserved by Rex `auto` placement (default: `50`) |
 | `PI_SUBAGENT_REX_MIN_ROWS` | Minimum rows preserved by Rex `auto` placement (default: `12`) |
+| `PI_SUBAGENT_DISABLE_SESSION_TITLES` | Set `1` to disable automatic child session names |
+| `PI_SUBAGENT_ENABLE_SET_BLOCK_TITLE` | Set `1` to register the optional `set_block_title` tool |
 | `PI_SUBAGENT_LLM_VERIFIER_CANDIDATES` | Default candidate count for `llm-as-a-verifier` agents that do not set `llm-as-a-verifier-candidates` |
 
 Runtime internals you may see while debugging:
