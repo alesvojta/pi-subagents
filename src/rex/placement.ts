@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { BLOCK, OPTIONS, type RexBlock, scopedArgs, WINDOW } from "./identity.ts";
 
-export type RexPlacementPolicy = "auto" | "right" | "down" | "tab";
+export type RexPlacementPolicy = "auto" | "right" | "down" | "window";
 
 export interface RexPlacementContext {
 	policy?: RexPlacementPolicy;
@@ -90,8 +90,8 @@ const DEFAULT_REX_MIN_ROWS = 12;
 
 export function resolveRexPlacementPolicy(value = process.env.PI_SUBAGENT_REX_PLACEMENT): RexPlacementPolicy {
 	const policy = value?.trim().toLowerCase() || "auto";
-	if (policy === "auto" || policy === "right" || policy === "down" || policy === "tab") return policy;
-	throw new Error(`Invalid PI_SUBAGENT_REX_PLACEMENT value "${value}". Expected auto, right, down, or tab.`);
+	if (policy === "auto" || policy === "right" || policy === "down" || policy === "window") return policy;
+	throw new Error(`Invalid PI_SUBAGENT_REX_PLACEMENT value "${value}". Expected auto, right, down, or window.`);
 }
 
 function positiveInteger(name: string, fallback: number): number {
@@ -218,7 +218,7 @@ function openWindowBlock(own: RexBlock, title: string, name: string, argv: strin
 /** Create the block where the placement policy puts it: beside the parent, or in this parent's Agents window. */
 export function placeRexBlock(own: RexBlock, name: string, argv: string[], cwd: string, placement?: RexPlacementContext): string {
 	const policy = resolveRexPlacementPolicy(placement?.policy ?? process.env.PI_SUBAGENT_REX_PLACEMENT);
-	if (policy === "tab") return openWindowBlock(own, name, name, argv, cwd).blockId;
+	if (policy === "window") return openWindowBlock(own, name, name, argv, cwd).blockId;
 	if (policy !== "auto") return splitRexBlock(own, own.blockId, policy === "down" ? "below" : "right", 50, name, argv, cwd);
 
 	const windowTitle = placement?.windowTitle ?? "Agents";

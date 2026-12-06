@@ -106,7 +106,7 @@ describe("Rex interactive launch integration", () => {
 		const f = launchFixture();
 		const definition = join(f.cwd, ".pi", "agents", "rex-worker.md");
 		writeFileSync(definition, readFileSync(definition, "utf8").replace("env: REX_TEST_AGENT_ENV=1",
-			"env: PI_SUBAGENT_REX_PLACEMENT=tab"));
+			"env: PI_SUBAGENT_REX_PLACEMENT=window"));
 		process.env.PI_SUBAGENT_REX_PLACEMENT = "down";
 		const running = await launchInteractiveSubagent(params, f.ctx, runtime);
 		const window = f.calls().find((call) => call[1] === "window");
@@ -114,7 +114,7 @@ describe("Rex interactive launch integration", () => {
 		disposeEnvCapsule(window[window.indexOf("--") + 3]);
 		assert.equal(running.block?.blockId, REX_CHILD);
 		assert.ok(!f.calls().some((call) => call[1] === "split"));
-		assert.equal(readSubagentLaunchMetadataForTest(running.sessionFile)?.rexPlacementPolicy, "tab");
+		assert.equal(readSubagentLaunchMetadataForTest(running.sessionFile)?.rexPlacementPolicy, "window");
 	});
 
 	it("persists standalone Rex ownership before launch and guards its resume", async () => {

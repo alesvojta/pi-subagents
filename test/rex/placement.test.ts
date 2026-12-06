@@ -43,8 +43,17 @@ describe("Rex auto placement plan", () => {
 
 	it("resolves policies case-insensitively, defaults to auto, and rejects typos", () => {
 		assert.equal(resolveRexPlacementPolicy(undefined), "auto");
-		assert.equal(resolveRexPlacementPolicy(" TAB "), "tab");
+		assert.equal(resolveRexPlacementPolicy(" WINDOW "), "window");
 		assert.throws(() => resolveRexPlacementPolicy("right-stack"), /PI_SUBAGENT_REX_PLACEMENT/);
+	});
+
+	it("rejects the old tab value like any other invalid value", () => {
+		assert.throws(() => resolveRexPlacementPolicy("tab"),
+			/^Error: Invalid PI_SUBAGENT_REX_PLACEMENT value "tab"\. Expected auto, right, down, or window\.$/);
+		const f = useFakeRex();
+		// A launch saved with the old value is resumed through the same check before any block opens.
+		assert.throws(() => openBlock("old", ["pi"], "/p", { policy: "tab" as never }), /Expected auto, right, down, or window\./);
+		assert.equal(creations(f.calls()).length, 0);
 	});
 });
 
@@ -118,10 +127,10 @@ describe("Rex placement launches", () => {
 		const f = useFakeRex();
 		process.env.PI_SUBAGENT_REX_PLACEMENT = "down";
 		openBlock("down", ["pi"], "/p");
-		openBlock("own tab", ["pi"], "/p", { policy: "tab" });
+		openBlock("own window", ["pi"], "/p", { policy: "window" });
 		const calls = creations(f.calls());
 		assert.deepEqual(placement(calls[0]), ["split", "-b", REX_PARENT, "--split", "below", "--ratio", "50"]);
-		assert.deepEqual(placement(calls[1]), ["window", "new", "own tab"]);
+		assert.deepEqual(placement(calls[1]), ["window", "new", "own window"]);
 		assert.ok(!f.calls().some((args) => args.includes("size") || args[1] === "session"), "explicit policies need no geometry");
 	});
 

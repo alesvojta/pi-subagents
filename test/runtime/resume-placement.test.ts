@@ -15,15 +15,15 @@ describe("subagent_resume Rex placement", () => {
 	const metadata = (value: object) => value as Parameters<typeof resolveResumeRexPlacementPolicy>[0];
 
 	it("prefers the agent value, then the current parent default, then the persisted policy", () => {
-		assert.equal(resolveResumeRexPlacementPolicy(metadata({ env: "PI_SUBAGENT_REX_PLACEMENT=tab", rexPlacementPolicy: "tab" }), "down"), "tab");
+		assert.equal(resolveResumeRexPlacementPolicy(metadata({ env: "PI_SUBAGENT_REX_PLACEMENT=window", rexPlacementPolicy: "window" }), "down"), "window");
 		assert.equal(resolveResumeRexPlacementPolicy(metadata({ rexPlacementPolicy: "right" }), "down"), "down");
 		assert.equal(resolveResumeRexPlacementPolicy(metadata({ rexPlacementPolicy: "right" }), undefined), "right");
 		assert.equal(resolveResumeRexPlacementPolicy(undefined, undefined), undefined);
 	});
 
 	it("treats an empty agent or parent value as an explicit auto override", () => {
-		assert.equal(resolveResumeRexPlacementPolicy(metadata({ env: "PI_SUBAGENT_REX_PLACEMENT=", rexPlacementPolicy: "tab" }), "down"), "auto");
-		assert.equal(resolveResumeRexPlacementPolicy(metadata({ rexPlacementPolicy: "tab" }), ""), "auto");
+		assert.equal(resolveResumeRexPlacementPolicy(metadata({ env: "PI_SUBAGENT_REX_PLACEMENT=", rexPlacementPolicy: "window" }), "down"), "auto");
+		assert.equal(resolveResumeRexPlacementPolicy(metadata({ rexPlacementPolicy: "window" }), ""), "auto");
 	});
 });
 
