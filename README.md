@@ -1,39 +1,66 @@
 # pi-subagents
 
-`pi-subagents` is a highly curated multi-agent framework for [Pi agent harness](https://github.com/earendil-works/pi).
+A [Pi](https://github.com/earendil-works/pi) extension that lets one Pi agent hand work to other agents, running them in Rex blocks or as background processes.
 
-It began as a fork of [HazAT/pi-interactive-subagents](https://github.com/HazAT/pi-interactive-subagents), then grew into a monumental refactor: named agents, interactive panes, background workers, async parallelism, blocking agents, child-to-parent communication, forked context, a beautiful TUI widget, orchestrator mode, and much more!
-
-Use it when one agent should hand work to another agent instead of trying to do everything in one transcript. Interactive children open in Rex; background children run headlessly.
-
-https://github.com/user-attachments/assets/e0b97493-6c9b-4710-ba26-a6c08230ba28
+Use it when one agent should hand work to another instead of doing everything in one transcript: the parent keeps the plan, and each child gets its own task, tools, and context, then reports its result back.
 
 ## Install
-
-This fork's `main` branch builds on upstream `edxeth/pi-subagents`. It adds the native Rex backend from `sevaiam/pi-subagents` and further Rex features: one shared `rex events` stream for all children, reattaching Rex children after a reload or restart, Rex background shell jobs with their status and reattach, and Rex child status.
 
 ```bash
 pi install git:github.com/alesvojta/pi-subagents@main
 ```
 
-If `edxeth/pi-subagents` or `sevaiam/pi-subagents` is already configured, replace that package declaration instead of loading both packages. They register the same tool names. Restart Pi after changing the launcher package.
+Interactive children and [jobs](#jobs) need Pi running inside Rex. Background children run anywhere. See [Inside and outside Rex](#inside-and-outside-rex).
+
+Do not load this package together with `edxeth/pi-subagents` or `sevaiam/pi-subagents`. They register the same tool names. If one of them is configured, replace its package declaration with this one. Restart Pi after you change the package.
+
+The child tools appear once at least one agent file exists. See [Agent definitions](#agent-definitions).
 
 ## Rex-only fork
 
-This fork supports only Rex. It no longer merges `upstream/main` (`edxeth/pi-subagents`); useful upstream changes are ported by hand.
+This fork of [edxeth/pi-subagents](https://github.com/edxeth/pi-subagents) supports only Rex. It no longer merges upstream; useful upstream changes are ported by hand.
 
-Release notes for the Rex-only release:
+### Changes from upstream
+
+The changes below are relative to upstream and to earlier releases of this fork, which also supported other terminal multiplexers.
+
+Added:
+
+- Interactive children run in native Rex blocks (from `sevaiam/pi-subagents`).
+- One shared `rex events` stream watches all children of a Rex session.
+- Interactive children and jobs are reattached after the parent reloads or restarts.
+- [Jobs](#jobs): long shell commands in their own Rex block, with status and reattach.
+- Each child block shows the child's status in Rex.
+
+Removed environment variables (ignored if set):
+
+- `PI_SUBAGENT_MUX`
+- `PI_SUBAGENT_SHELL_READY_DELAY_MS`
+- `PI_SUBAGENT_RENAME_TMUX_WINDOW`
+- `PI_SUBAGENT_RENAME_TMUX_SESSION`
+- `PI_SUBAGENT_HERDR_PLACEMENT`
+- `PI_SUBAGENT_HERDR_MIN_COLUMNS`
+- `PI_SUBAGENT_HERDR_MIN_ROWS`
+- `PI_SUBAGENT_ZELLIJ_PLACEMENT`
+- `PI_SUBAGENT_ZELLIJ_MIN_COLUMNS`
+- `PI_SUBAGENT_ZELLIJ_MIN_ROWS`
+
+Removed npm scripts:
+
+- `test:live-herdr-*`
+
+Renamed, with no alias for the old name:
+
+- `PI_SUBAGENT_REX_PLACEMENT=tab` → `PI_SUBAGENT_REX_PLACEMENT=window`. The old value fails as an invalid value.
+- `PI_SUBAGENT_SURFACE` → `PI_SUBAGENT_BLOCK`.
+- tool `set_tab_title` → `set_block_title`.
+- `PI_SUBAGENT_ENABLE_SET_TAB_TITLE` → `PI_SUBAGENT_ENABLE_SET_BLOCK_TITLE`.
+
+Behavior changes:
 
 - Interactive children run only inside Rex. Outside Rex, launching, resuming, or wrapping up an interactive child fails with an error instead of falling back to the background. Runs without a UI still start background children.
-- Removed environment variables: `PI_SUBAGENT_MUX`, `PI_SUBAGENT_SHELL_READY_DELAY_MS`, `PI_SUBAGENT_RENAME_TMUX_WINDOW`, `PI_SUBAGENT_RENAME_TMUX_SESSION`, `PI_SUBAGENT_HERDR_PLACEMENT`, `PI_SUBAGENT_HERDR_MIN_COLUMNS`, `PI_SUBAGENT_HERDR_MIN_ROWS`, `PI_SUBAGENT_ZELLIJ_PLACEMENT`, `PI_SUBAGENT_ZELLIJ_MIN_COLUMNS`, `PI_SUBAGENT_ZELLIJ_MIN_ROWS`. They are ignored if set.
-- Removed npm scripts: `test:live-herdr-*`.
 - Herdr work reporting is gone.
 - The title tool no longer renames a Herdr workspace or a tmux window.
-- Renamed, with no alias for the old name:
-  - `PI_SUBAGENT_REX_PLACEMENT=tab` → `PI_SUBAGENT_REX_PLACEMENT=window`. The old value fails as an invalid value.
-  - `PI_SUBAGENT_SURFACE` → `PI_SUBAGENT_BLOCK`.
-  - tool `set_tab_title` → `set_block_title`.
-  - `PI_SUBAGENT_ENABLE_SET_TAB_TITLE` → `PI_SUBAGENT_ENABLE_SET_BLOCK_TITLE`.
 - Sessions launched before this release (launch metadata version 1) cannot be resumed. Start a new child, or open the session by hand with `pi --session <file>`. See [ADR 0001](docs/adr/0001-no-resume-of-pre-rex-only-sessions.md).
 - Interactive children still running when you upgrade are not reattached after the reload or restart, and their results are not delivered: their reattach records (version 1) are skipped. Let them finish or stop them before upgrading.
 
