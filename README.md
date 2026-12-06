@@ -28,7 +28,12 @@ Release notes for the Rex-only release:
 - Removed environment variables: `PI_SUBAGENT_MUX`, `PI_SUBAGENT_SHELL_READY_DELAY_MS`, `PI_SUBAGENT_RENAME_TMUX_WINDOW`, `PI_SUBAGENT_RENAME_TMUX_SESSION`, `PI_SUBAGENT_HERDR_PLACEMENT`, `PI_SUBAGENT_HERDR_MIN_COLUMNS`, `PI_SUBAGENT_HERDR_MIN_ROWS`, `PI_SUBAGENT_ZELLIJ_PLACEMENT`, `PI_SUBAGENT_ZELLIJ_MIN_COLUMNS`, `PI_SUBAGENT_ZELLIJ_MIN_ROWS`. They are ignored if set.
 - Removed npm scripts: `test:live-herdr-*`.
 - Herdr work reporting is gone.
-- `set_tab_title` no longer renames a Herdr workspace or a tmux window.
+- The title tool no longer renames a Herdr workspace or a tmux window.
+- Renamed, with no alias for the old name:
+  - `PI_SUBAGENT_REX_PLACEMENT=tab` → `PI_SUBAGENT_REX_PLACEMENT=window`. The old value fails as an invalid value.
+  - `PI_SUBAGENT_SURFACE` → `PI_SUBAGENT_BLOCK`.
+  - tool `set_tab_title` → `set_block_title`.
+  - `PI_SUBAGENT_ENABLE_SET_TAB_TITLE` → `PI_SUBAGENT_ENABLE_SET_BLOCK_TITLE`.
 - Sessions launched before this release (launch metadata version 1) cannot be resumed. Start a new child, or open the session by hand with `pi --session <file>`. See [ADR 0001](docs/adr/0001-no-resume-of-pre-rex-only-sessions.md).
 - Interactive children still running when you upgrade are not reattached after the reload or restart, and their results are not delivered: their reattach records (version 1) are skipped. Let them finish or stop them before upgrading.
 
@@ -53,10 +58,17 @@ Async means the parent gets a “started” result and the child answer comes ba
 
 Interactive children open in Rex. Start `pi` inside a Rex block; Pi recognises Rex by `REX_BLOCK` (or an explicit `REX_SESSION`, which must name the block's own session). Incomplete or stale Rex identities count as outside Rex. Rex never falls back to another backend, including when the Rex CLI is missing or a launch fails.
 
-Outside Rex, an interactive child fails instead of running in the background. This applies to agents without `mode:` too, because `interactive` is the default, and to resume and timeout wrap-up:
+Outside Rex, an interactive child fails instead of running in the background. This applies to agents without `mode:` too, because `interactive` is the default:
 
 ```text
 Interactive child "<agent>" needs Pi running inside Rex. Start Pi in a Rex block, or set "mode: background" for this agent.
+```
+
+Resume and timeout wrap-up of an interactive child fail outside Rex too. The mode saved at launch decides, so `mode: background` cannot help there:
+
+```text
+Interactive child "<agent>" runs in its own Rex block, so it can only be resumed from Pi running inside Rex.
+Interactive child "<agent>" runs in its own Rex block, so its wrap-up turn needs Pi running inside Rex.
 ```
 
 Background agents, parents without a UI (`pi -p`), and verifier runs run in the background everywhere.
@@ -843,7 +855,7 @@ inject-skills: deep-research
 ---
 ```
 
-The `tools` field narrows the child to a Pi tool allowlist. Use built-in names such as `read` and `bash`, extension/custom names such as `mcp`, and protocol names such as `caller_ping` when they should be part of the final allowlist. Pi-subagents keeps required child protocol tools available in narrowed allowlists. The optional `set_tab_title` protocol tool is added only when `PI_SUBAGENT_ENABLE_SET_TAB_TITLE=1`. When `tools` is omitted or set to `all`, Pi keeps its default active tool set. When `tools` is `none`, Pi disables built-in tools while preserving extension/custom tools unless you deny them.
+The `tools` field narrows the child to a Pi tool allowlist. Use built-in names such as `read` and `bash`, extension/custom names such as `mcp`, and protocol names such as `caller_ping` when they should be part of the final allowlist. Pi-subagents keeps required child protocol tools available in narrowed allowlists. The optional `set_block_title` protocol tool is added only when `PI_SUBAGENT_ENABLE_SET_BLOCK_TITLE=1`. When `tools` is omitted or set to `all`, Pi keeps its default active tool set. When `tools` is `none`, Pi disables built-in tools while preserving extension/custom tools unless you deny them.
 
 Pi silently ignores `--tools` names that are not registered by a built-in or a loaded extension. That means a typo (for example `tools: read,edti`) leaves the child silently without `edit`. pi-subagents surfaces a non-blocking warning in the subagent result when a name is within one edit of a built-in (`edti`→`edit`, `raed`→`read`); the launch still proceeds, because a near-miss name can be a legitimate custom tool (for example `hash` is one edit from `bash`). pi-subagents cannot validate arbitrary extension/custom tool names before the child loads its extensions, so ensure every custom/extension name in `tools:` is registered by an extension listed in `extensions:`.
 
@@ -937,8 +949,8 @@ User-facing knobs:
 | `PI_SUBAGENT_DISABLE_CHILD_CONTEXT_BOUNDARY` | Set `1` for raw forks with no boundary marker |
 | `PI_SUBAGENT_DISABLE_SESSION_TITLES` | Disable automatic child session names |
 | `PI_ARTIFACT_PROJECT_ROOT` | Override internal artifact storage root |
-| `PI_SUBAGENT_ENABLE_SET_TAB_TITLE` | Register the optional `set_tab_title` tool |
-| `PI_SUBAGENT_REX_PLACEMENT` | Rex policy: `auto`, `right`, `down`, or `tab` |
+| `PI_SUBAGENT_ENABLE_SET_BLOCK_TITLE` | Register the optional `set_block_title` tool |
+| `PI_SUBAGENT_REX_PLACEMENT` | Rex policy: `auto`, `right`, `down`, or `window` |
 | `PI_SUBAGENT_REX_MIN_COLUMNS` | Minimum columns preserved by Rex `auto` placement (default: `50`) |
 | `PI_SUBAGENT_REX_MIN_ROWS` | Minimum rows preserved by Rex `auto` placement (default: `12`) |
 | `PI_SUBAGENT_LLM_VERIFIER_CANDIDATES` | Default candidate count for `llm-as-a-verifier` agents that do not set `llm-as-a-verifier-candidates` |
@@ -952,7 +964,7 @@ Runtime internals you may see while debugging:
 - `PI_SUBAGENT_PARENT_SESSION` (parent session id; permission extensions such as `@gotgenes/pi-permission-system` forward the child's approval prompts to that session)
 - `PI_SUBAGENT_PARENT_SESSION_FILE` (parent session file for session-tree lineage; empty for `standalone` children)
 - `PI_SUBAGENT_SESSION`
-- `PI_SUBAGENT_SURFACE`
+- `PI_SUBAGENT_BLOCK`
 - `PI_SUBAGENT_AUTO_EXIT`
 - `PI_SUBAGENT_SKILL_VISIBILITY` (serialized `name=auto|manual` annotations for the child prompt rewrite)
 - `PI_SUBAGENT_LLM_VERIFIER_VENV` (llm-as-a-verifier: pre-provisioned `llm-verifier` venv root)
@@ -981,11 +993,11 @@ Set `PI_SUBAGENT_REX_PLACEMENT` to change the policy:
 | `auto` | Geometry-aware placement, described above (default) |
 | `right` | Split the caller's block to the right on every launch |
 | `down` | Split the caller's block downward on every launch |
-| `tab` | Open each child in its own window named after the child |
+| `window` | Open each child in its own window named after the child |
 
 An agent can override the parent default through the [`env`](#agent-definitions) frontmatter. A resume uses the agent's value first, then the current parent default, then the policy saved at launch.
 
-The child receives the existing parent-environment snapshot and its own Rex session/block identity. `PI_SUBAGENT_SURFACE` identifies the child block, not the parent's block. Rex does not require zsh; the existing Pi command or `PI_SUBAGENT_PI_COMMAND` wrapper remains in use. Native launches do not run interactive shell startup files.
+The child receives the existing parent-environment snapshot and its own Rex session/block identity. `PI_SUBAGENT_BLOCK` identifies the child block, not the parent's block. Rex does not require zsh; the existing Pi command or `PI_SUBAGENT_PI_COMMAND` wrapper remains in use. Native launches do not run interactive shell startup files.
 
 Rex observes process exit through one shared `rex events` subscription per Rex session (not one process per child), including terminals kept open after exit. A dropped stream is never treated as an exit: it reconnects with backoff and reads any missed exit from the block's `last_exit`. A closed child pane ends the wait as an error only on Rex's exact answer for that block. Durable child completion and `caller_ping` signals take priority over process exit. The supervisor retains the child's owning session and block so it can clean up its own child after the parent block disappears. It never closes unrelated blocks.
 
@@ -997,7 +1009,7 @@ Each Rex child block shows its status (Rex program status, OSC 7501): working, b
 
 To jump to a running child's pane, type `/subagents focus <id|name> [--zoom]`, or press `f` (focus) or `z` (focus and zoom) on the child in the `/subagents` Running tab. The overlay closes itself. A name works when exactly one running child has it. Focus moves your Rex client to the child block, which also helps when the child sits in an `Agents` or `Agents 2` window. `--zoom` makes the block fill its window. This changes only the display, not the layout. The zoom stays on until you turn it off in Rex (`rex zoom --off` or Rex's zoom key). The target is always the child's saved block ID in the parent's Rex session, never a label, so only children that this parent launched can be focused. Focus does not change placement: the next child still splits the parent's own block. Outside Rex, and for background children without a pane, the command reports that there is no Rex pane. Focus for other backends is not implemented.
 
-The optional `set_tab_title` tool names only the child block. It does not rename a shared Rex window or project session. It reports `Title unchanged` when a manual title or ownership check prevents a rename. Existing model/title extensions remain responsible for their model-tag and task-title policy.
+The optional `set_block_title` tool names only the child block. It does not rename a shared Rex window or project session. It reports `Title unchanged` when a manual title or ownership check prevents a rename. Existing model/title extensions remain responsible for their model-tag and task-title policy.
 
 ### Reattach after reload or restart
 
