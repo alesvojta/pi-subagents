@@ -39,7 +39,7 @@ export interface ChildBlock {
 
 /**
  * Open the Rex block of an interactive child: launch, resume, and timeout wrap-up all come here.
- * The capsule is deleted when opening fails; a block that opened is the caller's to close.
+ * The capsule is deleted when opening fails; a block that opened is closed by the code that asked for it.
  */
 export function openChildBlock(input: ChildBlockInput): ChildBlock {
 	const parentBlock = requireOwnRexBlock();

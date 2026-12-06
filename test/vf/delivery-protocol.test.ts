@@ -467,7 +467,7 @@ describe("verified fan-out reattach", () => {
 		rmSync(artifactRoot, { recursive: true, force: true });
 	});
 
-	it("refuses lease and receipt when the result rotated after the caller's snapshot", async () => {
+	it("refuses lease and receipt when the result rotated after the claimant's snapshot", async () => {
 		const { repo, fakePi, captureDir, parent } = setupFixture();
 		fixtureRoot = parent;
 		const artifactRoot = createTestDir();

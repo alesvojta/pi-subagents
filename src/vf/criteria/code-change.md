@@ -12,9 +12,10 @@ Read the reported problem, then look at where the agent's diff lands. Score
 HIGH when the changed lines are the ones whose behavior actually produces the
 reported failure — the buggy branch, the wrong condition, the mishandled
 case. Score LOW when the change only masks the symptom downstream, special
-cases the literal example from the report, or edits a caller to dodge a
-broken callee. Judge by where the change sits in the call path. Ignore patch
-size; small precise fixes and larger correct ones both score well.
+cases the literal example from the report, or edits the calling code to
+dodge a broken callee. Judge by where the change sits in the call path.
+Ignore patch size; small precise fixes and larger correct ones both score
+well.
 
 ### Code Review Soundness {#code_review}
 

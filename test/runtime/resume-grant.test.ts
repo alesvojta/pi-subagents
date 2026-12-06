@@ -73,7 +73,7 @@ describe("resume spawn grant", () => {
 		assert.equal(readSubagentLaunchMetadata(sessionFile)?.spawnBudget, 0);
 	});
 
-	it("narrows persisted spawn budgets against the current caller grant", () => {
+	it("narrows persisted spawn budgets against the current parent grant", () => {
 		assert.equal(narrowSpawnBudget({ spawnBudget: 1 }, 1, null), 0);
 		assert.equal(narrowSpawnBudget({ spawnBudget: 2 }, null, null), 2);
 		assert.equal(narrowSpawnBudget({}, null, null), 0);

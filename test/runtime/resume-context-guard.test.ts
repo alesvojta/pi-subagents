@@ -13,7 +13,7 @@ const SPAWN_GRANT_VARS = [
 ] as const;
 
 /**
- * resumeSubagentSession reads the caller's spawn grant from the ambient
+ * resumeSubagentSession reads the parent's spawn grant from the ambient
  * environment, so an operator running with these set would fail these tests
  * for reasons unrelated to the guard.
  */

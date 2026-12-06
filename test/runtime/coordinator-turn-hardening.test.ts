@@ -93,7 +93,7 @@ function makeLaunchRuntime(
 	};
 }
 
-async function withRexCaller<T>(available: boolean, run: () => Promise<T>): Promise<T> {
+async function withRexParent<T>(available: boolean, run: () => Promise<T>): Promise<T> {
 	const rex = useFakeRex();
 	if (!available) rex.setState({ lookupFail: true });
 	return run();
@@ -163,7 +163,7 @@ describe("coordinator-turn launch hardening", () => {
 			sessionManager: { getSessionFile: () => "/tmp/parent.jsonl", getSessionId: () => "parent" },
 		};
 
-		await withRexCaller(true, async () => {
+		await withRexParent(true, async () => {
 			const result = (await tool.execute(
 				"interactive-call",
 				{ agent: "ui-child", name: "ui-child", title: "UI child", task: "Use the pane" },
@@ -184,7 +184,7 @@ describe("coordinator-turn launch hardening", () => {
 		const unavailableRecords: LaunchRecord[] = [];
 		const unavailableWatchKinds: Array<"background" | "interactive"> = [];
 		const unavailableTool = registerCoreTool(makeLaunchRuntime(defs, unavailableRecords, unavailableWatchKinds));
-		await withRexCaller(false, async () => {
+		await withRexParent(false, async () => {
 			await assert.rejects(unavailableTool.execute(
 				"outside-rex", { agent: "ui-child", name: "ui-child", title: "Outside Rex", task: "Do not launch" },
 				undefined, undefined, context,

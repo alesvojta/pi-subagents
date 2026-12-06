@@ -99,7 +99,7 @@ if (!process.env.PI_SUBAGENT_LLM_VERIFIER_VENV && existsSync(join(userVenv, "mar
 	process.env.PI_SUBAGENT_LLM_VERIFIER_VENV = userVenv;
 }
 
-// Root-caller hygiene (mirrors live-test-common.mjs): this script is a root
+// Root-session hygiene (mirrors live-test-common.mjs): this script is a root
 // session, so inherited spawn-grant variables must be absent, not blank.
 for (const name of [
 	"PI_SUBAGENT_SPAWNABLE",

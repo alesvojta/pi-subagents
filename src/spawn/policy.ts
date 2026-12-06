@@ -127,7 +127,7 @@ export function resolveSpawnPolicy(input: SpawnPolicyInput): SpawnPolicyResult {
 	if (!isVisibleToCaller(input.callerAgent, input.targetVisibleTo)) {
 		return {
 			allowed: false,
-			reason: `Target visible-to policy does not include this caller for agent "${input.targetAgent}".`,
+			reason: `Target visible-to policy does not include this parent for agent "${input.targetAgent}".`,
 			failingSide: "visible-to",
 			childBudget,
 			spawnableAgents,

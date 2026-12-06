@@ -134,12 +134,12 @@ describe("timeout budget math", () => {
 		});
 	});
 
-	it("owns the byte count so a caller cannot break the comparison", () => {
+	it("owns the byte count so calling code cannot break the comparison", () => {
 		const running = makeRunning({ timeoutBudget: { idleTimeoutSeconds: 10 } });
 		observeSubagentProgress(running, 100, running.startTime);
 		observeSubagentProgress(running, 180, running.startTime + 2_000);
 		// Growth is measured against the value this function recorded, so no
-		// caller ordering can make a growing session look idle.
+		// call ordering can make a growing session look idle.
 		assert.equal(running.bytes, 180);
 		assert.equal(running.lastProgressAt, running.startTime + 2_000);
 	});
