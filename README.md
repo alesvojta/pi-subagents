@@ -1071,40 +1071,39 @@ Runtime internals you may see while debugging:
 - `PI_SUBAGENT_LLM_VERIFIER_VENV` (llm-as-a-verifier: pre-provisioned `llm-verifier` venv root)
 - `PI_SUBAGENT_SUPERVISOR_RUNTIME` (llm-as-a-verifier: command that runs the detached supervisor `.ts` entry)
 
-Live test knobs:
-
-- `PI_SUBAGENT_ALLOW_LIVE_WINDOWS`
-- `PI_SUBAGENT_LIVE_MODEL`
-- `PI_SUBAGENT_KEEP_E2E_TMP`
-- `PI_SUBAGENT_ALLOW_VERIFIED_E2E` (llm-as-a-verifier live e2e; also needs `DEEPSEEK_API_KEY`)
-- `PI_SUBAGENT_PROVIDER_RECOVERY_DELAYS_MS` — override the provider-error recovery backoff windows (comma-separated ms, e.g. `10000,11000,12000`) so a live Pi process can exercise the wait → nudge → kill path without waiting the full 30/60/90s. Values below 10000ms are clamped so recovery does not race Pi's own default auto-retry backoff. Defaults to the production `30000,60000,90000`.
-
 ## Testing
 
-Unit tests:
+### Unit tests
 
 ```bash
 bunx tsc --noEmit
 npm test
 ```
 
-Rex-focused fake tests:
+### Rex fake tests
+
+`npm test` runs every suite against a fake `rex` CLI. To run only the Rex suites:
 
 ```bash
-node --test --test-concurrency=1 test/rex/identity.test.ts test/rex/blocks.test.ts test/launch/rex-interactive-launch.test.ts
+node --test --test-concurrency=1 test/rex/*.test.ts test/launch/rex-interactive-launch.test.ts test/runtime/rex-reattach.test.ts test/jobs/*.test.ts
 ```
 
-The Rex suites cover strict detection, explicit target ownership, native argv launch, child identity, wait payload validation, durable completion/ping signals, waiter cancellation, cleanup after parent removal, resume guards, and manual-title protection.
+They cover strict detection, explicit target ownership, placement, native argv launch, child identity, the shared event stream, wait payload validation, durable completion and ping signals, waiter cancellation, cleanup after parent removal, resume guards, manual-title protection, reattach, and jobs.
 
-The guarded Rex CLI smoke uses a new temporary session and Node probe processes. It does not call a model or copy authentication files:
+### Rex smoke tests without a model
+
+Two guarded smoke tests run the real Rex CLI in a new temporary Rex session with Node probe processes. They do not call a model or copy authentication files:
 
 ```bash
 PI_SUBAGENT_ALLOW_LIVE_WINDOWS=1 npm run test:live-rex-blocks
+PI_SUBAGENT_ALLOW_LIVE_WINDOWS=1 node scripts/test-live-rex-jobs.mjs
 ```
 
-It checks live and already-exited process waits, capture, cancellation, ping before exit, capsule identity, manual titles, and cleanup after removing the test parent. Without the opt-in, it prints `SKIP` before creating anything. A CLI smoke does not replace model-backed Pi orchestration tests.
+The block smoke checks live and already-exited process waits, capture, cancellation, ping before exit, the shared event stream, capsule identity, recovery from a removed runtime path, manual titles, and cleanup after removing the test parent. The job smoke checks delivery, failure, closing a job block, stop, job status, and delivery after a restarted parent. Without the opt-in, each prints `SKIP` before creating anything. A smoke test does not replace model-backed Pi tests.
 
-Live tests:
+### Live tests with a model
+
+Live tests start real Pi processes and call a model. Model refs come from your own Pi config, so set `PI_SUBAGENT_LIVE_MODEL=provider/model[:thinking]` to a model you have:
 
 ```bash
 PI_SUBAGENT_ALLOW_VERIFIED_E2E=1 DEEPSEEK_API_KEY=... npm run test:e2e-live-verified-fanout
@@ -1114,17 +1113,15 @@ npm run test:e2e-live-extensions
 npm run test:e2e-live-stop-after-turn
 ```
 
-### Rex backend validation record
+The `scripts/test-frontmatter-*.mjs` scripts check one frontmatter field each against a live model and fail when `PI_SUBAGENT_LIVE_MODEL` is unset.
 
-This record comes from the `sevaiam/pi-subagents` fork that introduced the Rex backend. The development checks used upstream commit `cf6dbf4` as the comparison baseline.
+Live test knobs:
 
-- Type checking and file-size checks passed.
-- Real interactive parent/child cases passed in Rex with Sol, Astra, Fable, and Opus. These are user-configured model aliases, not required provider IDs.
-- Real Rex resume passed for both lineage-only and standalone child sessions.
-- A real Rex `caller_ping` callback woke the parent, which resumed the child. Both the original and resumed child blocks were cleaned up.
-- The guarded Rex CLI smoke passed, including cancellation, manual-title protection, cleanup after parent removal, recovery from a removed runtime path, and capsule cleanup with diagnostics after a pre-runner failure.
-- The non-verifier test run had 1,018 passes, five failures, and four skips. The untouched baseline had 977 passes, the same five failures, and four skips. The failures concerned a macOS temporary-path assertion and skill fixtures.
-- The full `npm test` run encountered a verifier provisioning timeout. The same test timed out on the untouched baseline. This record does not claim a fully passing test suite.
+- `PI_SUBAGENT_ALLOW_LIVE_WINDOWS`: opt-in for the Rex smoke tests
+- `PI_SUBAGENT_LIVE_MODEL`: the model for live tests
+- `PI_SUBAGENT_KEEP_E2E_TMP`: keep the temporary directories of live tests
+- `PI_SUBAGENT_ALLOW_VERIFIED_E2E`: opt-in for the llm-as-a-verifier live test; also needs `DEEPSEEK_API_KEY`
+- `PI_SUBAGENT_PROVIDER_RECOVERY_DELAYS_MS`: override the provider-error recovery backoff windows (comma-separated ms, e.g. `10000,11000,12000`) so a live Pi process can exercise the wait → nudge → kill path without waiting the full 30/60/90s. Values below 10000ms are clamped so recovery does not race Pi's own default auto-retry backoff. Defaults to the production `30000,60000,90000`.
 
 ## Credits
 
