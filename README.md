@@ -66,26 +66,24 @@ Behavior changes:
 
 ## The model
 
-A subagent is a named agent file plus a launch policy.
+A parent is the Pi session that launches a child. A child is a running instance of an agent, and an agent is a Markdown file with frontmatter that says who the child is and how it runs (see [Agent definitions](#agent-definitions)). The parent decides when to launch a child and what task to give it. The child owns that task and reports its result back.
 
-The agent file says who the child is and how it should run. The parent still owns the decision to launch it. The child owns the task it receives.
+Two choices shape every launch:
 
-Two axes matter:
+- interactive or background child (`mode`): where the child runs
+- blocking or async launch (`async`): whether the parent waits
 
-- `interactive` or `background`: where the child runs
-- async or sync: whether the parent waits
+An interactive child (`mode: interactive`, the default) runs in its own Rex block. Pi opens that block beside the parent or in a separate window; see [Rex blocks and windows](#rex-blocks-and-windows).
 
-`interactive` means foreground. Pi opens a visible Rex block, as a split beside the parent or in a new tab.
+A background child (`mode: background`) runs as a `pi -p` process without a block.
 
-`background` means headless. Pi starts a `pi -p` child process without opening a pane.
-
-Async means the parent gets a “started” result and the child answer comes back later. Sync means the parent waits for the child answer before it continues.
+An async launch (`async: true`, the default) gives the parent a “started” answer, and the child's result arrives later. A blocking launch (`async: false`) makes the parent wait for the child's result before it continues. See [Launching and waiting](#launching-and-waiting).
 
 ### Inside and outside Rex
 
-Interactive children open in Rex. Start `pi` inside a Rex block; Pi recognises Rex by `REX_BLOCK` (or an explicit `REX_SESSION`, which must name the block's own session). Incomplete or stale Rex identities count as outside Rex. Rex never falls back to another backend, including when the Rex CLI is missing or a launch fails.
+Interactive children need Pi running inside Rex. Start `pi` in a Rex block; Pi recognises Rex by `REX_BLOCK` (or an explicit `REX_SESSION`, which must name the block's own Rex session). Incomplete or stale Rex identities count as outside Rex. A missing Rex CLI or a failed block launch is an error too: Pi never runs an interactive child some other way.
 
-Outside Rex, an interactive child fails instead of running in the background. This applies to agents without `mode:` too, because `interactive` is the default:
+Outside Rex, a background child works as usual, but an interactive child fails instead of running in the background. This applies to agents without `mode:` too, because `interactive` is the default:
 
 ```text
 Interactive child "<agent>" needs Pi running inside Rex. Start Pi in a Rex block, or set "mode: background" for this agent.
@@ -98,15 +96,60 @@ Interactive child "<agent>" runs in its own Rex block, so it can only be resumed
 Interactive child "<agent>" runs in its own Rex block, so its wrap-up turn needs Pi running inside Rex.
 ```
 
-Background agents, parents without a UI (`pi -p`), and verifier runs run in the background everywhere.
+Background agents, parents without a UI (`pi -p`), and verifier runs start background children everywhere.
 
-### Orchestrator mode
+## Rex blocks and windows
+
+Each interactive child runs in a new block in the parent's Rex session. Pi creates the block with exact argv, the child's working directory, and `--focus=false`. It does not type a launch command into a shell or create a new Rex session.
+
+### Placement
+
+Placement is `auto` by default. The first child splits the parent's block and leaves 62% of it to the parent when both parts stay usable, or splits it in half when only that fits. Later children halve the largest block owned by that parent, splitting right when the block has at least four times as many columns as rows and down otherwise. When no split leaves both halves usable, the child opens in a shared `Agents` window owned by that parent, and later children split inside it. A full `Agents` window leads to `Agents 2`. A child block that you move to another window is no longer split.
+
+`auto` preserves at least `PI_SUBAGENT_REX_MIN_COLUMNS` columns and `PI_SUBAGENT_REX_MIN_ROWS` rows in both halves. The defaults are `50` and `12`. The check happens before Rex creates the block, so a small window goes straight to the `Agents` window. Rex reports a default size for blocks that no client has displayed, including blocks in a window opened in the background. Placement therefore measures every block from the Rex session layout and the parent's displayed size. When the parent's block is not displayed or Rex cannot report its size, the child opens in the `Agents` window instead of in a guessed split.
+
+Set `PI_SUBAGENT_REX_PLACEMENT` to change the policy:
+
+| Policy | Placement |
+| --- | --- |
+| `auto` | Geometry-aware placement, described above (default) |
+| `right` | Split the parent's block to the right on every launch |
+| `down` | Split the parent's block downward on every launch |
+| `window` | Open each child in its own window named after the child |
+
+Any other value fails the launch with an error. An agent can override the parent default through the [`env`](#agent-definitions) frontmatter. A resume uses the agent's value first, then the current parent default, then the policy saved at launch.
+
+### Child block
+
+The child receives the existing parent-environment snapshot and its own Rex session and block identity. `PI_SUBAGENT_BLOCK` identifies the child block, not the parent's block. The block runs the Pi command directly, without a shell, so no shell startup files run and zsh is not required. The parent's Pi command or the `PI_SUBAGENT_PI_COMMAND` wrapper stays in use.
+
+Pi observes process exit through one shared `rex events` subscription per Rex session (not one process per child), including terminals kept open after exit. A dropped stream is never treated as an exit: it reconnects with backoff and reads any missed exit from the block's `last_exit`. A closed child block ends the wait as an error only on Rex's exact answer for that block. Durable child completion and `caller_ping` signals take priority over process exit. Pi keeps the child's Rex session and block so it can close its own child after the parent block disappears. It never closes unrelated blocks.
+
+Parent callbacks and automatic child cleanup apply to children launched by this extension. A Pi that you start by hand in another block or window does not become a tracked child and stays open after its model turn. A child with `auto-exit: false` or operator takeover can also stay open. See [Child lifecycle](#child-lifecycle).
+
+An interactive child can be resumed only in the Rex session where it was launched. A session launched before the Rex-only release cannot be resumed: `subagent_resume` and timeout wrap-up fail with an error that tells you to start a new child or open the session by hand with `pi --session`. See [Rex-only fork](#rex-only-fork).
+
+Each child block shows its status (Rex program status, OSC 7501): working, blocked on a dialog, done, or error. Pi reports these states itself while it runs. If the child crashes, is killed by a signal, or exits with a non-zero code, the child launcher reports `error` in the same status record, because Pi can no longer report it. A clean exit leaves the status to Pi.
+
+### Focus and titles
+
+To jump to a running child's block, type `/subagents focus <id|name> [--zoom]`, or press `f` (focus) or `z` (focus and zoom) on the child in the Running tab of the `/subagents` overlay. The overlay closes itself. A name works when exactly one running child has it. Focus moves your Rex client to the child block, which also helps when the child sits in an `Agents` or `Agents 2` window. `--zoom` makes the block fill its window. This changes only the display, not the layout. The zoom stays on until you turn it off in Rex (`rex zoom --off` or Rex's zoom key). The target is always the child's saved block ID in the parent's Rex session, never a label, so only children that this parent launched can be focused. Focus does not change placement: the next child still splits the parent's own block. Outside Rex, and for background children, which have no block, the command reports that there is no Rex block to focus.
+
+The optional `set_block_title` tool names only the child block. It does not rename a shared Rex window or Rex session. It reports `Title unchanged` when a manual title or ownership check prevents a rename. Existing model/title extensions remain responsible for their model-tag and task-title policy.
+
+### Reattach after reload or restart
+
+An interactive child keeps running when the parent reloads (`/reload`), whatever its `parent-close-policy`. A child with `parent-close-policy: continue` also keeps running when the parent quits or switches sessions. When that parent session starts again, it shows the child in the widget again and watches it through the shared event stream. A child that finished in the meantime is resolved from the block's `last_exit` and its result is delivered then. A block that disappeared is reported as closed only on Rex's exact `not found` answer for that block. A transport error just keeps the parent waiting.
+
+Each such child has a record in the parent session's artifact directory (`<session>/rex-children/<id>.json`). The parent reads only its own session's records and checks the recorded block ownership, so it never reattaches a block that another session launched. Whoever delivers the result first removes the record, which makes result delivery exactly-once across reloads and parent processes. A reattached child is always delivered as an async result, even if it was launched as blocking. Print-mode (`-p`) runs do not reattach; the records wait for the next interactive start of that session.
+
+## Orchestrator mode
 
 You can turn the parent session into an orchestrator — an agent that can only
 delegate. It spawns sub-agents, waits for results, and synthesizes answers.
 It cannot read files, run commands, edit code, or search the codebase itself.
 
-#### Why orchestrator mode exists
+### Why orchestrator mode exists
 
 Models default to doing work themselves. Given the chance, they read the file,
 write the fix, run the test. That works for single-agent tasks. For
@@ -127,7 +170,7 @@ them makes both worse — the orchestrator loses sight of the plan when it
 starts reading files, and workers get confused about their role when they see
 orchestrator-level strategy in their context.
 
-#### When to use it
+### When to use it
 
 Orchestrator mode shines on tasks that decompose into parallel work:
 independent research questions, multiple implementation targets, verify-after-
@@ -136,7 +179,7 @@ to the right agent, reads results, and writes the next round of instructions.
 
 Simple requests do not benefit. A single sub-agent handles those faster.
 
-#### How to use it
+### How to use it
 
 Open `/subagents` or press `Alt+S`, then select Orchestrator. You can turn
 the mode on or off in the current conversation, or start a fresh conversation.
@@ -255,7 +298,7 @@ env: |
   SOME_VALUE=value,with,commas
 ```
 
-Pi splits `env` by line. It does not split values by comma. When you set `PI_CODING_AGENT_DIR`, the child uses that directory for its Pi config and sessions. For per-agent Rex placement, set `PI_SUBAGENT_REX_PLACEMENT` here. The parent reads placement before the child pane exists. See [Rex placement](#rex-placement-and-lifecycle).
+Pi splits `env` by line. It does not split values by comma. When you set `PI_CODING_AGENT_DIR`, the child uses that directory for its Pi config and sessions. For per-agent Rex placement, set `PI_SUBAGENT_REX_PLACEMENT` here. The parent reads placement before the child pane exists. See [Placement](#placement).
 
 Children inherit every environment variable from the parent Pi process, in every launch mode. This includes API keys and tokens that you exported before you started Pi. `deny-env` in an agent file removes names from this inheritance. You can also set `PI_SUBAGENT_ENV_DENY` in the parent environment. Both lists apply.
 
@@ -963,6 +1006,34 @@ Interactive launches validate the parent runtime before writing a private enviro
 
 The child consumes its private capsule before it starts Pi. Completion, failure, stop, and termination clean up any capsule that the child did not consume. A `parent-close-policy: continue` child keeps its pending capsule when the parent exits.
 
+## Jobs
+
+A job is a shell command that the parent runs in its own Rex block, such as a build, a test suite, or a server. The parent's turn is not blocked, and the job's outcome is delivered back to the parent. A job is not a child: it needs no agent file and runs no model. Jobs need Pi running inside Rex; outside Rex, neither the tools nor the commands are registered.
+
+- The model uses the `rex_job_run` tool (`command`, optional `cwd` and `name`). It returns immediately with the job ID, block, and log path.
+- The user types `/job <shell command>`.
+
+A job costs the model an extra turn and more context than a plain shell call, so its prompt guidelines reserve `rex_job_run` for commands that take more than about 30 seconds while the model has other work to do. Quick commands (git, `ls`, `grep`, a single test, short scripts) and any command whose output the next step needs go through the plain shell tool.
+
+Each job runs with `/bin/sh -c` in its own process group, inside a block in the parent's own `Jobs` window. Jobs never split the parent's block. Later jobs stack inside the `Jobs` window by the same geometry rules as children (`Jobs 2` and so on when the window is full). The block first shows the command and working directory, then streams the output, and ends with a summary (status, exit code, duration). The full output goes to `output.log` in the session's artifact directory (`.../artifacts/<session-id>/jobs/<job-id>/`).
+
+When the job ends, the parent receives one `rex_job_result` message with the status (`completed`, `failed`, or `interrupted`), the exit code, the last 40 output lines (at most 4000 characters), and the full log path. When a job started by the model ends within 5 seconds and was not stopped, the message also tells the model to run such commands with the plain shell tool. Jobs started with `/job` never get this note; `job.json` records whether the tool or the command started the job (`origin`). The block then closes. Closing the block yourself stops the whole process group, and the parent receives the job as `interrupted`. Result delivery is claimed once on disk, and a Rex outage only delays it.
+
+The job block shows the job's status in Rex (Rex program status, OSC 7501, as `app=shell` with the job name as title): `working` while the command runs, `done` after exit code 0, and `error` after a non-zero exit code, a signal that killed the command, a failed start, or a failed log write. A job stopped on request or by closing its block reports `idle`, because a deliberate stop is not a failure. The status goes only to the block's terminal, never to `output.log` or the delivered output.
+
+A job outlives a reload or shutdown of its parent: the block and log stay, and the job keeps running. When that parent session starts again (`/reload`, or `pi --session <id>` after a quit), it watches every job of the session that has not been delivered yet. A job that ended in the meantime is delivered at once as one `rex_job_result` message, and its block closes. A job whose runner vanished without a result is resolved only on Rex's exact answer for its block (`last_exit`, or `not found` for a closed block), and a transport error just keeps the parent waiting. Only jobs in the session's own jobs directory whose `job.json` and recorded block match the job are reattached. Result delivery stays exactly-once across two parent processes and a concurrent stop. Print-mode (`-p`) runs do not reattach; their jobs wait for the next interactive start of the session.
+
+Jobs of the current session can be listed, read, and stopped, whether they are running or finished:
+
+| Model tool | User command | Effect |
+|---|---|---|
+| `rex_job_list` | `/jobs` | Each job's ID, state (`running`, `completed`, `failed`, `interrupted`, or `lost` when its runner vanished without a result), exit code, run time, name, and command. |
+| `rex_job_log` (`id`, optional `tail`, or `from`/`to`) | `/jobs log <id> [lines]` | Part of the job's log with terminal controls removed: the last lines by default (100 for the tool, 20 for the command), or a 1-based line range. At most 1000 lines and 16000 characters per read. |
+| `rex_job_stop` (`id`) | `/jobs stop <id>` | Sends SIGTERM to the job's runner, which stops the whole process group (SIGKILL after 2 s). The parent receives the job once as `interrupted` with its output so far, noted as stopped on request. |
+| — | `/jobs focus <id> [--zoom]` | Moves your Rex client to the job's block, often in a `Jobs` window. `--zoom` makes the block fill its window until you turn zoom off in Rex. A job that ended has no block anymore, and the command says so. |
+
+Only jobs in the current session's artifact directory are reachable; job IDs from another session and other blocks are rejected. Before it sends a signal, stop checks that the recorded pid still belongs to that job's runner. If it does not, stop closes only that job's own block. Stopping a job that no parent watches yet starts watching it again, so its result is still delivered once. Each tool can be denied through `PI_DENY_TOOLS` like the others.
+
 ## Environment variables
 
 User-facing knobs:
@@ -1004,73 +1075,6 @@ Live test knobs:
 - `PI_SUBAGENT_KEEP_E2E_TMP`
 - `PI_SUBAGENT_ALLOW_VERIFIED_E2E` (llm-as-a-verifier live e2e; also needs `DEEPSEEK_API_KEY`)
 - `PI_SUBAGENT_PROVIDER_RECOVERY_DELAYS_MS` — override the provider-error recovery backoff windows (comma-separated ms, e.g. `10000,11000,12000`) so a live Pi process can exercise the wait → nudge → kill path without waiting the full 30/60/90s. Values below 10000ms are clamped so recovery does not race Pi's own default auto-retry backoff. Defaults to the production `30000,60000,90000`.
-
-## Rex placement and lifecycle
-
-Rex launches each interactive child in a new block in the caller's Rex session. Creation uses exact argv, the child's working directory, and `--focus=false`. It does not type a launch command into a shell or create a project session.
-
-Rex uses `auto` placement by default. The first child splits the caller's block and requests 62% of it for the parent when both halves stay usable. Later children halve the largest block owned by that parent, splitting right when the block is at least four times as many columns as rows and down otherwise. When no split leaves both halves usable, the child opens in a shared `Agents` window owned by that parent, and later children split inside it. A full `Agents` window leads to `Agents 2`. A child block that you move to another window is no longer split.
-
-`auto` preserves at least `PI_SUBAGENT_REX_MIN_COLUMNS` columns and `PI_SUBAGENT_REX_MIN_ROWS` rows in both halves. The defaults are `50` and `12`. The check happens before Rex creates the block, so a small window goes straight to the `Agents` window. Rex reports a default size for blocks that no client has displayed, including blocks in a window opened in the background. Placement therefore measures every block from the session layout and the caller's displayed size. When the caller's block is not displayed or Rex cannot report its size, the child opens in the `Agents` window instead of in a guessed split.
-
-Set `PI_SUBAGENT_REX_PLACEMENT` to change the policy:
-
-| Policy | Placement |
-| --- | --- |
-| `auto` | Geometry-aware placement, described above (default) |
-| `right` | Split the caller's block to the right on every launch |
-| `down` | Split the caller's block downward on every launch |
-| `window` | Open each child in its own window named after the child |
-
-An agent can override the parent default through the [`env`](#agent-definitions) frontmatter. A resume uses the agent's value first, then the current parent default, then the policy saved at launch.
-
-The child receives the existing parent-environment snapshot and its own Rex session/block identity. `PI_SUBAGENT_BLOCK` identifies the child block, not the parent's block. Rex does not require zsh; the existing Pi command or `PI_SUBAGENT_PI_COMMAND` wrapper remains in use. Native launches do not run interactive shell startup files.
-
-Rex observes process exit through one shared `rex events` subscription per Rex session (not one process per child), including terminals kept open after exit. A dropped stream is never treated as an exit: it reconnects with backoff and reads any missed exit from the block's `last_exit`. A closed child pane ends the wait as an error only on Rex's exact answer for that block. Durable child completion and `caller_ping` signals take priority over process exit. The supervisor retains the child's owning session and block so it can clean up its own child after the parent block disappears. It never closes unrelated blocks.
-
-Parent callbacks and automatic child cleanup apply to children launched by this extension. A manually opened root Pi window does not become a tracked child and stays open after its model turn. A child with `auto-exit: false` or operator takeover can also stay open. See [Child lifecycle](#child-lifecycle).
-
-Recorded Rex children can resume only in their original Rex project session. A session launched before the Rex-only release cannot be resumed: `subagent_resume` and timeout wrap-up fail with an error that tells you to start a new child or open the session by hand with `pi --session`. See [Rex-only fork](#rex-only-fork).
-
-Each Rex child block shows its status (Rex program status, OSC 7501): working, blocked on a dialog, done, or error. Pi reports these states itself while it runs. If the child crashes, is killed by a signal, or exits with a non-zero code, the child launcher reports `error` in the same status record, because Pi can no longer report it. A clean exit leaves the status to Pi. Other backends get no status output.
-
-To jump to a running child's pane, type `/subagents focus <id|name> [--zoom]`, or press `f` (focus) or `z` (focus and zoom) on the child in the `/subagents` Running tab. The overlay closes itself. A name works when exactly one running child has it. Focus moves your Rex client to the child block, which also helps when the child sits in an `Agents` or `Agents 2` window. `--zoom` makes the block fill its window. This changes only the display, not the layout. The zoom stays on until you turn it off in Rex (`rex zoom --off` or Rex's zoom key). The target is always the child's saved block ID in the parent's Rex session, never a label, so only children that this parent launched can be focused. Focus does not change placement: the next child still splits the parent's own block. Outside Rex, and for background children without a pane, the command reports that there is no Rex pane. Focus for other backends is not implemented.
-
-The optional `set_block_title` tool names only the child block. It does not rename a shared Rex window or project session. It reports `Title unchanged` when a manual title or ownership check prevents a rename. Existing model/title extensions remain responsible for their model-tag and task-title policy.
-
-### Reattach after reload or restart
-
-An interactive Rex child keeps running when the parent reloads (`/reload`), whatever its `parent-close-policy`. A child with `parent-close-policy: continue` also keeps running when the parent quits or switches sessions. When that parent session starts again, it shows the child in the widget again and watches it through the shared event stream. A child that finished in the meantime is resolved from the block's `last_exit` and its result is delivered then. A pane that disappeared is reported as closed only on Rex's exact `not found` answer for that block. A transport error just keeps the parent waiting.
-
-Each such child has a record in the parent session's artifact directory (`<session>/rex-children/<id>.json`). The parent reads only its own session's records and checks the recorded block ownership, so it never adopts a pane another session launched. Whoever delivers the result first removes the record, which makes delivery exactly-once across reloads and parent processes. A reattached child is always delivered as an async result, even if it was launched as blocking. Print-mode (`-p`) runs do not reattach; the records wait for the next interactive start of that session. Other backends keep today's behavior: their interactive children follow `parent-close-policy` on reload too.
-
-### Rex background shell jobs
-
-Inside Rex, the parent can run long shell commands (builds, test suites, servers) without blocking its turn. Outside Rex, neither the tool nor the command is registered. Unlike subagents, jobs do not need any named agent.
-
-- The model uses the `rex_job_run` tool (`command`, optional `cwd` and `name`). It returns immediately with the job ID, pane, and log path.
-- The user types `/job <shell command>`.
-
-A job costs the model an extra turn and more context than a plain shell call, so its prompt guidelines reserve `rex_job_run` for commands that take more than about 30 seconds while the model has other work to do. Quick commands (git, `ls`, `grep`, a single test, short scripts) and any command whose output the next step needs go through the plain shell tool.
-
-Each job runs with `/bin/sh -c` in its own process group, inside a pane in the parent's own `Jobs` window. Jobs never split the parent's pane. Later jobs stack inside the `Jobs` window by the same geometry rules as subagents (`Jobs 2` and so on when the window is full). The pane first shows the command and working directory, then streams the output, and ends with a summary (status, exit code, duration). The full output goes to `output.log` in the session's artifact directory (`.../artifacts/<session-id>/jobs/<job-id>/`).
-
-When the job ends, the parent receives one `rex_job_result` message with the status (`completed`, `failed`, or `interrupted`), the exit code, the last 40 output lines (at most 4000 characters), and the full log path. When a job started by the model ends within 5 seconds and was not stopped, the message also tells the model to run such commands with the plain shell tool. Jobs started with `/job` never get this note; `job.json` records whether the tool or the command started the job (`origin`). The pane then closes. Closing the pane yourself stops the whole process group, and the parent receives the job as `interrupted`. Delivery is claimed once on disk, and a Rex outage only delays it.
-
-The job pane shows the job's status in Rex (Rex program status, OSC 7501, as `app=shell` with the job name as title): `working` while the command runs, `done` after exit code 0, and `error` after a non-zero exit code, a signal that killed the command, a failed start, or a failed log write. A job stopped on request or by closing its pane reports `idle`, because a deliberate stop is not a failure. The status goes only to the pane's terminal, never to `output.log` or the delivered output. Outside Rex, the runner writes no status.
-
-A job outlives a reload or shutdown of its parent: the pane and log stay, and the job keeps running. When that parent session starts again (`/reload`, or `pi --session <id>` after a quit), it watches every job of the session that has not been delivered yet. A job that ended in the meantime is delivered at once as one `rex_job_result` message, and its pane closes. A job whose runner vanished without a result is resolved only on Rex's exact answer for its pane (`last_exit`, or `not found` for a closed pane), and a transport error just keeps the parent waiting. Only jobs in the session's own jobs directory whose `job.json` and recorded pane (`pane.json`) match the job are adopted. Delivery stays exactly-once across two parent processes and a concurrent stop. Print-mode (`-p`) runs do not reattach; their jobs wait for the next interactive start of the session.
-
-Jobs of the current session can be listed, read, and stopped, whether they are running or finished:
-
-| Model tool | User command | Effect |
-|---|---|---|
-| `rex_job_list` | `/jobs` | Each job's ID, state (`running`, `completed`, `failed`, `interrupted`, or `lost` when its runner vanished without a result), exit code, run time, name, and command. |
-| `rex_job_log` (`id`, optional `tail`, or `from`/`to`) | `/jobs log <id> [lines]` | Part of the job's log with terminal controls removed: the last lines by default (100 for the tool, 20 for the command), or a 1-based line range. At most 1000 lines and 16000 characters per read. |
-| `rex_job_stop` (`id`) | `/jobs stop <id>` | Sends SIGTERM to the job's runner, which stops the whole process group (SIGKILL after 2 s). The parent receives the job once as `interrupted` with its output so far, noted as stopped on request. |
-| — | `/jobs focus <id> [--zoom]` | Moves your Rex client to the job's pane, often in a `Jobs` window. `--zoom` makes the pane fill its window until you turn zoom off in Rex. A job that ended has no pane anymore, and the command says so. |
-
-Only jobs in the current session's artifact directory are reachable; job IDs from another session and other panes are rejected. Before it sends a signal, stop checks that the recorded pid still belongs to that job's runner. If it does not, stop closes only that job's own pane. Stopping a job that no parent watches yet starts watching it again, so its result is still delivered once. Each tool can be denied through `PI_DENY_TOOLS` like the others.
 
 ## Testing
 
