@@ -17,7 +17,7 @@ const { liveRexEventStreams } = await import("../src/rex/events.ts");
 const { waitForChildExit } = await import("../src/runtime/child-exit.ts");
 const { writeLaunchCapsule } = await import("../src/launch/env-capsule.ts");
 const { watchSubagent } = await import("../src/runtime/interactive-watch.ts");
-const { registerSetTabTitleTool } = await import("../src/tools/set-tab-title.ts");
+const { registerSetBlockTitleTool } = await import("../src/tools/set-block-title.ts");
 const root = realpathSync(mkdtempSync(join(tmpdir(), "pi-rex-blocks-smoke-")));
 const children = new Map();
 const rex = (...args) => execFileSync("rex", ["--autostart=false", ...args], { encoding: "utf8", timeout: 15_000 });
@@ -174,18 +174,18 @@ try {
   rex("block", "rename", "-s", session, named, "[s] [worker] Manual user title");
   renameRexChild("Do not overwrite");
   assert.equal(json("block", "inspect", "-s", session, named, "--json").block.label, "[s] [worker] Manual user title");
-  const previousTitleOptIn = process.env.PI_SUBAGENT_ENABLE_SET_TAB_TITLE;
+  const previousTitleOptIn = process.env.PI_SUBAGENT_ENABLE_SET_BLOCK_TITLE;
   try {
-    process.env.PI_SUBAGENT_ENABLE_SET_TAB_TITLE = "1";
+    process.env.PI_SUBAGENT_ENABLE_SET_BLOCK_TITLE = "1";
     let titleTool;
-    registerSetTabTitleTool({ registerTool: (tool) => { titleTool = tool; } });
+    registerSetBlockTitleTool({ registerTool: (tool) => { titleTool = tool; } });
     const result = await titleTool.execute("manual-title-probe", { title: "Do not overwrite" });
     assert.equal(result.details.changed, false);
     assert.match(result.content[0].text, /^Title unchanged:/);
     assert.equal(json("block", "inspect", "-s", session, named, "--json").block.label, "[s] [worker] Manual user title");
   } finally {
-    if (previousTitleOptIn === undefined) delete process.env.PI_SUBAGENT_ENABLE_SET_TAB_TITLE;
-    else process.env.PI_SUBAGENT_ENABLE_SET_TAB_TITLE = previousTitleOptIn;
+    if (previousTitleOptIn === undefined) delete process.env.PI_SUBAGENT_ENABLE_SET_BLOCK_TITLE;
+    else process.env.PI_SUBAGENT_ENABLE_SET_BLOCK_TITLE = previousTitleOptIn;
   }
   process.env.REX_BLOCK = anchor;
   for (const key of ["PI_SUBAGENT_NAME", "PI_SUBAGENT_BLOCK", "PI_SUBAGENT_INITIAL_TITLE"]) delete process.env[key];

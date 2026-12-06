@@ -15,15 +15,15 @@ import {
 	withToolWarningForTest,
 } from "../support/index.ts";
 
-function withSetTabTitleEnv<T>(value: string | undefined, run: () => T): T {
-	const original = process.env.PI_SUBAGENT_ENABLE_SET_TAB_TITLE;
+function withSetBlockTitleEnv<T>(value: string | undefined, run: () => T): T {
+	const original = process.env.PI_SUBAGENT_ENABLE_SET_BLOCK_TITLE;
 	try {
-		if (value === undefined) delete process.env.PI_SUBAGENT_ENABLE_SET_TAB_TITLE;
-		else process.env.PI_SUBAGENT_ENABLE_SET_TAB_TITLE = value;
+		if (value === undefined) delete process.env.PI_SUBAGENT_ENABLE_SET_BLOCK_TITLE;
+		else process.env.PI_SUBAGENT_ENABLE_SET_BLOCK_TITLE = value;
 		return run();
 	} finally {
-		if (original == null) delete process.env.PI_SUBAGENT_ENABLE_SET_TAB_TITLE;
-		else process.env.PI_SUBAGENT_ENABLE_SET_TAB_TITLE = original;
+		if (original == null) delete process.env.PI_SUBAGENT_ENABLE_SET_BLOCK_TITLE;
+		else process.env.PI_SUBAGENT_ENABLE_SET_BLOCK_TITLE = original;
 	}
 }
 
@@ -41,29 +41,29 @@ describe("tool policy", () => {
 		});
 
 		it("keeps required subagent protocol tools available when built-in tools are narrowed", () => {
-			withSetTabTitleEnv(undefined, () => {
+			withSetBlockTitleEnv(undefined, () => {
 				assert.deepEqual(getSubagentToolAllowlistForTest("bash"), ["bash", "caller_ping", "subagent_done"]);
 			});
 		});
 
-		it("adds set_tab_title to narrowed child launch allowlists only when opted in", () => {
-			withSetTabTitleEnv("1", () => {
+		it("adds set_block_title to narrowed child launch allowlists only when opted in", () => {
+			withSetBlockTitleEnv("1", () => {
 				assert.deepEqual(getSubagentToolAllowlistForTest("bash"), [
 					"bash",
 					"caller_ping",
 					"subagent_done",
-					"set_tab_title",
+					"set_block_title",
 				]);
 			});
 		});
 
-		it("does not let disabled set_tab_title-only allowlists fall back to default tools", () => {
-			withSetTabTitleEnv(undefined, () => {
-				assert.deepEqual(getSubagentToolLaunchArgsForTest("set_tab_title", []), [
+		it("does not let disabled set_block_title-only allowlists fall back to default tools", () => {
+			withSetBlockTitleEnv(undefined, () => {
+				assert.deepEqual(getSubagentToolLaunchArgsForTest("set_block_title", []), [
 					"--tools",
 					"caller_ping,subagent_done",
 				]);
-				assert.deepEqual(getSubagentToolLaunchArgsForTest("set_tab_title", ["caller_ping", "subagent_done"]), [
+				assert.deepEqual(getSubagentToolLaunchArgsForTest("set_block_title", ["caller_ping", "subagent_done"]), [
 					"--no-tools",
 					"--exclude-tools",
 					"caller_ping,subagent_done",
@@ -72,7 +72,7 @@ describe("tool policy", () => {
 		});
 
 		it("removes denied subagent protocol tools from the launch allowlist", () => {
-			withSetTabTitleEnv(undefined, () => {
+			withSetBlockTitleEnv(undefined, () => {
 				assert.deepEqual(getSubagentToolAllowlistForTest("bash,read", ["caller_ping"]), [
 					"bash",
 					"read",
@@ -82,7 +82,7 @@ describe("tool policy", () => {
 		});
 
 		it("keeps spawning tools available to a narrowed tools list when the agent has a spawn grant", () => {
-			withSetTabTitleEnv(undefined, () => {
+			withSetBlockTitleEnv(undefined, () => {
 				assert.deepEqual(getSubagentToolAllowlistForTest("exec_command", [], true), [
 					"exec_command",
 					"caller_ping",
@@ -96,7 +96,7 @@ describe("tool policy", () => {
 		});
 
 		it("keeps spawning tools out of a narrowed tools list without a spawn grant", () => {
-			withSetTabTitleEnv(undefined, () => {
+			withSetBlockTitleEnv(undefined, () => {
 				assert.deepEqual(getSubagentToolAllowlistForTest("exec_command", ["subagent", "subagent_resume"], false), [
 					"exec_command",
 					"caller_ping",
@@ -106,7 +106,7 @@ describe("tool policy", () => {
 		});
 
 		it("lets deny-tools remove a granted spawning tool from the narrowed allowlist", () => {
-			withSetTabTitleEnv(undefined, () => {
+			withSetBlockTitleEnv(undefined, () => {
 				assert.deepEqual(getSubagentToolAllowlistForTest("exec_command", ["subagent_resume"], true), [
 					"exec_command",
 					"caller_ping",
@@ -119,7 +119,7 @@ describe("tool policy", () => {
 		});
 
 		it("passes granted spawning tools into narrowed --tools launch args", () => {
-			withSetTabTitleEnv(undefined, () => {
+			withSetBlockTitleEnv(undefined, () => {
 				assert.deepEqual(getSubagentToolLaunchArgsForTest("exec_command", [], true), [
 					"--tools",
 					"exec_command,caller_ping,subagent_done,subagent,subagent_resume,subagent_kill,subagent_peek",
@@ -128,7 +128,7 @@ describe("tool policy", () => {
 		});
 
 		it("keeps subagent_kill available so a spawning child can stop its own runs", () => {
-			withSetTabTitleEnv(undefined, () => {
+			withSetBlockTitleEnv(undefined, () => {
 				assert.equal(getSubagentToolAllowlistForTest("exec_command", [], true).includes("subagent_kill"), true);
 				assert.equal(getSubagentToolAllowlistForTest("exec_command", [], false).includes("subagent_kill"), false);
 				assert.equal(
@@ -171,13 +171,13 @@ describe("tool policy", () => {
 		});
 
 		it("maps narrowed built-in tools to a tool allowlist with protocol tools", () => {
-			withSetTabTitleEnv(undefined, () => {
+			withSetBlockTitleEnv(undefined, () => {
 				assert.deepEqual(getSubagentToolLaunchArgsForTest("bash", []), ["--tools", "bash,caller_ping,subagent_done"]);
 			});
 		});
 
 		it("passes extension and custom tool names through narrowed child launch allowlists", () => {
-			withSetTabTitleEnv(undefined, () => {
+			withSetBlockTitleEnv(undefined, () => {
 				assert.deepEqual(getSubagentToolLaunchArgsForTest("bash,mcp", []), [
 					"--tools",
 					"bash,mcp,caller_ping,subagent_done",
@@ -186,7 +186,7 @@ describe("tool policy", () => {
 		});
 
 		it("keeps a denied custom tool in --exclude-tools even when it appears in the allowlist", () => {
-			withSetTabTitleEnv(undefined, () => {
+			withSetBlockTitleEnv(undefined, () => {
 				assert.deepEqual(getSubagentToolLaunchArgsForTest("bash,mcp", ["mcp"]), [
 					"--tools",
 					"bash,mcp,caller_ping,subagent_done",

@@ -27,16 +27,18 @@ describe("launch helpers", () => {
 		assert.deepEqual(buildPiPromptArgsForTest([], "@/tmp/task.md", true), ["", "@/tmp/task.md"]);
 	});
 
-	it("registers set_tab_title only when explicitly enabled", () => {
+	it("registers set_block_title only when explicitly enabled", () => {
 		const dir = createTestDir();
 		const configDir = join(dir, "agent-root");
 		const agentsDir = join(configDir, "agents");
 		mkdirSync(agentsDir, { recursive: true });
 		writeFileSync(join(agentsDir, "worker.md"), "---\nname: worker\ndescription: Worker\n---\n\nWorker body.");
 		process.env.PI_CODING_AGENT_DIR = configDir;
-		const original = process.env.PI_SUBAGENT_ENABLE_SET_TAB_TITLE;
+		const original = process.env.PI_SUBAGENT_ENABLE_SET_BLOCK_TITLE;
 		const tools = new Map<string, any>();
-		delete process.env.PI_SUBAGENT_ENABLE_SET_TAB_TITLE;
+		delete process.env.PI_SUBAGENT_ENABLE_SET_BLOCK_TITLE;
+		// The old opt-in name is not read.
+		process.env.PI_SUBAGENT_ENABLE_SET_TAB_TITLE = "1";
 
 		try {
 			subagentsExtension({
@@ -49,9 +51,11 @@ describe("launch helpers", () => {
 					return definition;
 				},
 			} as any);
+			assert.equal(tools.has("set_block_title"), false);
 			assert.equal(tools.has("set_tab_title"), false);
 
-			process.env.PI_SUBAGENT_ENABLE_SET_TAB_TITLE = "1";
+			delete process.env.PI_SUBAGENT_ENABLE_SET_TAB_TITLE;
+			process.env.PI_SUBAGENT_ENABLE_SET_BLOCK_TITLE = "1";
 			tools.clear();
 			subagentsExtension({
 				on() {},
@@ -63,10 +67,11 @@ describe("launch helpers", () => {
 					return definition;
 				},
 			} as any);
-			assert.equal(tools.has("set_tab_title"), true);
+			assert.equal(tools.has("set_block_title"), true);
 		} finally {
-			if (original == null) delete process.env.PI_SUBAGENT_ENABLE_SET_TAB_TITLE;
-			else process.env.PI_SUBAGENT_ENABLE_SET_TAB_TITLE = original;
+			delete process.env.PI_SUBAGENT_ENABLE_SET_TAB_TITLE;
+			if (original == null) delete process.env.PI_SUBAGENT_ENABLE_SET_BLOCK_TITLE;
+			else process.env.PI_SUBAGENT_ENABLE_SET_BLOCK_TITLE = original;
 		}
 	});
 });

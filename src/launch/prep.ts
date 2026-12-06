@@ -451,8 +451,8 @@ export function getBaseSubagentEnvVars(
 	// Uses the plan's validated spec so the launch-time grammar check is the
 	// single source of truth for what the child receives.
 	envVars[PI_SUBAGENT_SKILL_VISIBILITY] = prepared.skillLaunchPlan.visibilitySpec;
-	if (process.env.PI_SUBAGENT_ENABLE_SET_TAB_TITLE === "1") {
-		envVars.PI_SUBAGENT_ENABLE_SET_TAB_TITLE = "1";
+	if (process.env.PI_SUBAGENT_ENABLE_SET_BLOCK_TITLE === "1") {
+		envVars.PI_SUBAGENT_ENABLE_SET_BLOCK_TITLE = "1";
 	}
 	envVars[PI_SUBAGENT_CONTEXT_WARN_THRESHOLD] = prepared.agentDefs?.contextWarnThreshold ?? "";
 	envVars[PI_SUBAGENT_CONTEXT_WARN_STEP] = prepared.agentDefs?.contextWarnStep ?? "";

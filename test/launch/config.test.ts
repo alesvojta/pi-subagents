@@ -611,9 +611,9 @@ describe("agent launch configuration", () => {
 	});
 
 	it("adds native exclude-tools for the resolved deny set", async () => {
-		const original = process.env.PI_SUBAGENT_ENABLE_SET_TAB_TITLE;
+		const original = process.env.PI_SUBAGENT_ENABLE_SET_BLOCK_TITLE;
 		try {
-			delete process.env.PI_SUBAGENT_ENABLE_SET_TAB_TITLE;
+			delete process.env.PI_SUBAGENT_ENABLE_SET_BLOCK_TITLE;
 			assert.deepEqual(getSubagentToolLaunchArgsForTest("all", ["subagent", "bash"]), [
 				"--exclude-tools",
 				"subagent,bash",
@@ -636,8 +636,8 @@ describe("agent launch configuration", () => {
 				"bash",
 			]);
 		} finally {
-			if (original == null) delete process.env.PI_SUBAGENT_ENABLE_SET_TAB_TITLE;
-			else process.env.PI_SUBAGENT_ENABLE_SET_TAB_TITLE = original;
+			if (original == null) delete process.env.PI_SUBAGENT_ENABLE_SET_BLOCK_TITLE;
+			else process.env.PI_SUBAGENT_ENABLE_SET_BLOCK_TITLE = original;
 		}
 	});
 

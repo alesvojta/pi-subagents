@@ -178,13 +178,13 @@ describe("classifyAssistantMessageForMixedBatch", () => {
 		assert.equal(isSubagentBatchBlocking(), true);
 	});
 
-	it("does not mark a subagent + set_tab_title batch as blocking", () => {
-		// set_tab_title is a pi-subagents-internal cosmetic tool. It does no
+	it("does not mark a subagent + set_block_title batch as blocking", () => {
+		// set_block_title is a pi-subagents-internal cosmetic tool. It does no
 		// real work and pairing it with a subagent launch should not force
 		// the parent to await — the original race condition does not apply
 		// because there is no side-effecting sibling competing for the
 		// parent's attention.
-		const msg = message(call("subagent", { agent: "scout" }), call("set_tab_title", { title: "Sticky test" }));
+		const msg = message(call("subagent", { agent: "scout" }), call("set_block_title", { title: "Sticky test" }));
 
 		classifyAssistantMessageForMixedBatch(msg as never, loaderForAgent(asyncAgentDefs()));
 

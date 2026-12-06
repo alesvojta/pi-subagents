@@ -75,7 +75,7 @@ export function registerSubagentResumeTool(
 			}),
 			name: Type.Optional(
 				Type.String({
-					description: "Display name for the terminal tab. Default: 'Resume'",
+					description: "Display name for the child's block. Default: 'Resume'",
 				}),
 			),
 			task: Type.Optional(

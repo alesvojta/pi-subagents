@@ -68,7 +68,7 @@ writeAgent(
 		spawning: "false",
 		tools: "bash",
 		model: baseModel,
-		"deny-tools": "set_tab_title",
+		"deny-tools": "set_block_title",
 	},
 	[
 		"Run bash EXACTLY ONCE: echo 'PARENT_SESSION=$PI_SUBAGENT_PARENT_SESSION_FILE'",

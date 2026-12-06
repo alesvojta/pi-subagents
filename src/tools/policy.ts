@@ -1,10 +1,10 @@
 import type { AgentDefaults } from "../agents/definitions.ts";
-import { isSetTabTitleToolEnabled } from "../agents/titles.ts";
+import { isSetBlockTitleToolEnabled } from "../agents/titles.ts";
 import { markSubagentBatchBlocking } from "../runtime/state.ts";
 import type { SubagentParamsInput } from "../types.ts";
 import {
 	CALLER_PING_TOOL_NAME,
-	SET_TAB_TITLE_TOOL_NAME,
+	SET_BLOCK_TITLE_TOOL_NAME,
 	SPAWNING_TOOL_NAMES,
 	SUBAGENT_DONE_TOOL_NAME,
 } from "./tool-names.ts";
@@ -20,7 +20,7 @@ const KNOWN_TOOL_NAMES = new Set<string>([
 	...BUILTIN_TOOL_NAMES,
 	CALLER_PING_TOOL_NAME,
 	SUBAGENT_DONE_TOOL_NAME,
-	SET_TAB_TITLE_TOOL_NAME,
+	SET_BLOCK_TITLE_TOOL_NAME,
 ]);
 
 /**
@@ -180,8 +180,8 @@ function getChildProtocolToolNames(deniedTools: Set<string>, spawningAllowed: bo
 	if (!deniedTools.has(SUBAGENT_DONE_TOOL_NAME)) {
 		protocolTools.push(SUBAGENT_DONE_TOOL_NAME);
 	}
-	if (isSetTabTitleToolEnabled() && !deniedTools.has(SET_TAB_TITLE_TOOL_NAME)) {
-		protocolTools.push(SET_TAB_TITLE_TOOL_NAME);
+	if (isSetBlockTitleToolEnabled() && !deniedTools.has(SET_BLOCK_TITLE_TOOL_NAME)) {
+		protocolTools.push(SET_BLOCK_TITLE_TOOL_NAME);
 	}
 	// `spawning:` is the switch that grants subagent tools; `tools:` narrows the
 	// child's work tools. A narrowed `tools:` list must not silently revoke a
@@ -202,7 +202,7 @@ export function getSubagentToolAllowlist(
 ): string[] {
 	if (normalizeToolMode(tools) !== "list" || !tools) return [];
 	const allowlist = parseToolNames(tools).filter(
-		(tool) => tool !== SET_TAB_TITLE_TOOL_NAME || isSetTabTitleToolEnabled(),
+		(tool) => tool !== SET_BLOCK_TITLE_TOOL_NAME || isSetBlockTitleToolEnabled(),
 	);
 	allowlist.push(...getChildProtocolToolNames(deniedTools, spawningAllowed));
 	return [...new Set(allowlist)];

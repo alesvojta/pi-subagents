@@ -172,27 +172,27 @@ describe("env frontmatter field", () => {
 		assert.equal(env.PI_SUBAGENT_CONTEXT_WARN_STEP, "");
 	});
 
-	it("propagates PI_SUBAGENT_ENABLE_SET_TAB_TITLE to children when opted in", () => {
-		const original = process.env.PI_SUBAGENT_ENABLE_SET_TAB_TITLE;
-		process.env.PI_SUBAGENT_ENABLE_SET_TAB_TITLE = "1";
+	it("propagates PI_SUBAGENT_ENABLE_SET_BLOCK_TITLE to children when opted in", () => {
+		const original = process.env.PI_SUBAGENT_ENABLE_SET_BLOCK_TITLE;
+		process.env.PI_SUBAGENT_ENABLE_SET_BLOCK_TITLE = "1";
 		try {
 			const env = getBaseSubagentEnvVarsForTest(null);
-			assert.equal(env.PI_SUBAGENT_ENABLE_SET_TAB_TITLE, "1");
+			assert.equal(env.PI_SUBAGENT_ENABLE_SET_BLOCK_TITLE, "1");
 		} finally {
-			if (original == null) delete process.env.PI_SUBAGENT_ENABLE_SET_TAB_TITLE;
-			else process.env.PI_SUBAGENT_ENABLE_SET_TAB_TITLE = original;
+			if (original == null) delete process.env.PI_SUBAGENT_ENABLE_SET_BLOCK_TITLE;
+			else process.env.PI_SUBAGENT_ENABLE_SET_BLOCK_TITLE = original;
 		}
 	});
 
-	it("does not propagate PI_SUBAGENT_ENABLE_SET_TAB_TITLE when unset", () => {
-		const original = process.env.PI_SUBAGENT_ENABLE_SET_TAB_TITLE;
-		delete process.env.PI_SUBAGENT_ENABLE_SET_TAB_TITLE;
+	it("does not propagate PI_SUBAGENT_ENABLE_SET_BLOCK_TITLE when unset", () => {
+		const original = process.env.PI_SUBAGENT_ENABLE_SET_BLOCK_TITLE;
+		delete process.env.PI_SUBAGENT_ENABLE_SET_BLOCK_TITLE;
 		try {
 			const env = getBaseSubagentEnvVarsForTest(null);
-			assert.equal(env.PI_SUBAGENT_ENABLE_SET_TAB_TITLE, undefined);
+			assert.equal(env.PI_SUBAGENT_ENABLE_SET_BLOCK_TITLE, undefined);
 		} finally {
-			if (original == null) delete process.env.PI_SUBAGENT_ENABLE_SET_TAB_TITLE;
-			else process.env.PI_SUBAGENT_ENABLE_SET_TAB_TITLE = original;
+			if (original == null) delete process.env.PI_SUBAGENT_ENABLE_SET_BLOCK_TITLE;
+			else process.env.PI_SUBAGENT_ENABLE_SET_BLOCK_TITLE = original;
 		}
 	});
 });

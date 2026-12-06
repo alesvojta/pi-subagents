@@ -1,15 +1,15 @@
-import { registerSetTabTitleTool } from "../../src/tools/set-tab-title.ts";
+import { registerSetBlockTitleTool } from "../../src/tools/set-block-title.ts";
 import { assert, describe, it } from "../support/index.ts";
 import { useFakeRex, REX_CHILD } from "../support/rex.ts";
 
 describe("Rex optional title result", () => {
 	it("reports protected labels as unchanged and successful own-child renames as set", async () => {
 		const f = useFakeRex();
-		const previous = process.env.PI_SUBAGENT_ENABLE_SET_TAB_TITLE;
-		process.env.PI_SUBAGENT_ENABLE_SET_TAB_TITLE = "1";
+		const previous = process.env.PI_SUBAGENT_ENABLE_SET_BLOCK_TITLE;
+		process.env.PI_SUBAGENT_ENABLE_SET_BLOCK_TITLE = "1";
 		let tool: { execute: (id: string, params: { title: string }) => Promise<any> } | undefined;
 		try {
-			registerSetTabTitleTool({ registerTool: (definition: typeof tool) => { tool = definition; } } as never);
+			registerSetBlockTitleTool({ registerTool: (definition: typeof tool) => { tool = definition; } } as never);
 			assert.ok(tool);
 			let result = await tool.execute("test", { title: "New task" });
 			assert.equal(result.details.changed, false);
@@ -29,8 +29,8 @@ describe("Rex optional title result", () => {
 			assert.doesNotMatch(result.content[0].text, /Title set/);
 			assert.equal(f.calls().filter((args) => args.includes("rename")).length, 1);
 		} finally {
-			if (previous === undefined) delete process.env.PI_SUBAGENT_ENABLE_SET_TAB_TITLE;
-			else process.env.PI_SUBAGENT_ENABLE_SET_TAB_TITLE = previous;
+			if (previous === undefined) delete process.env.PI_SUBAGENT_ENABLE_SET_BLOCK_TITLE;
+			else process.env.PI_SUBAGENT_ENABLE_SET_BLOCK_TITLE = previous;
 		}
 	});
 });

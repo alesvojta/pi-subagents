@@ -381,8 +381,8 @@ async function resumeSubagentSessionWithoutWidth(
 		resumeEnvVars.PI_SUBAGENT_EXTENSIONS = process.env.PI_SUBAGENT_EXTENSIONS;
 	}
 	resumeEnvVars[PI_SUBAGENT_SKILL_VISIBILITY] = getSkillVisibilitySpec(invocationMetadata?.skills);
-	if (process.env.PI_SUBAGENT_ENABLE_SET_TAB_TITLE === "1") {
-		resumeEnvVars.PI_SUBAGENT_ENABLE_SET_TAB_TITLE = "1";
+	if (process.env.PI_SUBAGENT_ENABLE_SET_BLOCK_TITLE === "1") {
+		resumeEnvVars.PI_SUBAGENT_ENABLE_SET_BLOCK_TITLE = "1";
 	}
 	resumeEnvVars[PI_SUBAGENT_CONTEXT_WARN_THRESHOLD] = invocationMetadata?.contextWarnThreshold ?? "";
 	resumeEnvVars[PI_SUBAGENT_CONTEXT_WARN_STEP] = invocationMetadata?.contextWarnStep ?? "";

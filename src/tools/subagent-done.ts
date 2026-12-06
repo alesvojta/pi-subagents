@@ -14,7 +14,7 @@ import { installSubagentTimeoutReminders } from "./timeout-reminders.ts";
 import { type FinalContextSnapshot, getFinalContextSnapshot } from "./final-context-snapshot.ts";
 import { isMissingOptionalDependency, optionalRequire } from "./optional-dependency.ts";
 import { ProviderErrorRecoveryController, resolveProviderRecoveryDelaysMs } from "./provider-error-recovery.ts";
-import { registerSetTabTitleTool, shouldRegisterSetTabTitleTool } from "./set-tab-title.ts";
+import { registerSetBlockTitleTool, shouldRegisterSetBlockTitleTool } from "./set-block-title.ts";
 import { createCallerPingState, registerCallerPingTool, rearmCallerPingExitAfterReenable, suppressCallerPingExit } from "./caller-ping.ts";
 import { SUBAGENT_DONE_TOOL_NAME, SUBAGENT_LAUNCH_TOOL_NAMES } from "./tool-names.ts";
 import { recordActiveAgent } from "../session/active-agent-entry.ts";
@@ -540,11 +540,11 @@ export default function (pi: ExtensionAPI) {
 		});
 	}
 
-	// set_tab_title is a child-side protocol tool.
+	// set_block_title is a child-side protocol tool.
 	// The mandatory child extension registers it under the same opt-in as the
 	// parent so the declared contract holds even when `extensions: none` strips
 	// the main pi-subagents extension from the child.
-	if (shouldRegisterSetTabTitleTool(new Set(denied))) {
-		registerSetTabTitleTool(pi);
+	if (shouldRegisterSetBlockTitleTool(new Set(denied))) {
+		registerSetBlockTitleTool(pi);
 	}
 }

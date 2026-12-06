@@ -1,7 +1,7 @@
 import type { SessionEntryLike, SubagentParamsInput } from "../types.ts";
 
-export function isSetTabTitleToolEnabled(): boolean {
-	return process.env.PI_SUBAGENT_ENABLE_SET_TAB_TITLE === "1";
+export function isSetBlockTitleToolEnabled(): boolean {
+	return process.env.PI_SUBAGENT_ENABLE_SET_BLOCK_TITLE === "1";
 }
 
 function areSubagentSessionTitlesDisabled(): boolean {

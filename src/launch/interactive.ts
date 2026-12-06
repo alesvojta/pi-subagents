@@ -1,11 +1,11 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { getSubagentDisplayTitle, isSetTabTitleToolEnabled } from "../agents/titles.ts";
+import { getSubagentDisplayTitle, isSetBlockTitleToolEnabled } from "../agents/titles.ts";
 import { requireInsideRex } from "../rex/identity.ts";
 import { clearSubagentExitSidecar } from "../session/exit-sidecar.ts";
 import { buildPiPromptArgs } from "../session/session-files.ts";
 import { getSubagentToolLaunchArgs } from "../tools/policy.ts";
-import { SET_TAB_TITLE_TOOL_NAME } from "../tools/tool-names.ts";
+import { SET_BLOCK_TITLE_TOOL_NAME } from "../tools/tool-names.ts";
 import type { RunningSubagent, SubagentParamsInput } from "../types.ts";
 import { buildAppendSystemInheritancePlan } from "./append-system.ts";
 import { CHILD_CONTEXT_BOUNDARY_SYSTEM_PROMPT } from "./context-boundary.ts";
@@ -71,10 +71,10 @@ export async function launchInteractiveSubagent(
 		? "Your FINAL assistant message should summarize what you accomplished."
 		: "After writing your response, stay in this pane for operator interaction. Do not exit. The operator will close the pane when finished.";
 	const agentType = params.agent ?? params.name;
-	const tabTitleInstruction =
-		!isSetTabTitleToolEnabled() || prepared.denySet.has(SET_TAB_TITLE_TOOL_NAME)
+	const blockTitleInstruction =
+		!isSetBlockTitleToolEnabled() || prepared.denySet.has(SET_BLOCK_TITLE_TOOL_NAME)
 			? ""
-			: `As your FIRST action, set the tab title using set_tab_title. ` +
+			: `As your FIRST action, set your block title using set_block_title. ` +
 				`The title MUST start with [${agentType}] followed by a short description of your current task. ` +
 				`Example: "[${agentType}] Analyzing auth module". Keep it concise.`;
 	const roleBlock = getPreparedRoleBlock(prepared);
@@ -84,7 +84,7 @@ export async function launchInteractiveSubagent(
 	});
 	let fullTask = directTask
 		? expandedTask
-		: `${roleBlock}\n\n${modeHint}\n\n${tabTitleInstruction}\n\n${expandedTask}\n\n${summaryInstruction}`;
+		: `${roleBlock}\n\n${modeHint}\n\n${blockTitleInstruction}\n\n${expandedTask}\n\n${summaryInstruction}`;
 	const skillInjection = getPreparedSkillInjection(prepared);
 	if (skillInjection) fullTask = `${skillInjection}\n\n${fullTask}`;
 

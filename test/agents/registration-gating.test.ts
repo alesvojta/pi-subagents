@@ -82,8 +82,8 @@ describe("extension registration gating", () => {
 		const configDir = join(dir, "agent-root");
 		writeGlobalAgent(configDir, "name: worker\ndescription: Worker for gating tests");
 		process.env.PI_CODING_AGENT_DIR = configDir;
-		const setTabTitleOptIn = process.env.PI_SUBAGENT_ENABLE_SET_TAB_TITLE;
-		delete process.env.PI_SUBAGENT_ENABLE_SET_TAB_TITLE;
+		const setBlockTitleOptIn = process.env.PI_SUBAGENT_ENABLE_SET_BLOCK_TITLE;
+		delete process.env.PI_SUBAGENT_ENABLE_SET_BLOCK_TITLE;
 		const prevCwd = process.cwd();
 		process.chdir(dir);
 		try {
@@ -109,8 +109,8 @@ describe("extension registration gating", () => {
 			);
 		} finally {
 			process.chdir(prevCwd);
-			if (setTabTitleOptIn == null) delete process.env.PI_SUBAGENT_ENABLE_SET_TAB_TITLE;
-			else process.env.PI_SUBAGENT_ENABLE_SET_TAB_TITLE = setTabTitleOptIn;
+			if (setBlockTitleOptIn == null) delete process.env.PI_SUBAGENT_ENABLE_SET_BLOCK_TITLE;
+			else process.env.PI_SUBAGENT_ENABLE_SET_BLOCK_TITLE = setBlockTitleOptIn;
 		}
 	});
 

@@ -32,8 +32,8 @@ import type { RunningSubagent, SubagentParamsInput, SubagentResult } from "../ty
 
 import { formatSubagentBatchLines, formatTaskPreview, renderSubagentCompletionText } from "./message-renderers.ts";
 import { applySynchronousLaunchPolicy, getBackgroundAutoExitWarning, getSubagentToolsWarning } from "./policy.ts";
-import { registerSetTabTitleTool } from "./set-tab-title.ts";
-import { SET_TAB_TITLE_TOOL_NAME, SUBAGENT_KILL_TOOL_NAME, SUBAGENT_TOOL_NAME } from "./tool-names.ts";
+import { registerSetBlockTitleTool } from "./set-block-title.ts";
+import { SET_BLOCK_TITLE_TOOL_NAME, SUBAGENT_KILL_TOOL_NAME, SUBAGENT_TOOL_NAME } from "./tool-names.ts";
 
 let initialPromptLaunchActive = isInitialPromptInvocation();
 
@@ -587,5 +587,5 @@ export function registerSubagentCoreTools(
 		},
 	});
 
-	if (shouldRegister(SET_TAB_TITLE_TOOL_NAME)) registerSetTabTitleTool(pi);
+	if (shouldRegister(SET_BLOCK_TITLE_TOOL_NAME)) registerSetBlockTitleTool(pi);
 }
