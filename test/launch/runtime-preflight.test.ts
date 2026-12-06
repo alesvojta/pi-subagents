@@ -1,7 +1,10 @@
 import { chmodSync, readdirSync, symlinkSync } from "node:fs";
 import { resolveRuntimeExecutable, getPiInvocation } from "../../src/launch/child-command.ts";
-import { buildInteractiveShellCommand } from "../../src/launch/shell-command.ts";
+import { writeLaunchCapsule } from "../../src/launch/env-capsule.ts";
 import { assert, createTestDir, describe, it, join, readFileSync, writeExecutable, writeFileSync } from "../support/index.ts";
+import { REX_PARENT, REX_SESSION } from "../support/rex.ts";
+
+const parentBlock = { sessionId: REX_SESSION, blockId: REX_PARENT };
 
 describe("child runtime preflight", () => {
 	it("keeps an installed runtime and resolves only the missing runtime's own family", () => {
@@ -39,12 +42,12 @@ describe("child runtime preflight", () => {
 		delete process.env.PI_SUBAGENT_PI_COMMAND;
 		try {
 			process.execPath = "/removed/pi";
-			assert.throws(() => buildInteractiveShellCommand({ piArgs: [], envOverrides: {} }), /runtime is unavailable/);
+			assert.throws(() => writeLaunchCapsule({ piArgs: [], envOverrides: {}, parentBlock }), /runtime is unavailable/);
 			assert.deepEqual(readdirSync(root), before);
 			process.execPath = "/removed/node";process.env.PATH = dir;
 			const args = ["--model", "provider/model", "quoted ' argument"];
 			const expected = getPiInvocation(args);
-			const built = buildInteractiveShellCommand({ piArgs: args, envOverrides: {} });
+			const built = writeLaunchCapsule({ piArgs: args, envOverrides: {}, parentBlock });
 			try {
 				assert.equal(built.argv[0], runtime);
 				const capsule = JSON.parse(readFileSync(built.capsulePath, "utf8"));
@@ -69,7 +72,7 @@ describe("child runtime preflight", () => {
 		try {
 			process.execPath = "/removed/pi";
 			assert.deepEqual(getPiInvocation(["task"]), { command: "wrapper path", args: ["pi", "task"] });
-			assert.throws(() => buildInteractiveShellCommand({ piArgs: [], envOverrides: {} }), /Restart Pi/);
+			assert.throws(() => writeLaunchCapsule({ piArgs: [], envOverrides: {}, parentBlock }), /Restart Pi/);
 		} finally { process.execPath = old; }
 	});
 });

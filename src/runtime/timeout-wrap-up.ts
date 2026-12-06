@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { getArtifactStorageRoot } from "../artifact-storage.ts";
 import { buildAppendSystemInheritancePlan } from "../launch/append-system.ts";
-import { disposeSubagentLaunchCapsule } from "../launch/env-capsule.ts";
+import { disposeSubagentLaunchCapsule, writeLaunchCapsule } from "../launch/env-capsule.ts";
 import { getPiInvocation, getSubagentChildProcessEnv, resolveRuntimeExecutable } from "../launch/child-command.ts";
 import { resolveDenyEnvPatterns } from "../launch/child-env.ts";
 import { CHILD_CONTEXT_BOUNDARY_SYSTEM_PROMPT } from "../launch/context-boundary.ts";
@@ -15,7 +15,6 @@ import {
 } from "../launch/prep.ts";
 import { writeResumeTaskArtifact } from "../launch/prompt-artifacts.ts";
 import { buildResumePiArgs, getResumeCwd } from "../launch/resume.ts";
-import { buildInteractiveShellCommand } from "../launch/shell-command.ts";
 import { getSkillVisibilitySpec, PI_SUBAGENT_SKILL_VISIBILITY } from "../launch/skill-visibility.ts";
 import { closeBlock, openBlock } from "../rex/blocks.ts";
 import { assertInteractiveChildInRex, type OwnedBlock, ownedBlock, requireInsideRex, requireOwnRexBlock } from "../rex/identity.ts";
@@ -189,12 +188,12 @@ export async function restartSubagentForTimeoutWrapUp(
 			launch.cwd ?? process.cwd(),
 		);
 		piArgs.push(`@${taskPath}`);
-		const { argv, dispose } = buildInteractiveShellCommand({
+		const { argv, dispose } = writeLaunchCapsule({
 			cwd: launch.cwd ?? undefined,
 			piArgs,
 			envOverrides: launch.env,
 			denyEnv: metadata.denyEnv,
-			rexParent: parentBlock,
+			parentBlock,
 		});
 		disposeCapsule = dispose;
 		running.disposeLaunchCapsule = dispose;

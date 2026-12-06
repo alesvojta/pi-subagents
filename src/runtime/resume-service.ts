@@ -27,7 +27,7 @@ import {
 } from "../launch/resume.ts";
 import { expandSubagentTask } from "../launch/task-expansion.ts";
 import { resolveSubagentCwd } from "../launch/runtime-paths.ts";
-import { buildInteractiveShellCommand } from "../launch/shell-command.ts";
+import { writeLaunchCapsule } from "../launch/env-capsule.ts";
 import { openBlock } from "../rex/blocks.ts";
 import { assertInteractiveChildInRex, ownedBlock, requireInsideRex, requireOwnRexBlock } from "../rex/identity.ts";
 import { clearSubagentExitSidecar } from "../session/exit-sidecar.ts";
@@ -487,12 +487,12 @@ async function resumeSubagentSessionWithoutWidth(
 			const taskPath = writeResumeTaskArtifact(name, expandedTask, sessionFile, resumeCwd ?? process.cwd());
 			piArgs.push(`@${taskPath}`);
 		}
-		const { argv, dispose } = buildInteractiveShellCommand({
+		const { argv, dispose } = writeLaunchCapsule({
 			cwd: resumeCwd ?? undefined,
 			piArgs,
 			envOverrides: resumeEnvVars,
 			denyEnv: invocationMetadata?.denyEnv,
-			rexParent: parentBlock,
+			parentBlock,
 		});
 		running.disposeLaunchCapsule = dispose;
 		try {

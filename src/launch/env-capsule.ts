@@ -1,17 +1,20 @@
 import { chmodSync, mkdtempSync, readdirSync, rmSync, rmdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { getPiInvocation, resolveRuntimeExecutable } from "./child-command.ts";
+import { buildParentEnvSnapshot, PANE_IDENTITY_ENV_PATTERNS, resolveDenyEnvPatterns } from "./child-env.ts";
 
 /**
  * One-shot launch capsule: the transport that carries a child's environment
- * from the parent pi process to a pane shell it does not own.
+ * from the parent pi process to the launcher in the child's Rex block.
  *
  * Security contract:
  * - lives in a private 0700 mkdtemp dir under the system tmpdir, never in the
  *   model-context artifact tree
  * - file mode 0600; readable only by the launching uid
  * - consumed exactly once: the launcher unlinks it before spawning the child
- * - stale capsules whose pane never ran are removed by an age sweep on write
+ * - stale capsules whose block never ran are removed by an age sweep on write
  */
 export interface EnvCapsule {
 	command: string;
@@ -23,8 +26,8 @@ export interface EnvCapsule {
 	overrides: Record<string, string>;
 	/** Env name patterns whose values must come from the child pane, not the parent. */
 	paneIdentityKeys: string[];
-	/** Validate native Rex identity, then derive the child's block from the one Rex created. */
-	rexParent?: { sessionId: string; blockId: string };
+	/** The parent's own block. The launcher validates the child's Rex identity against it. */
+	parentBlock: { sessionId: string; blockId: string };
 }
 
 /** Release only this generation's capsule; consumed capsules already no longer exist. */
@@ -77,7 +80,7 @@ export function sweepStaleEnvCapsules(maxAgeMs = DEFAULT_ENV_CAPSULE_MAX_AGE_MS,
 
 /**
  * Delete a capsule and its directory. Safe to call at any time: after the
- * pane's launcher has consumed the file this is a no-op, and a directory that
+ * block's launcher has consumed the file this is a no-op, and a directory that
  * is not empty is left alone. Failure-path ownership: every launch site must
  * call this when block creation or command delivery throws, so a capsule is
  * never left behind for a child that cannot run it.
@@ -106,4 +109,55 @@ export function writeEnvCapsule(capsule: EnvCapsule, dir = tmpdir()): string {
 	writeFileSync(capsulePath, `${JSON.stringify(capsule)}\n`, { mode: 0o600 });
 	chmodSync(capsulePath, 0o600);
 	return capsulePath;
+}
+
+export interface LaunchCapsuleInput {
+	cwd?: string;
+	/** Raw pi argv (unescaped); the capsule carries it as structured data. */
+	piArgs: string[];
+	/** Controlled launch overrides: frontmatter `env:` plus PI_* control vars. */
+	envOverrides: Record<string, string>;
+	/** Agent frontmatter `deny-env` spec; unioned with PI_SUBAGENT_ENV_DENY. */
+	denyEnv?: string;
+	parentBlock: { sessionId: string; blockId: string };
+}
+
+export interface LaunchCapsule {
+	/** Native Rex launch argv. Environment and Pi args remain in the private capsule. */
+	argv: string[];
+	capsulePath: string;
+	/**
+	 * Idempotent cleanup for failed launches and finished/stopped supervision.
+	 * Keep it on RunningSubagent until the child consumes the capsule or finishes.
+	 */
+	dispose: () => void;
+}
+
+export function getRunChildLauncherPath(): string {
+	return join(dirname(fileURLToPath(import.meta.url)), "run-child.mjs");
+}
+
+/**
+ * Write the capsule for one interactive child block (launch, resume, or timeout wrap-up).
+ *
+ * The observable block argv carries only the runtime and two paths (launcher +
+ * capsule). The pi argv and the environment travel inside the one-shot capsule,
+ * which the launcher unlinks before spawning.
+ */
+export function writeLaunchCapsule(input: LaunchCapsuleInput): LaunchCapsule {
+	// Resolve the launcher and inferred Pi runtime before writing inherited environment.
+	// Explicit PI_SUBAGENT_PI_COMMAND wrappers keep their existing invocation contract.
+	const runtime = resolveRuntimeExecutable();
+	const invocation = getPiInvocation(input.piArgs);
+	const capsulePath = writeEnvCapsule({
+		command: invocation.command,
+		args: invocation.args,
+		...(input.cwd ? { cwd: input.cwd } : {}),
+		parentEnv: buildParentEnvSnapshot(process.env, resolveDenyEnvPatterns(input.denyEnv)),
+		overrides: input.envOverrides,
+		paneIdentityKeys: [...PANE_IDENTITY_ENV_PATTERNS],
+		parentBlock: input.parentBlock,
+	});
+	return { argv: [runtime, getRunChildLauncherPath(), capsulePath], capsulePath,
+		dispose: () => disposeEnvCapsule(capsulePath) };
 }

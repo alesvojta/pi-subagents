@@ -12,7 +12,7 @@ import { buildAppendSystemInheritancePlan } from "./append-system.ts";
 import { CHILD_CONTEXT_BOUNDARY_SYSTEM_PROMPT } from "./context-boundary.ts";
 import { coordinateSubagentLaunch } from "./launch-coordinator.ts";
 import { getPiInvocation, resolveRuntimeExecutable } from "./child-command.ts";
-import { buildInteractiveShellCommand } from "./shell-command.ts";
+import { writeLaunchCapsule } from "./env-capsule.ts";
 import { PI_SUBAGENT_TIMEOUT_STARTED_AT } from "../tools/timeout-reminders.ts";
 import {
 	resolveSubagentNoContextFiles,
@@ -156,12 +156,12 @@ export async function launchInteractiveSubagent(
 
 	const { launchEntryCount } = launch;
 	clearSubagentExitSidecar(prepared.subagentSessionFile);
-	const { argv, capsulePath, dispose } = buildInteractiveShellCommand({
+	const { argv, capsulePath, dispose } = writeLaunchCapsule({
 		cwd: launch.forcedCwd ?? prepared.runtimePaths.effectiveCwd ?? undefined,
 		piArgs,
 		envOverrides: envVars,
 		denyEnv: prepared.agentDefs?.denyEnv,
-		rexParent: parentBlock,
+		parentBlock,
 	});
 	let blockId: string;
 	try {

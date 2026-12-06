@@ -6,8 +6,7 @@ import { stopRunningSubagent } from "../../src/runtime/wiring.ts";
 import { watchSubagent } from "../../src/runtime/interactive-watch.ts";
 import { shutdownSubagentsForParentExit } from "../../src/runtime/shutdown.ts";
 import { restartSubagentForTimeoutWrapUp } from "../../src/runtime/timeout-wrap-up.ts";
-import { disposeEnvCapsule } from "../../src/launch/env-capsule.ts";
-import { buildInteractiveShellCommand } from "../../src/launch/shell-command.ts";
+import { disposeEnvCapsule, writeLaunchCapsule } from "../../src/launch/env-capsule.ts";
 import { assert, describe, it, createTestDir, createSessionFile, SESSION_HEADER, MODEL_CHANGE, USER_MSG,
 	ASSISTANT_MSG, join, readFileSync, writeFileSync, existsSync, readSubagentLaunchMetadataForTest } from "../support/index.ts";
 import { REX_CHILD, REX_PARENT, REX_SECOND_CHILD, REX_SESSION, useFakeRex } from "../support/rex.ts";
@@ -72,7 +71,7 @@ describe("Rex interactive launch integration", () => {
 		const { path, argv } = capsuleFrom(f.calls());
 		try {
 			const capsule = JSON.parse(readFileSync(path, "utf8"));
-			assert.deepEqual(capsule.rexParent, { sessionId: REX_SESSION, blockId: REX_PARENT });
+			assert.deepEqual(capsule.parentBlock, { sessionId: REX_SESSION, blockId: REX_PARENT });
 			assert.equal(capsule.cwd, f.childCwd);
 			assert.equal(capsule.overrides.PI_SUBAGENT_SURFACE, undefined);
 			assert.equal(capsule.overrides.PI_SUBAGENT_AGENT, "rex-worker");
@@ -95,7 +94,7 @@ describe("Rex interactive launch integration", () => {
 		const capsule = capsuleFrom(f.calls());
 		try {
 			const data = JSON.parse(readFileSync(capsule.path, "utf8"));
-			assert.deepEqual(data.rexParent, { sessionId: REX_SESSION, blockId: REX_PARENT });
+			assert.deepEqual(data.parentBlock, { sessionId: REX_SESSION, blockId: REX_PARENT });
 			assert.ok(data.args.includes(first.sessionFile));
 		} finally { await stopRunningSubagent(resumed); }
 		assert.equal(existsSync(capsule.path), false);
@@ -346,9 +345,9 @@ describe("Rex interactive launch integration", () => {
 		const previous = process.env.PI_SUBAGENT_PI_COMMAND;
 		process.env.PI_SUBAGENT_PI_COMMAND = `${process.execPath} ${script}`;
 		try {
-			const launch = buildInteractiveShellCommand({ cwd: f.dir, piArgs: ["quoted ' value", "$(not shell)"],
+			const launch = writeLaunchCapsule({ cwd: f.dir, piArgs: ["quoted ' value", "$(not shell)"],
 				envOverrides: { TEST_VALUE: "value with spaces", REX_BLOCK: REX_PARENT, TMUX: "outer", PI_SUBAGENT_SURFACE: REX_PARENT },
-				rexParent: { sessionId: REX_SESSION, blockId: REX_PARENT } });
+				parentBlock: { sessionId: REX_SESSION, blockId: REX_PARENT } });
 			const result = spawnSync(launch.argv[0], launch.argv.slice(1), { encoding: "utf8", env: { PATH: f.dir, REX_SESSION, REX_BLOCK: REX_CHILD } });
 			assert.equal(result.status, 0, result.stderr);
 			assert.deepEqual(JSON.parse(readFileSync(output, "utf8")), { cwd: realpathSync(f.dir), args: ["quoted ' value", "$(not shell)"],
@@ -363,8 +362,8 @@ describe("Rex interactive launch integration", () => {
 	it("runner refuses inherited parent block or wrong session before starting Pi", () => {
 		const f = useFakeRex();
 		for (const env of [{ REX_SESSION, REX_BLOCK: REX_PARENT }, { REX_SESSION: "other", REX_BLOCK: REX_CHILD }]) {
-			const launch = buildInteractiveShellCommand({ cwd: f.dir, piArgs: [], envOverrides: {},
-				rexParent: { sessionId: REX_SESSION, blockId: REX_PARENT } });
+			const launch = writeLaunchCapsule({ cwd: f.dir, piArgs: [], envOverrides: {},
+				parentBlock: { sessionId: REX_SESSION, blockId: REX_PARENT } });
 			const result = spawnSync(launch.argv[0], launch.argv.slice(1), { encoding: "utf8", env });
 			assert.equal(result.status, 2);
 			assert.match(result.stderr, /invalid Rex child identity/);

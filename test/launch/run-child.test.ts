@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,11 +9,22 @@ import { writeEnvCapsule } from "../../src/launch/env-capsule.ts";
 
 const LAUNCHER_PATH = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "src", "launch", "run-child.mjs");
 
-function runLauncher(capsule: Parameters<typeof writeEnvCapsule>[0], paneEnv: Record<string, string>) {
+const REX_SESSION = "session:01a1c6d7-7755-7140-bb2a-7098f9285fb7";
+const REX_PARENT = "block:01a1d450-d632-79d3-9907-fcf30096048e";
+const REX_CHILD = "block:01a1d456-8215-7be2-b39c-a71f51c3e0ca";
+const PARENT_BLOCK = { sessionId: REX_SESSION, blockId: REX_PARENT };
+// Rex terminals set only REX_BLOCK; the launcher looks the block's session up from it.
+const fakeRexDir = createTestDir();
+writeFileSync(join(fakeRexDir, "rex"), `#!${process.execPath}\nconst block = process.argv[5];\n` +
+	`console.log(JSON.stringify({ session_id: ${JSON.stringify(REX_SESSION)}, block: { block_id: block } }));\n`, { mode: 0o700 });
+/** The environment Rex gives the child's block: its own block ID and a `rex` CLI that knows it. */
+const BLOCK_ENV = { REX_BLOCK: REX_CHILD, PATH: `${fakeRexDir}:${process.env.PATH ?? "/usr/bin"}` };
+
+function runLauncher(capsule: Parameters<typeof writeEnvCapsule>[0], blockEnv: Record<string, string>) {
 	const root = createTestDir();
 	const capsulePath = writeEnvCapsule(capsule, root);
 	const result = spawnSync(process.execPath, [LAUNCHER_PATH, capsulePath], {
-		env: paneEnv,
+		env: blockEnv,
 		encoding: "utf8",
 		timeout: 30_000,
 	});
@@ -36,12 +47,13 @@ describe("run-child launcher", () => {
 				parentEnv: { PARENT_VAR: "parent", OPENCODE_API_KEY: "sk-parent" },
 				overrides: { PARENT_VAR: "overridden", PI_SUBAGENT_NAME: "child" },
 				paneIdentityKeys: [...PANE_IDENTITY_ENV_PATTERNS],
+				parentBlock: PARENT_BLOCK,
 			},
 			{
+				...BLOCK_ENV,
 				REX_SERVER: "unix:///tmp/rex.sock",
 				TERM: "screen-256color",
 				DAEMON_VAR: "daemon",
-				PATH: process.env.PATH ?? "/usr/bin",
 			},
 		);
 
@@ -60,8 +72,9 @@ describe("run-child launcher", () => {
 
 	it("propagates the child exit code", () => {
 		const { result, root } = runLauncher(
-			{ command: process.execPath, args: ["-e", "process.exit(42)"], parentEnv: {}, overrides: {}, paneIdentityKeys: [] },
-			{ PATH: process.env.PATH ?? "/usr/bin" },
+			{ command: process.execPath, args: ["-e", "process.exit(42)"], parentEnv: {}, overrides: {}, paneIdentityKeys: [],
+				parentBlock: PARENT_BLOCK },
+			BLOCK_ENV,
 		);
 		assert.equal(result.status, 42);
 		rmSync(root, { recursive: true, force: true });
@@ -89,8 +102,9 @@ describe("run-child launcher", () => {
 
 	it("mirrors child termination by signal", () => {
 		const { result, root } = runLauncher(
-			{ command: process.execPath, args: ["-e", "process.kill(process.pid, 'SIGTERM')"], parentEnv: {}, overrides: {}, paneIdentityKeys: [] },
-			{ PATH: process.env.PATH ?? "/usr/bin" },
+			{ command: process.execPath, args: ["-e", "process.kill(process.pid, 'SIGTERM')"], parentEnv: {}, overrides: {}, paneIdentityKeys: [],
+				parentBlock: PARENT_BLOCK },
+			BLOCK_ENV,
 		);
 		assert.equal(result.signal, "SIGTERM");
 		assert.notEqual(result.status, 0);
@@ -98,18 +112,10 @@ describe("run-child launcher", () => {
 	});
 
 	describe("Rex program status", () => {
-		const REX_SESSION = "session:01a1c6d7-7755-7140-bb2a-7098f9285fb7";
-		const REX_PARENT = "block:01a1d450-d632-79d3-9907-fcf30096048e";
-		const REX_CHILD = "block:01a1d456-8215-7be2-b39c-a71f51c3e0ca";
 		const STATUS_PREFIX = "\x1b]7501;state=error:app=pi:msg=";
 		const STATUS_END = "\x1b\\";
-		// Rex terminals set only REX_BLOCK; the launcher looks the pane's session up from it.
-		const fakeRexDir = createTestDir();
-		writeFileSync(join(fakeRexDir, "rex"), `#!${process.execPath}\nconst block = process.argv[5];\n` +
-			`console.log(JSON.stringify({ session_id: ${JSON.stringify(REX_SESSION)}, block: { block_id: block } }));\n`, { mode: 0o700 });
-		const PANE_ENV = { REX_BLOCK: REX_CHILD, PATH: `${fakeRexDir}:${process.env.PATH ?? "/usr/bin"}` };
 
-		function runRexLauncher(args: string[], rex = true) {
+		function runRexLauncher(args: string[]) {
 			return runLauncher(
 				{
 					command: process.execPath,
@@ -117,9 +123,9 @@ describe("run-child launcher", () => {
 					parentEnv: {},
 					overrides: { PI_SUBAGENT_NAME: "scout" },
 					paneIdentityKeys: [],
-					...(rex ? { rexParent: { sessionId: REX_SESSION, blockId: REX_PARENT } } : {}),
+					parentBlock: PARENT_BLOCK,
 				},
-				PANE_ENV,
+				BLOCK_ENV,
 			);
 		}
 
@@ -151,10 +157,10 @@ describe("run-child launcher", () => {
 				parentEnv: {},
 				overrides: { PI_SUBAGENT_NAME: "scout" },
 				paneIdentityKeys: [],
-				rexParent: { sessionId: REX_SESSION, blockId: REX_PARENT },
+				parentBlock: PARENT_BLOCK,
 			}, root);
 			const launcher = spawn(process.execPath, [LAUNCHER_PATH, capsulePath], {
-				env: PANE_ENV,
+				env: BLOCK_ENV,
 			});
 			let stdout = "";
 			launcher.stdout.setEncoding("utf8");
@@ -188,9 +194,9 @@ describe("run-child launcher", () => {
 					parentEnv: { OSC7577_TOKEN: "parent-token" },
 					overrides: { PI_SUBAGENT_NAME: "scout", OSC7577_TOKEN: "frontmatter-token" },
 					paneIdentityKeys: [...PANE_IDENTITY_ENV_PATTERNS],
-					rexParent: { sessionId: REX_SESSION, blockId: REX_PARENT },
+					parentBlock: PARENT_BLOCK,
 				},
-				{ ...PANE_ENV, OSC7577_TOKEN: "pane-token" },
+				{ ...BLOCK_ENV, OSC7577_TOKEN: "pane-token" },
 			);
 			assert.equal(result.status, 0, result.stderr);
 			const childEnv = JSON.parse(readFileSync(outFile, "utf8"));
@@ -209,8 +215,8 @@ describe("run-child launcher", () => {
 				const outFile = join(createTestDir(), "env.json");
 				const { result, root } = runLauncher(
 					{ ...envDumpCommand(outFile), parentEnv, overrides: { PI_SUBAGENT_NAME: "scout", ...overrides },
-						paneIdentityKeys: [...PANE_IDENTITY_ENV_PATTERNS], rexParent: { sessionId: REX_SESSION, blockId: REX_PARENT } },
-					{ ...PANE_ENV, ...paneEnv },
+						paneIdentityKeys: [...PANE_IDENTITY_ENV_PATTERNS], parentBlock: PARENT_BLOCK },
+					{ ...BLOCK_ENV, ...paneEnv },
 				);
 				assert.equal(result.status, 0, result.stderr);
 				rmSync(root, { recursive: true, force: true });
@@ -236,11 +242,20 @@ describe("run-child launcher", () => {
 			});
 		});
 
-		it("reports nothing outside Rex", () => {
-			const { result, root } = runRexLauncher(["-e", "process.exit(3)"], false);
-			assert.equal(result.status, 3);
+		it("refuses a capsule without a parent block before starting the child", () => {
+			const dir = mkdtempSync(join(tmpdir(), "pi-subagent-env-"));
+			const capsulePath = join(dir, "capsule.json");
+			const startedFile = join(createTestDir(), "started");
+			writeFileSync(capsulePath, JSON.stringify({ command: process.execPath,
+				args: ["-e", "require('node:fs').writeFileSync(process.argv[1], 'started'); process.exit(3)", startedFile],
+				parentEnv: {}, overrides: { PI_SUBAGENT_NAME: "scout" }, paneIdentityKeys: [] }), { mode: 0o600 });
+			const result = spawnSync(process.execPath, [LAUNCHER_PATH, capsulePath], { env: BLOCK_ENV, encoding: "utf8", timeout: 30_000 });
+			assert.equal(result.status, 2);
+			assert.match(result.stderr, /has no parent block/);
 			assert.doesNotMatch(result.stdout, /7501/);
-			rmSync(root, { recursive: true, force: true });
+			assert.equal(existsSync(startedFile), false, "the child must not start");
+			assert.equal(existsSync(capsulePath), false, "the capsule is still consumed");
+			rmSync(dir, { recursive: true, force: true });
 		});
 	});
 
@@ -269,8 +284,9 @@ describe("run-child launcher", () => {
 				parentEnv: { "BAD=KEY": "v", FINE_KEY: "ok" },
 				overrides: {},
 				paneIdentityKeys: [],
+				parentBlock: PARENT_BLOCK,
 			},
-			{ PATH: process.env.PATH ?? "/usr/bin" },
+			BLOCK_ENV,
 		);
 
 		assert.equal(result.status, 0, result.stderr);

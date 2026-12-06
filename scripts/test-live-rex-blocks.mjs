@@ -15,7 +15,7 @@ const { openBlock, closeBlock, waitForBlockExit, readBlockScreen, renameRexChild
 const { isInsideRex, ownedBlock } = await import("../src/rex/identity.ts");
 const { liveRexEventStreams } = await import("../src/rex/events.ts");
 const { waitForChildExit } = await import("../src/runtime/child-exit.ts");
-const { buildInteractiveShellCommand } = await import("../src/launch/shell-command.ts");
+const { writeLaunchCapsule } = await import("../src/launch/env-capsule.ts");
 const { watchSubagent } = await import("../src/runtime/interactive-watch.ts");
 const { registerSetTabTitleTool } = await import("../src/tools/set-tab-title.ts");
 const root = realpathSync(mkdtempSync(join(tmpdir(), "pi-rex-blocks-smoke-")));
@@ -102,8 +102,8 @@ try {
   const resultFile = join(root, "identity.json");
   writeFileSync(childScript, `import fs from 'node:fs';fs.writeFileSync(process.env.PI_TEST_PROBE_FILE,JSON.stringify({cwd:process.cwd(),session:process.env.REX_SESSION,block:process.env.REX_BLOCK,blockEnv:process.env.PI_SUBAGENT_SURFACE,args:process.argv.slice(2)}));process.exit(0);`);
   process.env.PI_SUBAGENT_PI_COMMAND = `'${process.execPath.replaceAll("'", "'\\''")}' '${childScript.replaceAll("'", "'\\''")}'`;
-  const launch = buildInteractiveShellCommand({ cwd: root, piArgs: ["quotes ' and --literal"],
-    envOverrides: { PI_TEST_PROBE_FILE: resultFile, PI_SUBAGENT_SURFACE: anchor }, rexParent: parent });
+  const launch = writeLaunchCapsule({ cwd: root, piArgs: ["quotes ' and --literal"],
+    envOverrides: { PI_TEST_PROBE_FILE: resultFile, PI_SUBAGENT_SURFACE: anchor }, parentBlock: parent });
   try {
     const block = create(launch.argv, "Capsule child");
     assert.equal(await waitForBlockExit(children.get(block), new AbortController().signal), 0);
@@ -122,8 +122,8 @@ try {
     process.execPath = missingRuntime;
     process.argv[1] = childScript;
     delete process.env.PI_SUBAGENT_PI_COMMAND;
-    recovered = buildInteractiveShellCommand({ cwd: root, piArgs: ["runtime recovered"],
-      envOverrides: { PI_TEST_PROBE_FILE: resultFile }, rexParent: parent });
+    recovered = writeLaunchCapsule({ cwd: root, piArgs: ["runtime recovered"],
+      envOverrides: { PI_TEST_PROBE_FILE: resultFile }, parentBlock: parent });
   } finally {
     process.execPath = originalRuntime;
     process.argv[1] = originalScript;
@@ -146,7 +146,7 @@ try {
   let failed;
   try {
     process.execPath = failedRuntime;
-    failed = buildInteractiveShellCommand({ cwd: root, piArgs: [], envOverrides: {}, rexParent: parent });
+    failed = writeLaunchCapsule({ cwd: root, piArgs: [], envOverrides: {}, parentBlock: parent });
   } finally { process.execPath = originalRuntime; }
   try {
     const block = create(failed.argv, "Pre-runner failure child");
