@@ -179,7 +179,9 @@ describe("Rex interactive launch integration", () => {
 		await assert.rejects(resumeSubagentSession({ sessionFile: first.sessionFile, mode: "background" }, resumeRuntime()), expected);
 
 		// A child reattached after reload carries version 1 metadata in memory into wrap-up.
-		first.launchMetadata = JSON.parse(before.split("\n").find((line) => line.includes("pi-subagents_launch_metadata"))!).data;
+		const version1Line = before.split("\n").find((line) => line.includes("pi-subagents_launch_metadata"));
+		assert.ok(version1Line);
+		first.launchMetadata = JSON.parse(version1Line).data;
 		first.timeoutWrapUp = { kind: "timeout", seconds: 10, threshold: 80 };
 		await assert.rejects(restartSubagentForTimeoutWrapUp(first), expected);
 
