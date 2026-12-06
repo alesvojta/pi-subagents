@@ -146,7 +146,7 @@ Each such child has a record in the parent session's artifact directory (`<sessi
 ## Orchestrator mode
 
 You can turn the parent session into an orchestrator — an agent that can only
-delegate. It spawns sub-agents, waits for results, and synthesizes answers.
+delegate. It launches children, waits for their results, and synthesizes answers.
 It cannot read files, run commands, edit code, or search the codebase itself.
 
 ### Why orchestrator mode exists
@@ -177,7 +177,7 @@ independent research questions, multiple implementation targets, verify-after-
 write cycles. The orchestrator defines the structure, dispatches each piece
 to the right agent, reads results, and writes the next round of instructions.
 
-Simple requests do not benefit. A single sub-agent handles those faster.
+Simple requests do not benefit. A single child handles those faster.
 
 ### How to use it
 
@@ -186,7 +186,7 @@ the mode on or off in the current conversation, or start a fresh conversation.
 Switching in place keeps your conversation. Starting fresh leaves the old
 conversation available through `/resume`.
 
-If Pi or any sub-agents are working, wait for them to finish or stop them
+If Pi or any children are working, wait for them to finish or stop them
 before switching. Pi remembers the mode when you reopen the conversation.
 
 You can also choose whether new conversations start in orchestrator mode.
@@ -206,8 +206,8 @@ export PI_ORCHESTRATOR_MODE=1
 Enable that and two things change:
 
 1. **Tool restriction.** Removes read, bash, edit, write,
-   grep, find, and every other tool except subagent,
-   subagent_kill, subagent_resume, subagent_peek. The LLMs cannot call what they cannot see.
+   grep, find, and every other tool except `subagent`,
+   `subagent_kill`, `subagent_resume`, `subagent_peek`. The LLMs cannot call what they cannot see.
 2. **System prompt replacement.** Pi's "expert coding assistant" prompt gets
    replaced with one that defines the orchestrator role: decompose, delegate,
    synthesize. The replacement preserves Pi's `APPEND_SYSTEM.md` content.
@@ -248,7 +248,7 @@ For a fuller example of the intended style, see the [scout agent gist by edxeth]
 | --- | --- | --- |
 | `name` | filename | Stable agent name used by `agent: "..."` |
 | `description` | unset | One-line routing hint for ambient awareness |
-| `enabled` | `true` | Set `false` to hide and block the agent. `Space` on the `/subagents` Agents tab flips this value in the agent file |
+| `enabled` | `true` | Set `false` to hide and block the agent. `Space` on the Agents tab of the `/subagents` overlay flips this value in the agent file |
 | `model` | Pi default | Child default model, including optional thinking suffix. When unset, the child inherits the parent's model. |
 | `thinking` | model default | Child thinking level. When unset, the child inherits the parent's thinking level. |
 | `allow-model-override` | `true` | Whether the parent Pi session may launch or resume this agent with a different model or thinking level. Leave it alone if you want to choose models per task from the parent chat. Set `false` when this agent should always use the model written in its file. |
@@ -270,7 +270,7 @@ For a fuller example of the intended style, see the [scout agent gist by edxeth]
 | `env` | unset | Line-based `KEY=VALUE` pairs passed as environment variables to the child process. Use YAML block syntax for values with commas or `=`. `PI_CODING_AGENT_DIR` is special: when set here, it is resolved before launch and becomes the child's Pi config/session root. `~/` is expanded. Internal PI vars such as PI\_SUBAGENT\_\* still take precedence if names conflict. |
 | `deny-env` | unset | Comma- or newline-separated environment variable names that the child does not inherit from the parent. `*` is a wildcard. Names that match nothing are ignored. Values set with `env` are never filtered. |
 | `task-expansion` | unset | Set `shell` when the task may include shell placeholders that Pi resolves before launch. Pi runs each placeholder from the child's target `cwd`, gives it 30 seconds, replaces it with captured output, and gives that prepared task to the child. The command receives `PI_WORKSPACE`; long output is cut with `[output truncated]`. Leave unset unless you trust the task text to execute shell commands. |
-| `context-warn-threshold` | `off` | Send the sub-agent a wrap-up warning when its context window reaches this percentage (`1%`–`99%`). Two more warnings follow at each `context-warn-step` above it. Example: `80%` warns at 80%, 85%, and 90%. |
+| `context-warn-threshold` | `off` | Send the child a wrap-up warning when its context window reaches this percentage (`1%`–`99%`). Two more warnings follow at each `context-warn-step` above it. Example: `80%` warns at 80%, 85%, and 90%. |
 | `context-warn-step` | `5%` | The percentage gap between each warning (minimum `1%`). A warning above 99% moves down to 99% so it still arrives before compaction. Decimals round down. |
 | `report-context-usage` | `true` | Add the child's final context use to the result that the parent receives. |
 | `timeout` | unset | Whole seconds for the whole run. Pi stops the child at this limit. Omit for no limit. |
@@ -281,12 +281,12 @@ For a fuller example of the intended style, see the [scout agent gist by edxeth]
 | `llm-as-a-verifier-criteria` | `generic` | What the verifier judges by: a built-in name (`generic`, `code-change`, `research`), your own criteria file by name (`fix-focus` loads `.pi/agents/criteria/fix-focus.md`), or a path. |
 | `timeout-warn-threshold` | `false` | Reserve the remainder of the first threatened limit for reporting. At this percentage (`1%`–`99%`), the parent interrupts the active child and restarts the same session in report-only mode. `true` means `80%`. Decimals round down. Any other value turns the policy off. |
 | `on-timeout` | `report` | What the parent can do after a limit stops the child. `report` keeps `subagent_resume` available, and the new run gets the same limits. `block-resume` refuses the resume. Any other value fails to load. |
-| `spawning` | `false` | Let this child launch subagents of its own. `true` lets it launch any agent. A comma-separated list of agent names (for example `spawning: researcher, reviewer`) lets it launch only those agents. |
-| `spawn-depth` | `1` | How many levels of subagents may run below this child. Each subagent it launches gets one less. A subagent left with `0` has no launching tools, so the chain stops. Omit to use the default. |
-| `spawn-width` | omitted | The most subagents this child may run at the same time. Must be a positive whole number. Omit for no limit (a hard ceiling of 16 always applies). |
+| `spawning` | `false` | Let this child launch children of its own. `true` lets it launch any agent. A comma-separated list of agent names (for example `spawning: researcher, reviewer`) lets it launch only those agents. |
+| `spawn-depth` | `1` | How many levels of children may run below this child. Each child it launches gets one less. A child left with `0` has no launching tools, so the chain stops. Omit to use the default. |
+| `spawn-width` | omitted | The most children this child may run at the same time. Must be a positive whole number. Omit for no limit (a hard ceiling of 16 always applies). |
 | `visible-to` | `all` | Who may launch this agent: `all` (anyone), `root` (only the top-level session), or a comma-separated list of agent names. |
-| `async` | `true` | `false` makes the launch sync |
-| `mode` | `interactive` | `interactive` pane or `background` process |
+| `async` | `true` | `false` makes the launch blocking |
+| `mode` | `interactive` | `interactive` child in its own Rex block, or `background` process. Outside Rex, an interactive launch fails with an error; see [Inside and outside Rex](#inside-and-outside-rex) |
 | `parent-close-policy` | `terminate` | What happens to the child when the parent session exits: `terminate` (kill) or `continue` (leave running) |
 
 Use YAML block syntax for more than one env var:
@@ -298,13 +298,13 @@ env: |
   SOME_VALUE=value,with,commas
 ```
 
-Pi splits `env` by line. It does not split values by comma. When you set `PI_CODING_AGENT_DIR`, the child uses that directory for its Pi config and sessions. For per-agent Rex placement, set `PI_SUBAGENT_REX_PLACEMENT` here. The parent reads placement before the child pane exists. See [Placement](#placement).
+Pi splits `env` by line. It does not split values by comma. When you set `PI_CODING_AGENT_DIR`, the child uses that directory for its Pi config and sessions. For per-agent Rex placement, set `PI_SUBAGENT_REX_PLACEMENT` here. The parent reads placement before the child block exists. See [Placement](#placement).
 
 Children inherit every environment variable from the parent Pi process, in every launch mode. This includes API keys and tokens that you exported before you started Pi. `deny-env` in an agent file removes names from this inheritance. You can also set `PI_SUBAGENT_ENV_DENY` in the parent environment. Both lists apply.
 
 `trust-project` controls Pi's project-local trust boundary for resources such as settings, extensions, skills, prompts, themes, `SYSTEM.md`, and `APPEND_SYSTEM.md`. The default `false` passes `--no-approve`, even when the parent project was previously approved. Project context files are separate: Pi still loads applicable `AGENTS.override.md`, `AGENTS.md`, or `CLAUDE.md` files unless `no-context-files: true` passes `--no-context-files`. Background children always generate `--no-approve`; `flags` is the explicit advanced escape hatch if you need to override that safety default.
 
-`task-expansion: shell` prepares task context before launch for small models that should not have to plan tool calls. It is opt-in because the parent task text becomes shell input and runs in the parent Pi process before the child starts. Commands execute in source order from the child's effective `cwd`; each placeholder gets 30 seconds before Pi inserts a timeout diagnostic. Use `$PI_WORKSPACE` or `${PI_WORKSPACE}` inside the shell command to read the workspace path from the environment. This explicit opt-in works in every parent mode, including orchestrator mode. Use explicit shell placeholders:
+`task-expansion: shell` prepares task context before launch for small models that should not have to plan tool calls. It is opt-in because the parent task text becomes shell input and runs in the parent Pi process before the child starts. Commands execute in source order from the child's effective `cwd`; each placeholder gets 30 seconds before Pi inserts a timeout diagnostic. Use `$PI_WORKSPACE` or `${PI_WORKSPACE}` inside the shell command to read the child's working directory from the environment. This explicit opt-in works in every parent mode, including orchestrator mode. Use explicit shell placeholders:
 
 ````md
 Summarize the files changed.
@@ -374,7 +374,7 @@ timeout-warn-threshold: 80%
 ---
 ```
 
-`timeout` is a clock on the whole run. It starts when the child process or pane launch begins. Inherited fork history consumes zero seconds of this clock. Use it for a child that can work forever without finishing.
+`timeout` is a clock on the whole run. It starts when the child process or block launch begins. Inherited fork history consumes zero seconds of this clock. Use it for a child that can work forever without finishing.
 
 `idle-timeout` measures time without output. Use it for a child that stops working and never reports, for example one that waits inside a tool that never returns.
 
@@ -386,25 +386,25 @@ The idle clock starts at launch, not at the child's first word. A child that han
 
 Both fields take whole seconds. If the value is not a positive whole number, the agent file fails to load. A typo must not become "no limit", because that is the problem the field prevents.
 
-Both limits work for a background child and for a child in a pane. For a background child, Pi sends `SIGTERM` to the process group. Five seconds later Pi sends `SIGKILL`, but only while the process group is still alive. For a child in a pane, Pi closes the pane, because there is no separate process to signal. If the close fails, Pi tries again. If every try fails, the result says so.
+Both limits work for a background child and for an interactive child. For a background child, Pi sends `SIGTERM` to the process group. Five seconds later Pi sends `SIGKILL`, but only while the process group is still alive. For an interactive child, Pi closes its block, because there is no separate process to signal. If the close fails, Pi tries again. If every try fails, the result says so.
 
 When both limits are set, neither resets the other. The first hard limit reached stops the child. If `timeout-warn-threshold` is enabled, the first soft threshold reached starts one wrap-up phase; the other soft threshold no longer starts a second one.
 
 #### Reserve time for a final report
 
-`timeout-warn-threshold` is off until you set it. It is an enforced soft deadline, not a queued advisory steer.
+`timeout-warn-threshold` is off until you set it. It is an enforced soft deadline, not a queued advisory message.
 
 The child receives its clock contract before its first model call. It includes the launch timestamp and says explicitly that inherited or forked conversation consumed zero seconds. The child must use the supplied timestamps instead of estimating elapsed work from transcript length.
 
 At the threshold, the parent acts from its own process:
 
 1. For a background child, it terminates the child process group.
-2. For an interactive child, it closes the child pane.
+2. For an interactive child, it closes the child block.
 3. It reopens the same session with forced auto-exit and a report-only prompt.
 4. The child extension blocks every new tool call in that continuation.
 5. The original hard deadline stays fixed. Restart time comes out of the reserved remainder.
 
-This is why a long-running tool or custom TUI cannot suppress the wrap-up. Pi normally delivers a steer only after active tool calls finish, and synchronous child code can block the child's event loop. The parent does not wait for either path.
+This is why a long-running tool or custom TUI cannot suppress the wrap-up. Pi normally delivers a queued message only after active tool calls finish, and child code that never yields can block the child's event loop. The parent does not wait for either path.
 
 The wrap-up child reads a standalone message shaped like this:
 
@@ -478,7 +478,7 @@ Use the `subagent_resume` tool to continue the work. A plain `pi --session` run 
 
 Set `on-timeout: block-resume` when a second partial run is not safe. An example is an agent that writes to something outside the repository. Then `subagent_resume` refuses the session, and the result hides the session line from the model. You can still resume the session yourself from the `/subagents` overlay.
 
-`parent-close-policy: continue` remains intentionally detached. If the parent exits, it no longer owns either timeout clock, so strict enforcement is no longer guaranteed for that surviving child.
+A `parent-close-policy: continue` child deliberately outlives its parent. If the parent exits, it no longer owns either timeout clock, so strict enforcement is no longer guaranteed for that surviving child.
 
 
 ### Report final context use to the parent
@@ -522,7 +522,7 @@ Resume: pi --session /path/to/child.jsonl
 
 This field changes only the text that the parent receives. The TUI still shows the context use to the user.
 
-Named-agent frontmatter wins over duplicate launch-time fields such as `tools`, `cwd`, and `mode`. `model` and `thinking` are different: while you are in a parent Pi session, you can ask Pi to run a subagent with a specific model or thinking level for that one launch or resume. That works by default. If an agent file sets `allow-model-override: false`, Pi ignores those per-launch model choices and uses the model from the agent file, or the inherited Pi model if the file does not name one. Use that opt-out for agents whose quality, cost, or safety depends on a specific model.
+Named-agent frontmatter wins over duplicate launch-time fields such as `tools`, `cwd`, and `mode`. `model` and `thinking` are different: while you are in a parent Pi session, you can ask Pi to run a child with a specific model or thinking level for that one launch or resume. That works by default. If an agent file sets `allow-model-override: false`, Pi ignores those per-launch model choices and uses the model from the agent file, or the inherited Pi model if the file does not name one. Use that opt-out for agents whose quality, cost, or safety depends on a specific model.
 
 Use `allowed-models` when an agent should have a small exact model menu:
 
@@ -558,7 +558,7 @@ llm-as-a-verifier-criteria: code-change
 2. When the attempts finish, the verifier LLM reads what each attempt did. It scores the attempts against the criteria file. At least two attempts must give different results. If all attempts give the same result, or the verifier cannot tell them apart, the run fails. Nothing is applied to your tree.
 3. You get one result: the report of the winning attempt, plus a short footer. If the winner changed code, the change is staged in your working tree. It is not committed. Inspect it with `git diff --staged`. If your tree changed during the run, nothing is applied, and the winner stays on a Git branch that the footer names.
 
-A run continues if you close or reload the parent session: a detached supervisor owns it end-to-end. The report is delivered only to the session that launched the run, or an ancestor of it — whichever starts next — and waits on disk until then. To stop a run early, kill the child with `subagent_kill` from the launching session; other sessions are refused unless you confirm the cancel yourself in the `/subagents` overlay.
+A run continues if you close or reload the parent session: a supervisor process that runs apart from the parent owns it end-to-end. The report is delivered only to the session that launched the run, or an ancestor of it — whichever starts next — and waits on disk until then. To stop a run early, kill the child with `subagent_kill` from the launching session; other sessions are refused unless you confirm the cancel yourself in the `/subagents` overlay.
 
 The verifier makes many small API calls: a 3-attempt run with the `code-change` criteria makes about 72 calls. Budget accordingly.
 
@@ -630,31 +630,31 @@ Async launch:
 1. parent calls `subagent`
 2. child starts
 3. parent receives a “started” result
-4. child result comes back later by steer
+4. child result comes back later through result delivery
 
-Sync launch:
+Blocking launch:
 
 1. the agent has `async: false` in frontmatter
 2. parent waits
 3. tool result contains the child result
 
-#### Mixed sync and async batches
+### Mixed blocking and async batches
 
-When one tool-call batch contains at least one sync/blocking subagent, the whole batch becomes a barrier. Pi still launches every child with its own frontmatter, so an `async: true` child keeps async launch metadata for resume, but the parent waits until every child in that batch completes and receives all results as tool results.
+When one tool-call batch contains at least one blocking launch, the whole batch becomes a barrier. Pi still launches every child with its own frontmatter, so an `async: true` child keeps async launch metadata for resume, but the parent waits until every child in that batch completes and receives all results as tool results.
 
 ```
-subagent(sync), subagent(async), subagent(async) → all launch
+subagent(blocking), subagent(async), subagent(async) → all launch
 → parent waits until all three finish
 → returns all three completed results
 ```
 
-Pure async batches stay detached: the parent receives started results and child results arrive later by steer.
+Pure async batches stay async: the parent receives started results and child results arrive later through result delivery.
 
 After a pure async launch, the parent should get out of the way unless it has separate work. If the parent keeps solving the delegated task, you paid for two agents to race each other.
 
 By default, a successful async launch ends the parent turn after the current tool batch. The children keep running. Their results come back later.
 
-A parent without a durable turn cannot receive a later steer, so it waits for every launch instead: `pi -p`, `--mode json`, `--mode rpc`, and any session without a UI. Every `mode: background` child is a `pi -p` process, so a background child that has `spawning` always receives its children's reports as tool results, its roster shows `tool_return: wait_here` for every agent, and the turn continues. The stop above applies only to parents that can receive the later report. A `subagent_resume` from such a parent waits the same way.
+A parent without a durable turn cannot receive a later result delivery, so it waits for every launch instead: `pi -p`, `--mode json`, `--mode rpc`, and any session without a UI. Every `mode: background` child is a `pi -p` process, so a background child that has `spawning` always receives its children's reports as tool results, its roster shows `tool_return: wait_here` for every agent, and the turn continues. The stop above applies only to parents that can receive the later report. A `subagent_resume` from such a parent waits the same way.
 
 ```bash
 PI_SUBAGENT_DISABLE_COORDINATOR_ONLY_TURN=1 pi
@@ -744,7 +744,7 @@ One exception: attempt sessions of an `llm-as-a-verifier` launch are never resum
 
 Peek is meant for an occasional progress check, for example when the user asks how a child is doing. The tool's guidelines tell the model not to call it in a loop and not to redo the child's work because of what it sees: the result is still delivered automatically.
 
-Only children launched by this parent can be read. A Rex child is always read through its saved block ID, never the focused block. A background child has no screen, so the answer says that and adds its current activity and latest assistant text when known. A child that already finished, or whose pane is gone, gets a plain answer instead of a transport error. `subagent_peek` is one of the spawning tools: a child without `spawning` does not get it, `PI_DENY_TOOLS` can remove it, and orchestrator mode keeps it.
+Only children launched by this parent can be read. An interactive child is always read through its saved block ID, never the focused block. A background child has no screen, so the answer says that and adds its current activity and latest assistant text when known. A child that already finished, or whose block is gone, gets a plain answer instead of a transport error. `subagent_peek` is one of the spawning tools: a child without `spawning` does not get it, `PI_DENY_TOOLS` can remove it, and orchestrator mode keeps it.
 
 ## Child output
 
@@ -769,7 +769,7 @@ extensions: .pi/extensions/safe-tools.ts, npm:@foo/bar
 ---
 ```
 
-When `extensions` is `none` or an allowlist, Pi launches the child with `--no-extensions`, injects the subagent protocol helper, then loads only the allowlisted extensions.
+When `extensions` is `none` or an allowlist, Pi launches the child with `--no-extensions`, injects the child protocol helper, then loads only the allowlisted extensions.
 
 For an unversioned `npm:` source that is already configured and installed in the child's effective Pi settings, pi-subagents reuses Pi's managed package directory instead of creating a second temporary CLI installation. Exactly matching configured Git sources are reused too, including the same explicit ref when one is present. Resolution uses Pi's settings and package APIs, so it respects the child's Pi config root and configured `npmCommand` such as Bun. Unconfigured, filtered, explicitly versioned, and tagged npm sources retain Pi's normal temporary `-e` behavior; Git sources that do not exactly match the configured source do the same. Project-installed packages are reused only when the child's final approval flags trust the project.
 
@@ -927,7 +927,7 @@ inject-skills: deep-research
 
 The `tools` field narrows the child to a Pi tool allowlist. Use built-in names such as `read` and `bash`, extension/custom names such as `mcp`, and protocol names such as `caller_ping` when they should be part of the final allowlist. Pi-subagents keeps required child protocol tools available in narrowed allowlists. The optional `set_block_title` protocol tool is added only when `PI_SUBAGENT_ENABLE_SET_BLOCK_TITLE=1`. When `tools` is omitted or set to `all`, Pi keeps its default active tool set. When `tools` is `none`, Pi disables built-in tools while preserving extension/custom tools unless you deny them.
 
-Pi silently ignores `--tools` names that are not registered by a built-in or a loaded extension. That means a typo (for example `tools: read,edti`) leaves the child silently without `edit`. pi-subagents surfaces a non-blocking warning in the subagent result when a name is within one edit of a built-in (`edti`→`edit`, `raed`→`read`); the launch still proceeds, because a near-miss name can be a legitimate custom tool (for example `hash` is one edit from `bash`). pi-subagents cannot validate arbitrary extension/custom tool names before the child loads its extensions, so ensure every custom/extension name in `tools:` is registered by an extension listed in `extensions:`.
+Pi silently ignores `--tools` names that are not registered by a built-in or a loaded extension. That means a typo (for example `tools: read,edti`) leaves the child silently without `edit`. pi-subagents shows a non-blocking warning in the child result when a name is within one edit of a built-in (`edti`→`edit`, `raed`→`read`); the launch still proceeds, because a near-miss name can be a legitimate custom tool (for example `hash` is one edit from `bash`). pi-subagents cannot validate arbitrary extension/custom tool names before the child loads its extensions, so ensure every custom/extension name in `tools:` is registered by an extension listed in `extensions:`.
 
 > **Pi-core skill advertisement needs `read` or `bash`.** Since Pi 0.85.0, pi core renders the `<available_skills>` block in the child's system prompt when the active tool set includes `read` or `bash` (older pi required `read`). It prefers `read`; with only `bash`, the block's instruction line reads "Use bash to load a skill's file..." instead of naming `read`. If you narrow `tools:` to swap Pi's native file tools for an extension's replacements and drop both, a child relying on Pi's own block loses every allowlisted (non-injected) skill from its prompt even though the files exist on disk. Keep the built-in `read` (or `bash`) in `tools:` for such a child. Visibility annotations (`=auto`/`=manual`) work in every case — the runtime corrects the structured skill list, swaps the rendered block with the child's own file-read tool wording, and extensions that render their own skills section from it inherit the correction. `inject-skills` is unaffected — injected skills are pasted into the task text directly.
 
@@ -942,7 +942,7 @@ deny-tools: bash,edit,write,ask_user
 ---
 ```
 
-By default a child cannot launch subagents: `spawning` is `false`, which removes its `subagent`, `subagent_resume`, `subagent_kill`, and `subagent_peek` tools. Set `spawning` only on agents that coordinate others. The four fields above define what such a child may do; this section adds the rules the table cannot show.
+By default a child cannot launch children: `spawning` is `false`, which removes its `subagent`, `subagent_resume`, `subagent_kill`, and `subagent_peek` tools. Set `spawning` only on agents that coordinate others. The four fields above define what such a child may do; this section adds the rules the table cannot show.
 
 `tools:` narrows the child's work tools; it does not revoke a spawn grant. When `spawning` is enabled, `subagent`, `subagent_resume`, `subagent_kill`, and `subagent_peek` stay available alongside a narrowed `tools:` list, exactly like `caller_ping` and `subagent_done`. Use `deny-tools` (or leave `spawning` off) to take them away.
 
@@ -969,7 +969,7 @@ parent-close-policy: continue
 
 The default is `terminate`.
 
-`/reload` is not a parent exit for interactive Rex children: they keep running whatever their policy, and the reloaded parent watches them again. See [Reattach after reload or restart](#reattach-after-reload-or-restart).
+`/reload` is not a parent exit for interactive children: they keep running whatever their policy, and the reloaded parent watches them again. See [Reattach after reload or restart](#reattach-after-reload-or-restart).
 
 ## UI
 
@@ -1002,7 +1002,7 @@ The wrapper applies to new children and resumed children. Quoted paths work:
 PI_SUBAGENT_PI_COMMAND="'/path with spaces/my-wrapper' pi" pi
 ```
 
-Interactive launches validate the parent runtime before writing a private environment capsule or creating a pane. If a running session's Node or Bun executable was removed, the launcher searches executable PATH entries for the same runtime family. It does not switch from Node to Bun or guess another Pi entrypoint. If the runtime cannot be found, restart Pi. If the parent Pi script was removed, restart Pi or set an explicit `PI_SUBAGENT_PI_COMMAND` wrapper.
+Interactive launches validate the parent runtime before writing a private environment capsule or creating a block. If a running session's Node or Bun executable was removed, the launcher searches executable PATH entries for the same runtime family. It does not switch from Node to Bun or guess another Pi entrypoint. If the runtime cannot be found, restart Pi. If the parent Pi script was removed, restart Pi or set an explicit `PI_SUBAGENT_PI_COMMAND` wrapper.
 
 The child consumes its private capsule before it starts Pi. Completion, failure, stop, and termination clean up any capsule that the child did not consume. A `parent-close-policy: continue` child keeps its pending capsule when the parent exits.
 
@@ -1069,7 +1069,7 @@ Runtime internals you may see while debugging:
 - `PI_SUBAGENT_AUTO_EXIT`
 - `PI_SUBAGENT_SKILL_VISIBILITY` (serialized `name=auto|manual` annotations for the child prompt rewrite)
 - `PI_SUBAGENT_LLM_VERIFIER_VENV` (llm-as-a-verifier: pre-provisioned `llm-verifier` venv root)
-- `PI_SUBAGENT_SUPERVISOR_RUNTIME` (llm-as-a-verifier: command that runs the detached supervisor `.ts` entry)
+- `PI_SUBAGENT_SUPERVISOR_RUNTIME` (llm-as-a-verifier: command that runs the verifier supervisor `.ts` entry)
 
 ## Testing
 
