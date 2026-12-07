@@ -276,7 +276,7 @@ export async function stopJob(
 }
 
 /**
- * Focus the job's own pane from its recorded `pane.json`, optionally zoomed to fill its
+ * Focus the job's own block from its recorded `block.json`, optionally zoomed to fill its
  * window. A job whose pane is gone (normally because it ended) gets a clear error.
  */
 export function focusJob(dir: string, options: { zoom?: boolean } = {}): void {

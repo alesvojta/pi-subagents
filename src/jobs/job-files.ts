@@ -7,7 +7,7 @@ import { getSessionArtifactDir } from "../artifact-storage.ts";
  * The runner only reads `job.json` and writes `output.log` and `result.json`;
  * the parent alone claims `delivered.json`, which makes delivery exactly-once.
  * The runner also records its pid in `runner.json` so the parent can stop it;
- * the parent records the job's pane in `pane.json` and a stop in `stop.json`.
+ * the parent records the job's block in `block.json` and a stop in `stop.json`.
  */
 
 export interface JobSpec {
@@ -58,7 +58,7 @@ export function jobPaths(dir: string) {
 		result: join(dir, "result.json"),
 		delivered: join(dir, "delivered.json"),
 		runner: join(dir, "runner.json"),
-		pane: join(dir, "pane.json"),
+		block: join(dir, "block.json"),
 		stop: join(dir, "stop.json"),
 	};
 }

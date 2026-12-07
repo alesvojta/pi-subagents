@@ -1,4 +1,5 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { stopJob } from "../../src/jobs/job-control.ts";
 import { getSessionJobsDir, type JobResult, jobPaths, writeJsonAtomic } from "../../src/jobs/job-files.ts";
 import { type LaunchedJob, launchRexJob, stopRexJobWatchers, watchRexJob } from "../../src/jobs/job-launch.ts";
@@ -83,10 +84,10 @@ describe("Rex job reattach", () => {
 		const { deliveries, deliver } = collector();
 		assert.deepEqual(reattachRexJobs(jobsDir("other-session"), deliver), []);
 
-		const pane = JSON.parse(readFileSync(jobPaths(job.dir).pane, "utf8"));
-		writeFileSync(jobPaths(job.dir).pane, JSON.stringify({ ...pane, blockId: pane.target.parentBlockId }));
-		assert.deepEqual(reattachRexJobs(jobsDir(), deliver), [], "a pane that is not the recorded child");
-		writeFileSync(jobPaths(job.dir).pane, JSON.stringify(pane));
+		const record = JSON.parse(readFileSync(jobPaths(job.dir).block, "utf8"));
+		writeFileSync(jobPaths(job.dir).block, JSON.stringify({ ...record, blockId: record.target.parentBlockId }));
+		assert.deepEqual(reattachRexJobs(jobsDir(), deliver), [], "a block that is not the recorded child");
+		writeFileSync(jobPaths(job.dir).block, JSON.stringify(record));
 		const spec = JSON.parse(readFileSync(jobPaths(job.dir).spec, "utf8"));
 		writeFileSync(jobPaths(job.dir).spec, JSON.stringify({ ...spec, id: "job-00000000" }));
 		assert.deepEqual(reattachRexJobs(jobsDir(), deliver), [], "a spec that names another job");
@@ -95,6 +96,26 @@ describe("Rex job reattach", () => {
 		assert.deepEqual(reattachRexJobs(jobsDir(), deliver), [], "an already delivered job");
 		assert.equal(f.eventPids().length, 0, "nothing was watched");
 		assert.equal(deliveries.length, 0);
+	});
+
+	it("never reattaches a job recorded under the old pane.json name, and still reattaches the others", async () => {
+		const f = useFakeRex();
+		const old = launch();
+		const current = launch();
+		// A job launched before the rename recorded its block in pane.json; there is no alias for it.
+		renameSync(jobPaths(old.dir).block, join(old.dir, "pane.json"));
+		writeResult(old);
+		writeResult(current);
+		f.updateState(() => ({ lastExit: { [old.blockId]: { exit_code: 0 }, [current.blockId]: { exit_code: 0 } } }));
+		const { deliveries, deliver } = collector();
+		assert.deepEqual(reattachRexJobs(jobsDir(), deliver).map((job) => job.spec.id), [current.spec.id]);
+		await until(() => deliveries.length === 1, "the current job's delivery");
+		assert.equal(deliveries[0].id, current.spec.id);
+		await until(() => closes(f, current.blockId) === 1, "the current job's block close");
+		await new Promise((resolve) => setTimeout(resolve, 300));
+		assert.equal(deliveries.length, 1, "the old job is never delivered");
+		assert.equal(closes(f, old.blockId), 0, "the old job's block is left alone");
+		assert.equal(existsSync(jobPaths(old.dir).delivered), false);
 	});
 
 	it("resolves a lost runner only on Rex's exact answer and waits through an outage", async () => {

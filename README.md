@@ -63,6 +63,7 @@ Behavior changes:
 - The title tool no longer renames a Herdr workspace or a tmux window.
 - Sessions launched before this release (launch metadata version 1) cannot be resumed. Start a new child, or open the session by hand with `pi --session <file>`. See [ADR 0001](docs/adr/0001-no-resume-of-pre-rex-only-sessions.md).
 - Interactive children still running when you upgrade are not reattached after the reload or restart, and their results are not delivered: their reattach records (version 1) are skipped. Let them finish or stop them before upgrading.
+- Jobs still running when you upgrade are not reattached after the parent reloads or restarts, and their results are not delivered: they recorded their block in `pane.json`, which is no longer read (the new name is `block.json`). The block and `output.log` stay. Let jobs finish or stop them before upgrading.
 
 ## The model
 

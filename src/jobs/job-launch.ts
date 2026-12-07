@@ -79,17 +79,17 @@ export function launchRexJob(request: JobLaunchRequest): LaunchedJob {
 		ownWindow: true,
 	});
 	const target = ownedBlock(parent, blockId);
-	writeJsonAtomic(jobPaths(dir).pane, { blockId, target });
+	writeJsonAtomic(jobPaths(dir).block, { blockId, target });
 	return { spec, dir, blockId, target };
 }
 
-/** Rebuild a launched job from its directory; null when its pane was never recorded. */
+/** Rebuild a launched job from its directory; null when its block was never recorded. */
 export function loadLaunchedJob(dir: string): LaunchedJob | null {
 	try {
 		const spec = readJobSpec(dir);
-		const pane = JSON.parse(readFileSync(jobPaths(dir).pane, "utf8"));
-		if (spec.id !== basename(dir) || pane.target?.blockId !== pane.blockId) return null;
-		const target = ownedBlock({ sessionId: pane.target.sessionId, blockId: pane.target.parentBlockId }, pane.blockId);
+		const record = JSON.parse(readFileSync(jobPaths(dir).block, "utf8"));
+		if (spec.id !== basename(dir) || record.target?.blockId !== record.blockId) return null;
+		const target = ownedBlock({ sessionId: record.target.sessionId, blockId: record.target.parentBlockId }, record.blockId);
 		return { spec, dir, blockId: target.blockId, target };
 	} catch {
 		return null;
