@@ -34,8 +34,8 @@ export interface ProviderErrorRecoveryRuntime {
 	writeExitSignal(payload: object): void;
 	getOutputTokens(): number;
 	/**
-	 * Render the recovery countdown (interactive panes only). Called ~once per
-	 * second while a recovery window is armed, so the operator watching the pane
+	 * Render the recovery countdown (interactive children only). Called ~once per
+	 * second while a recovery window is armed, so the operator watching the block
 	 * knows a nudge is coming and when. No-op for background/print-mode children.
 	 */
 	showRecoveryCountdown(ctx: ExtensionContext, message: string): void;
@@ -210,7 +210,7 @@ export function formatRecoveryExhaustedMessage(failureNumber: number, lastError:
 }
 
 /**
- * Render the per-second countdown shown in the child pane while a recovery
+ * Render the per-second countdown shown in the child block while a recovery
  * window is armed. `failureNumber` is 1-based; the last window is the kill.
  */
 export function formatCountdown(failureNumber: number, secondsRemaining: number, totalAttempts: number): string {

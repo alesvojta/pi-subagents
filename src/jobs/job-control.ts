@@ -19,7 +19,7 @@ import { isJobWatched, type LaunchedJob, loadLaunchedJob, watchRexJob } from "./
 
 /**
  * Lists, reads, and stops the jobs of one parent session. Every lookup goes
- * through that session's jobs directory, so another parent's jobs and panes
+ * through that session's jobs directory, so another parent's jobs and blocks
  * are never reachable.
  */
 
@@ -242,7 +242,7 @@ async function waitForResult(dir: string, ms: number): Promise<JobResult | null>
 /**
  * Stop a running job: SIGTERM to its runner, which stops the whole process
  * group and records the interruption. A runner that cannot be verified is
- * hung up by closing the job's own pane instead. The result is delivered once
+ * hung up by closing the job's own block instead. The result is delivered once
  * by the job's watcher, which is started here if this parent lost it.
  */
 export async function stopJob(
@@ -255,7 +255,7 @@ export async function stopJob(
 	if (!existsSync(jobPaths(dir).stop)) writeJsonAtomic(jobPaths(dir).stop, { at: new Date().toISOString() });
 	if (job && !isJobWatched(job.spec.id)) {
 		void watchRexJob(job, deliver).catch(() => {
-			// The pane and log remain; the result is still readable through the log.
+			// The block and log remain; the result is still readable through the log.
 		});
 	}
 	// A just-launched runner records its pid within moments.
@@ -277,7 +277,7 @@ export async function stopJob(
 
 /**
  * Focus the job's own block from its recorded `block.json`, optionally zoomed to fill its
- * window. A job whose pane is gone (normally because it ended) gets a clear error.
+ * window. A job whose block is gone (normally because it ended) gets a clear error.
  */
 export function focusJob(dir: string, options: { zoom?: boolean } = {}): void {
 	const job = loadLaunchedJob(dir);

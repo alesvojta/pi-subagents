@@ -73,7 +73,7 @@ export function renameRexChild(title: string): boolean {
 }
 
 /**
- * Focus an owned child or job pane, optionally zoomed to fill its window. The target is always
+ * Focus an owned child or job block, optionally zoomed to fill its window. The target is always
  * the saved full block ID with an explicit session, never a label, which can also name a window.
  * Placement is unaffected: later launches still anchor on the parent's REX_BLOCK.
  */
@@ -86,7 +86,7 @@ export function focusBlock(owned: OwnedBlock, options: { zoom?: boolean } = {}):
 	try {
 		target = followRexBlock(owned);
 	} catch {
-		// A pane that is in no session gets Rex's own not-found answer below.
+		// A block that is in no session gets Rex's own not-found answer below.
 	}
 	const quiet = { ...OPTIONS, stdio: "pipe" as const };
 	const run = (args: string[]) => {

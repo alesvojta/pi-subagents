@@ -117,7 +117,7 @@ function getCompletion(entry: AgentListEntry): "exits_automatically" | "human_or
 	// Undefined `auto-exit` resolves to manual lifecycle at launch: interactive
 	// children are told to stay open for the operator and never receive
 	// `subagent_done`, so their result only arrives once a human (or
-	// subagent_kill) closes the pane. Background children must call
+	// subagent_kill) closes the block. Background children must call
 	// `subagent_done` themselves and keep the exits_automatically contract.
 	return entry.mode === "background" ? "exits_automatically" : "human_or_agent_must_finish";
 }

@@ -3,7 +3,7 @@ import {
 	envNameMatchesPattern,
 	filterDeniedEnv,
 	parseDenyEnvList,
-	pickPaneIdentityEnv,
+	pickBlockIdentityEnv,
 	resolveDenyEnvPatterns,
 	stripVolatileShellEnv,
 } from "../../src/launch/child-env.ts";
@@ -88,7 +88,7 @@ describe("child env policy", () => {
 	});
 
 	describe("stripVolatileShellEnv", () => {
-		it("removes shell-relative vars that are meaningless in a new pane shell", () => {
+		it("removes shell-relative vars that are meaningless in a new block", () => {
 			const stripped = stripVolatileShellEnv({
 				PWD: "/old",
 				OLDPWD: "/older",
@@ -100,9 +100,9 @@ describe("child env policy", () => {
 		});
 	});
 
-	describe("pickPaneIdentityEnv", () => {
-		it("extracts only Rex/terminal context from the pane shell env", () => {
-			const picked = pickPaneIdentityEnv({
+	describe("pickBlockIdentityEnv", () => {
+		it("extracts only Rex/terminal context from the child block's env", () => {
+			const picked = pickBlockIdentityEnv({
 				REX_BLOCK: "block:child",
 				REX_SERVER: "unix:///tmp/rex.sock",
 				TERM: "xterm-256color",
@@ -119,7 +119,7 @@ describe("child env policy", () => {
 		});
 
 		it("skips unset and empty values", () => {
-			assert.deepEqual(pickPaneIdentityEnv({ REX_BLOCK: undefined, TERM: "" }), {});
+			assert.deepEqual(pickBlockIdentityEnv({ REX_BLOCK: undefined, TERM: "" }), {});
 		});
 	});
 });

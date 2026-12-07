@@ -61,7 +61,7 @@ export async function launchInteractiveSubagent(
 		skills: prepared.effectiveSkills,
 		injectSkills: prepared.effectiveInjectSkills,
 	});
-	resolveRuntimeExecutable(); // Fail before creating a pane or writing a private capsule.
+	resolveRuntimeExecutable(); // Fail before creating a block or writing a private capsule.
 	getPiInvocation([]);
 	const blockTitle = prepared.sessionTitle ?? params.name;
 	const modeHint = prepared.agentDefs?.autoExit
@@ -133,7 +133,7 @@ export async function launchInteractiveSubagent(
 	requireInsideRex();
 	const envVars = {
 		...launch.envVars,
-		// The child receives the parent's clock, not its own: pane startup time
+		// The child receives the parent's clock, not its own: block startup time
 		// belongs to the same deadline the watcher enforces.
 		...(prepared.agentDefs?.timeout || prepared.agentDefs?.idleTimeout
 			? { [PI_SUBAGENT_TIMEOUT_STARTED_AT]: String(startTime) }

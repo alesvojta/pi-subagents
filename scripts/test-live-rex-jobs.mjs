@@ -53,9 +53,9 @@ try {
   assert.match(ok.result.tail, new RegExp(root));
   assert.match(readFileSync(jobPaths(ok.job.dir).log, "utf8"), /to-stderr/);
   await delay(300);
-  assert.equal(blockExists(ok.job.blockId), false, "pane closes after delivery");
+  assert.equal(blockExists(ok.job.blockId), false, "block closes after delivery");
   const windows = json("session", "inspect", session, "--json").windows ?? [];
-  console.log(`PASS: successful job delivered once, log written, pane closed (windows now: ${windows.length})`);
+  console.log(`PASS: successful job delivered once, log written, block closed (windows now: ${windows.length})`);
 
   const failed = await run("echo about to fail; exit 7");
   assert.equal(failed.result.status, "failed");
@@ -64,7 +64,7 @@ try {
   assert.match(failed.result.tail, /about to fail/);
   console.log("PASS: failing job reports exit 7 and its output");
 
-  // Closing the pane stops the whole process group, including grandchildren.
+  // Closing the block stops the whole process group, including grandchildren.
   const pidFile = join(root, "grandchild.pid");
   const job = launchRexJob({ command: `sleep 300 & echo $! > '${pidFile}'; wait`, cwd: root, jobsDir });
   const deliveries = [];
@@ -81,7 +81,7 @@ try {
   assert.equal(deliveries.length, 1);
   for (let i = 0; i < 60 && isAlive(grandchild); i++) await delay(50);
   assert.equal(isAlive(grandchild), false, "grandchild in the job's process group is gone");
-  console.log("PASS: closing the pane interrupts the job, kills its process group, delivers once");
+  console.log("PASS: closing the block interrupts the job, kills its process group, delivers once");
 
   // Stopping a long command stops its process group and delivers "interrupted" once, watched or not.
   for (const watched of [true, false]) {
@@ -107,11 +107,11 @@ try {
     assert.equal(listJobs(jobsDir).find((j) => j.spec.id === long.spec.id)?.state, "interrupted");
     assert.equal((await stopJob(long.dir, deliver)).kind, "finished");
     await delay(300);
-    assert.equal(blockExists(long.blockId), false, "the stopped job's pane closes after delivery");
+    assert.equal(blockExists(long.blockId), false, "the stopped job's block closes after delivery");
     console.log(`PASS: stopping a ${watched ? "watched" : "no longer watched"} job kills its process group and delivers interrupted once`);
   }
 
-  // Program status: a pane nobody watches keeps its final state, and the next start delivers it.
+  // Program status: a block nobody watches keeps its final state, and the next start delivers it.
   const statusOf = (block) => json("block", "call", "-s", session, "-b", block, "program_status").records?.[0];
   const waitFor = async (what, check) => {
     for (let i = 0; i < 100; i++) { const value = check(); if (value) return value; await delay(100); }
@@ -133,7 +133,7 @@ try {
   const idle = await waitFor("idle", () => statusOf(stopping.blockId)?.state === "idle" && statusOf(stopping.blockId));
   assert.equal(idle.msg, "stopped (SIGTERM)");
   assert.doesNotMatch(readFileSync(jobPaths(passing.dir).log, "utf8"), /7501/);
-  console.log("PASS: job panes report working, then done / error / idle, and keep it while undelivered");
+  console.log("PASS: job blocks report working, then done / error / idle, and keep it while undelivered");
 
   const reattached = [];
   const adopted = reattachRexJobs(jobsDir, (_job, value) => reattached.push(value));
@@ -142,9 +142,9 @@ try {
   await delay(500);
   assert.equal(reattached.length, 3);
   assert.deepEqual(reattached.map((r) => r.status).sort(), ["completed", "failed", "interrupted"]);
-  for (const j of [passing, failing, stopping]) assert.equal(blockExists(j.blockId), false, "a reattached pane closes after delivery");
+  for (const j of [passing, failing, stopping]) assert.equal(blockExists(j.blockId), false, "a reattached block closes after delivery");
   assert.deepEqual(reattachRexJobs(jobsDir, () => assert.fail("delivered twice")), []);
-  console.log("PASS: a restarted parent delivers jobs that ended while unwatched, once, and closes their panes");
+  console.log("PASS: a restarted parent delivers jobs that ended while unwatched, once, and closes their blocks");
 
   // A second watcher of a delivered job never delivers again.
   assert.equal(await watchRexJob(ok.job, () => assert.fail("delivered twice")), null);

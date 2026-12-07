@@ -128,7 +128,7 @@ describe("child exit signal", () => {
 		const originalSession = process.env.PI_SUBAGENT_SESSION;
 		process.env.PI_SUBAGENT_SESSION = sessionFile;
 		try {
-			// A pane closed by the operator is a lifecycle event, not the child
+			// A block closed by the operator is a lifecycle event, not the child
 			// deciding to stop, even if a final warning is still held.
 			writeExitSignal({ type: "done", outputTokens: 0 }, { autonomous: false });
 

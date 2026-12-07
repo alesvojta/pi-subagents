@@ -5,7 +5,7 @@ import { runningSubagents } from "../runtime/state.ts";
 import type { RunningSubagent } from "../types.ts";
 
 /**
- * Focuses a running child's Rex pane for the user. Only children this parent launched
+ * Focuses a running child's Rex block for the user. Only children this parent launched
  * (its running registry) are reachable, and the target is their saved `block`.
  */
 

@@ -27,7 +27,7 @@ describe("env capsule storage", () => {
 				args: ["hi"],
 				parentEnv: { PARENT_VAR: "p" },
 				overrides: { PI_SUBAGENT_NAME: "child" },
-				paneIdentityKeys: ["TERM"],
+				blockIdentityKeys: ["TERM"],
 				parentBlock,
 			},
 			root,
@@ -42,7 +42,7 @@ describe("env capsule storage", () => {
 		assert.deepEqual(capsule.args, ["hi"]);
 		assert.deepEqual(capsule.parentEnv, { PARENT_VAR: "p" });
 		assert.deepEqual(capsule.overrides, { PI_SUBAGENT_NAME: "child" });
-		assert.deepEqual(capsule.paneIdentityKeys, ["TERM"]);
+		assert.deepEqual(capsule.blockIdentityKeys, ["TERM"]);
 		assert.deepEqual(capsule.parentBlock, parentBlock);
 
 		rmSync(capsuleDirOf(capsulePath), { recursive: true, force: true });
@@ -51,12 +51,12 @@ describe("env capsule storage", () => {
 	it("enforces 0600 even under a permissive umask-style creation", () => {
 		const root = createTestDir();
 		const capsulePath = writeEnvCapsule(
-			{ command: "x", args: [], parentEnv: {}, overrides: {}, paneIdentityKeys: [], parentBlock },
+			{ command: "x", args: [], parentEnv: {}, overrides: {}, blockIdentityKeys: [], parentBlock },
 			root,
 		);
 		chmodSync(capsulePath, 0o644);
 		// The invariant is on write; re-writing a fresh capsule still yields 0600.
-		const second = writeEnvCapsule({ command: "x", args: [], parentEnv: {}, overrides: {}, paneIdentityKeys: [], parentBlock }, root);
+		const second = writeEnvCapsule({ command: "x", args: [], parentEnv: {}, overrides: {}, blockIdentityKeys: [], parentBlock }, root);
 		assert.equal(statSync(second).mode & 0o777, 0o600);
 		rmSync(capsuleDirOf(capsulePath), { recursive: true, force: true });
 		rmSync(capsuleDirOf(second), { recursive: true, force: true });

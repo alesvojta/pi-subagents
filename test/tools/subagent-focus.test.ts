@@ -28,12 +28,12 @@ function runningChild(id: string, name: string, blockId?: string) {
 
 const focusCalls = (f: ReturnType<typeof useFakeRex>) => f.calls().filter((args) => args[1] === "focus" || args[1] === "zoom");
 
-describe("subagent pane focus", () => {
+describe("subagent block focus", () => {
 	afterEach(() => {
 		resetSubagentStateForTest();
 	});
 
-	it("focuses a running child's saved Rex pane by ID or unique name", () => {
+	it("focuses a running child's saved Rex block by ID or unique name", () => {
 		const f = useFakeRex();
 		runningChild("a1b2c3d4", "scout", REX_CHILD);
 		runningChild("e5f6a7b8", "worker", REX_SECOND_CHILD);
@@ -57,10 +57,10 @@ describe("subagent pane focus", () => {
 		assert.throws(() => focusSubagent("scout"), /block of child scout \(a1b2c3d4\) is gone/);
 		delete process.env.REX_BLOCK;
 		assert.throws(() => focusSubagent("scout"), /needs Rex/);
-		assert.equal(focusCalls(f).length, 5, "only the gone pane's focus attempt reaches Rex");
+		assert.equal(focusCalls(f).length, 5, "only the gone block's focus attempt reaches Rex");
 	});
 
-	it("closes the overlay with a focus request for f and z on a child with a Rex pane", () => {
+	it("closes the overlay with a focus request for f and z on a child with a Rex block", () => {
 		useFakeRex();
 		runningChild("a1b2c3d4", "scout", REX_CHILD);
 		const results: unknown[] = [];

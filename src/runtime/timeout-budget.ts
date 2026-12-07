@@ -251,7 +251,7 @@ export function formatTimeoutOutcome(
 			"A resume gets the same limit, so it can stop at the same point. " +
 			"It is usually better to finish the work yourself, or to start a new sub-agent with a smaller task.";
 	// An unconfirmed kill must not read as a clean one: the operator may still
-	// have a live pane burning tokens.
+	// have a live block burning tokens.
 	const killWarning = result.timeoutKillFailed
 		? "\n\nWarning: the system could not confirm that this sub-agent stopped. " +
 			"Its block can still be running. Check it and close it before you trust this result."

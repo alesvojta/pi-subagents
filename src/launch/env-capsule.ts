@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { getPiInvocation, resolveRuntimeExecutable } from "./child-command.ts";
-import { buildParentEnvSnapshot, PANE_IDENTITY_ENV_PATTERNS, resolveDenyEnvPatterns } from "./child-env.ts";
+import { buildParentEnvSnapshot, BLOCK_IDENTITY_ENV_PATTERNS, resolveDenyEnvPatterns } from "./child-env.ts";
 
 /**
  * One-shot launch capsule: the transport that carries a child's environment
@@ -24,8 +24,8 @@ export interface EnvCapsule {
 	parentEnv: Record<string, string>;
 	/** Controlled launch overrides: frontmatter `env:` plus PI_* control vars. */
 	overrides: Record<string, string>;
-	/** Env name patterns whose values must come from the child pane, not the parent. */
-	paneIdentityKeys: string[];
+	/** Env name patterns whose values must come from the child block, not the parent. */
+	blockIdentityKeys: string[];
 	/** The parent's own block. The launcher validates the child's Rex identity against it. */
 	parentBlock: { sessionId: string; blockId: string };
 }
@@ -155,7 +155,7 @@ export function writeLaunchCapsule(input: LaunchCapsuleInput): LaunchCapsule {
 		...(input.cwd ? { cwd: input.cwd } : {}),
 		parentEnv: buildParentEnvSnapshot(process.env, resolveDenyEnvPatterns(input.denyEnv)),
 		overrides: input.envOverrides,
-		paneIdentityKeys: [...PANE_IDENTITY_ENV_PATTERNS],
+		blockIdentityKeys: [...BLOCK_IDENTITY_ENV_PATTERNS],
 		parentBlock: input.parentBlock,
 	});
 	return { argv: [runtime, getRunChildLauncherPath(), capsulePath], capsulePath,

@@ -25,7 +25,7 @@ export function armCallerPingExit(state: CallerPingState) {
 	state.exitTimer ??= setTimeout(() => {
 		state.exitTimer = undefined;
 		// Re-check at fire time: an operator who took over during the
-		// delay owns the pane, and the takeover path also cleared this
+		// delay owns the block, and the takeover path also cleared this
 		// timer — this guard is defense in depth for that race.
 		if (state.exitSuppressed) return;
 		// ctx.shutdown() cannot stop a model that keeps emitting tool
@@ -35,7 +35,7 @@ export function armCallerPingExit(state: CallerPingState) {
 	}, CALLER_PING_FORCED_EXIT_DELAY_MS);
 }
 
-/** Operator takeover: the pane is theirs; cancel any pending hard exit. */
+/** Operator takeover: the block is theirs; cancel any pending hard exit. */
 export function suppressCallerPingExit(state: CallerPingState) {
 	state.exitSuppressed = true;
 	if (state.exitTimer) {
@@ -79,7 +79,7 @@ function buildCallerPingParams() {
 /**
  * caller_ping is registered for most agents as an escape hatch.
  * Only interactive agents with autoExit: false don't get it —
- * the operator is in the pane and can handle things directly.
+ * the operator is in the block and can handle things directly.
  */
 export function registerCallerPingTool(pi: ExtensionAPI, state: CallerPingState, deps: CallerPingDeps) {
 	pi.registerTool({

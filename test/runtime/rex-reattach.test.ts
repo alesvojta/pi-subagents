@@ -106,7 +106,7 @@ describe("Rex child records", () => {
 		resetSubagentStateForTest();
 	});
 
-	it("records Rex pane children in the parent session's own directory and claims each once", () => {
+	it("records interactive children in the parent session's own directory and claims each once", () => {
 		const cwd = useParentScope();
 		const running = rexChild();
 		recordRexChild(running);
@@ -121,11 +121,11 @@ describe("Rex child records", () => {
 	it("does not record children it could never reattach", () => {
 		useParentScope();
 		const background = rexChild({ mode: "background" });
-		const foreignPane = rexChild({ block: undefined });
+		const foreignChild = rexChild({ block: undefined });
 		recordRexChild(background);
-		recordRexChild(foreignPane);
+		recordRexChild(foreignChild);
 		assert.equal(background.rexRecordFile, undefined);
-		assert.equal(foreignPane.rexRecordFile, undefined);
+		assert.equal(foreignChild.rexRecordFile, undefined);
 		setRexChildRecordScope(undefined);
 		const unscoped = rexChild();
 		recordRexChild(unscoped);
@@ -133,7 +133,7 @@ describe("Rex child records", () => {
 		assert.equal(claimRexChildDelivery(unscoped), true, "an unrecorded child always delivers");
 	});
 
-	it("never adopts a record another session wrote or whose pane ownership does not check out", () => {
+	it("never adopts a record another session wrote or whose block ownership does not check out", () => {
 		const cwd = useParentScope();
 		const dir = getRexChildRecordsDir(cwd, PARENT);
 		mkdirSync(dir, { recursive: true });
@@ -182,7 +182,7 @@ describe("Rex child handoff on parent shutdown", () => {
 		recordRexChild(running);
 		const { actions, closed } = await shutDown(running, "reload");
 		assert.deepEqual(actions, [{ id: running.id, policy: "terminate", action: "continue" }]);
-		assert.equal(closed, 0, "the pane must stay open");
+		assert.equal(closed, 0, "the block must stay open");
 		assert.equal(running.rexHandedOff, true);
 		assert.equal(running.abortController?.signal.aborted, true, "this parent stops watching");
 		assert.ok(existsSync(recordOf(running)), "the record waits for the reloaded parent");
@@ -305,7 +305,7 @@ describe("Rex child reattach", () => {
 		assert.ok(!f.calls().some((call) => call.includes(REX_CHILD)), "Rex is never asked about the old record's block");
 	});
 
-	it("reports a pane that disappeared only from Rex's exact not-found answer", async () => {
+	it("reports a block that disappeared only from Rex's exact not-found answer", async () => {
 		const f = useFakeRex();
 		const cwd = useParentScope();
 		recordRexChild(rexChild({ autoExit: false }));
@@ -317,12 +317,12 @@ describe("Rex child reattach", () => {
 		assert.ok(runningSubagents.has(running.id));
 		f.setState({ closedBlocks: [REX_CHILD] });
 		f.blockClosed(REX_CHILD);
-		await until(() => messages.length === 1, "the closed-pane report");
+		await until(() => messages.length === 1, "the closed-block report");
 		assert.match(messages[0].content, /closed/);
 		assert.deepEqual(readRexChildRecords(cwd, PARENT), []);
 	});
 
-	it("survives a reload mid-run: the old watcher leaves the pane, the new one delivers once", async () => {
+	it("survives a reload mid-run: the old watcher leaves the block, the new one delivers once", async () => {
 		const f = useFakeRex();
 		const cwd = useParentScope();
 		const before = fakePi();
@@ -333,7 +333,7 @@ describe("Rex child reattach", () => {
 
 		await shutdownWiredSubagents({ reason: "reload" });
 		await launched.completionPromise;
-		assert.ok(!f.calls().some((call) => call.includes("close")), "the reload must not close the child's pane");
+		assert.ok(!f.calls().some((call) => call.includes("close")), "the reload must not close the child's block");
 
 		const after = fakePi();
 		const [reattached] = reattachRexChildren(after.pi, { cwd, sessionId: PARENT }, wiredRuntime);

@@ -52,7 +52,7 @@ async function terminateInteractiveSubagent(running: RunningSubagent, runtime: S
 }
 
 /**
- * A recorded Rex pane child outlives a reload (the parent process stays) and,
+ * A recorded interactive child outlives a reload (the parent process stays) and,
  * with `parent-close-policy: continue`, a quit; a later parent reattaches it.
  */
 function shouldHandOffRexChild(agent: RunningSubagent, reason: string | undefined): boolean {
@@ -90,7 +90,7 @@ export async function shutdownSubagentsForParentExit(
 	for (const agent of runtime.runningSubagents.values()) {
 		if (agent.rexHandedOff) {
 			actions.push({ id: agent.id, policy: agent.parentClosePolicy, action: "continue" });
-			// Stop watching without closing the pane; the record stays for the next parent.
+			// Stop watching without closing the block; the record stays for the next parent.
 			agent.abortController?.abort();
 			continue;
 		}

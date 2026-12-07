@@ -30,7 +30,7 @@ type InteractiveGenerationOutcome = { kind: "restart" } | { kind: "result"; resu
 /**
  * Kill an interactive child by closing the block it runs in.
  *
- * A pane child has no pid here, so this is the only lever, and a close that
+ * An interactive child has no pid here, so this is the only lever, and a close that
  * fails silently would leave the runaway alive while the parent is told it was
  * killed. Retrying and recording the failure is the closest equivalent to the
  * background path's SIGTERM/SIGKILL escalation.
@@ -59,7 +59,7 @@ async function closeTimedOutBlock(
 			});
 		}
 	}
-	// Every attempt failed, so the pane may still be alive. The parent must not
+	// Every attempt failed, so the block may still be alive. The parent must not
 	// be handed a flat "was killed" for a child that might still be running, and
 	// the watcher must not keep polling a block that will not die.
 	running.timeoutKillFailed = true;
@@ -109,7 +109,7 @@ export function pickFinalUsageSource(
  * Record a timeout kill and return the fields the result carries, or nothing
  * when no budget was spent.
  *
- * Only a ping outranks the kill here. Closing the pane makes the child's Pi
+ * Only a ping outranks the kill here. Closing the block makes the child's Pi
  * process publish an ordinary `done` on its way out, so treating that as the
  * child's own verdict would erase every timeout the runtime just enforced.
  */
@@ -181,7 +181,7 @@ export async function watchSubagent(
 		}
 	} finally {
 		// A handed-off child keeps running for the next parent: its capsule,
-		// pane, and transcript are no longer this watcher's to clean up.
+		// block, and transcript are no longer this watcher's to clean up.
 		if (!running.rexHandedOff) {
 			disposeSubagentLaunchCapsule(running);
 			runtime.cleanupNoSessionSessionFile(running);
@@ -270,7 +270,7 @@ async function watchInteractiveGeneration(
 			childExit,
 		});
 		// The parent handed this child off while the exit was in flight; the
-		// next parent reads the same exit from Rex, so leave the pane alone.
+		// next parent reads the same exit from Rex, so leave the block alone.
 		if (running.rexHandedOff) return { kind: "result", result: buildInteractiveCancellationResult(running) };
 		const exitSignal = childExit.outputTokens === undefined ? consumeSubagentExitSignal(sessionFile) : undefined;
 		if (
@@ -310,7 +310,7 @@ async function watchInteractiveGeneration(
 				summary,
 				summarySource,
 				sessionFile: running.noSession ? undefined : sessionFile,
-				// A pane closed by the runtime still reports a clean exit; a killed
+				// A block closed by the runtime still reports a clean exit; a killed
 				// runaway must never be filed as a success.
 				exitCode: timeoutFields.timedOut ? childExit.exitCode || 1 : childExit.exitCode,
 				elapsed,

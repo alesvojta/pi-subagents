@@ -20,7 +20,7 @@ import { REX_PARENT, REX_SESSION } from "../support/rex.ts";
 const dirs: string[] = [];
 
 /** A block ID Rex would never return, so a real wait on it fails without calling Rex. */
-function paneBlock(blockId: string): OwnedBlock {
+function interactiveBlock(blockId: string): OwnedBlock {
 	return { sessionId: REX_SESSION, blockId, parentBlockId: REX_PARENT };
 }
 
@@ -49,8 +49,8 @@ function makeSession(): string {
 
 function makeRunning(sessionFile: string, overrides: Partial<RunningSubagent> = {}): RunningSubagent {
 	return {
-		id: "pane-child",
-		name: "pane-child",
+		id: "interactive-child",
+		name: "interactive-child",
 		task: "Sweep the repo",
 		mode: "interactive",
 		executionState: "running",
@@ -59,20 +59,20 @@ function makeRunning(sessionFile: string, overrides: Partial<RunningSubagent> = 
 		async: true,
 		startTime: Date.now(),
 		sessionFile,
-		block: paneBlock("pi-subagents-nonexistent-block"),
+		block: interactiveBlock("pi-subagents-nonexistent-block"),
 		...overrides,
 	};
 }
 
 /**
- * What the parent is told once a pane child's budget is spent.
+ * What the parent is told once an interactive child's budget is spent.
  *
  * Scope, stated plainly: a Rex block cannot be faked here, so every case
  * below drives the failed-poll path with an expiry already recorded. That is
  * the outcome-shaping half of the interactive timeout. The other half — the
- * poll tick that notices the expiry, closes the pane, and the try-branch that
- * shapes a result from a real ChildExit — is covered by the live pane repro,
- * not by this file. Do not read a green run here as proof the pane dies.
+ * poll tick that notices the expiry, closes the block, and the try-branch that
+ * shapes a result from a real ChildExit — is covered by the live interactive repro,
+ * not by this file. Do not read a green run here as proof the block dies.
  */
 describe("interactive watcher timeout outcome", () => {
 	afterEach(() => {
@@ -100,7 +100,7 @@ describe("interactive watcher timeout outcome", () => {
 
 		assert.equal(result.timedOut, "timeout");
 		assert.equal(result.timedOutAfter, 1);
-		assert.ok(closed > 0, "the pane must be closed");
+		assert.ok(closed > 0, "the block must be closed");
 		assert.doesNotMatch(result.summary, /Invalid Rex child ownership/);
 		assert.match(result.summary, /Halfway through the sweep\./);
 		assert.deepEqual(readSubagentTimeoutSidecar(sessionFile), {
@@ -133,7 +133,7 @@ describe("interactive watcher timeout outcome", () => {
 		});
 	});
 
-	it("reports the kill even though the closing pane publishes a done sidecar", async () => {
+	it("reports the kill even though the closing block publishes a done sidecar", async () => {
 		const sessionFile = makeSession();
 		// Closing the block makes the child's Pi process shut down and record an
 		// ordinary completion. That must not erase the timeout.
@@ -158,9 +158,9 @@ describe("interactive watcher timeout outcome", () => {
 		});
 	});
 
-	it("lets a pane child that asked for help keep its ping", async () => {
+	it("lets an interactive child that asked for help keep its ping", async () => {
 		const sessionFile = makeSession();
-		writeSubagentExitSidecar(sessionFile, { type: "ping", name: "pane-child", message: "stuck" });
+		writeSubagentExitSidecar(sessionFile, { type: "ping", name: "interactive-child", message: "stuck" });
 		const running = makeRunning(sessionFile, {
 			timeoutBudget: { timeoutSeconds: 1 },
 			timeoutExpiry: { kind: "timeout", seconds: 1 },
@@ -192,7 +192,7 @@ describe("interactive watcher timeout outcome", () => {
 		assert.equal(readSubagentTimeoutSidecar(sessionFile), null);
 	});
 
-	it("closes a blocked pane at the warning threshold and continues the same session for wrap-up", async () => {
+	it("closes the block of a blocked child at the warning threshold and continues the same session for wrap-up", async () => {
 		const sessionFile = makeSession();
 		const running = makeRunning(sessionFile, {
 			startTime: Date.now(),
@@ -214,14 +214,14 @@ describe("interactive watcher timeout outcome", () => {
 				},
 				async restartForTimeoutWrapUp(current: RunningSubagent) {
 					restarts += 1;
-					current.block = paneBlock("wrap-up-block");
+					current.block = interactiveBlock("wrap-up-block");
 					const entries = [
 						{
 							type: "message",
 							id: "wrap-up-final",
 							message: {
 								role: "assistant",
-								content: [{ type: "text", text: "Pane wrap-up report." }],
+								content: [{ type: "text", text: "Interactive wrap-up report." }],
 							},
 						},
 					];
@@ -253,11 +253,11 @@ describe("interactive watcher timeout outcome", () => {
 		assert.equal(restarts, 1);
 		assert.deepEqual(result.timeoutWrapUp, { kind: "timeout", seconds: 2, threshold: 50 });
 		assert.equal(result.timedOut, undefined);
-		assert.match(result.summary, /Pane wrap-up report/);
-		assert.ok(result.elapsed < 2, "the pane continuation must keep the original deadline");
+		assert.match(result.summary, /Interactive wrap-up report/);
+		assert.ok(result.elapsed < 2, "the interactive continuation must keep the original deadline");
 	});
 
-	it("honors a short pane soft deadline before the hard timeout", async () => {
+	it("honors a short soft deadline of an interactive child before the hard timeout", async () => {
 		const sessionFile = makeSession();
 		const running = makeRunning(sessionFile, {
 			startTime: Date.now(),
@@ -278,13 +278,13 @@ describe("interactive watcher timeout outcome", () => {
 						releaseFirstPoll?.();
 					},
 					async restartForTimeoutWrapUp(current: RunningSubagent) {
-						current.block = paneBlock("short-wrap-up-block");
+						current.block = interactiveBlock("short-wrap-up-block");
 						appendFileSync(
 							sessionFile,
 							`${JSON.stringify({
 								type: "message",
-								id: "short-pane-report",
-								message: { role: "assistant", content: [{ type: "text", text: "Short pane report." }] },
+								id: "short-interactive-report",
+								message: { role: "assistant", content: [{ type: "text", text: "Short interactive report." }] },
 							})}\n`,
 						);
 					},
@@ -311,13 +311,13 @@ describe("interactive watcher timeout outcome", () => {
 		assert.deepEqual(result.timeoutWrapUp, { kind: "timeout", seconds: 1, threshold: 50 });
 	});
 
-	it("does not let an old close retry target the replacement pane", async () => {
+	it("does not let an old close retry target the replacement block", async () => {
 		const sessionFile = makeSession();
 		const running = makeRunning(sessionFile, {
 			startTime: Date.now(),
 			timeoutBudget: { timeoutSeconds: 2 },
 			timeoutWarnThreshold: 50,
-			block: paneBlock("original-block"),
+			block: interactiveBlock("original-block"),
 		});
 		let generation = 0;
 		let originalCloseCalls = 0;
@@ -344,7 +344,7 @@ describe("interactive watcher timeout outcome", () => {
 						}
 					},
 					async restartForTimeoutWrapUp(current: RunningSubagent) {
-						current.block = paneBlock("replacement-block");
+						current.block = interactiveBlock("replacement-block");
 						appendFileSync(
 							sessionFile,
 							`${JSON.stringify({
@@ -377,7 +377,7 @@ describe("interactive watcher timeout outcome", () => {
 		);
 
 		assert.equal(result.timedOut, undefined);
-		assert.equal(replacementClosedEarly, false, "an old retry must stay bound to the original pane");
+		assert.equal(replacementClosedEarly, false, "an old retry must stay bound to the original block");
 	});
 
 	it("cancels an interactive replacement created after manual stop during restart", async () => {
@@ -387,7 +387,7 @@ describe("interactive watcher timeout outcome", () => {
 			startTime: Date.now(),
 			timeoutBudget: { timeoutSeconds: 4 },
 			timeoutWarnThreshold: 25,
-			block: paneBlock("original-block"),
+			block: interactiveBlock("original-block"),
 			abortController: controller,
 		});
 		let generation = 0;
@@ -414,12 +414,12 @@ describe("interactive watcher timeout outcome", () => {
 				async restartForTimeoutWrapUp(current: RunningSubagent) {
 					restartEntered();
 					await sleep(100);
-					current.block = paneBlock("replacement-block");
+					current.block = interactiveBlock("replacement-block");
 					appendFileSync(
 						sessionFile,
 						`${JSON.stringify({
 							type: "message",
-							id: "cancelled-pane-report",
+							id: "cancelled-interactive-report",
 							message: { role: "assistant", content: [{ type: "text", text: "Must not complete." }] },
 						})}\n`,
 					);
@@ -448,6 +448,6 @@ describe("interactive watcher timeout outcome", () => {
 		const result = await settleWithin(resultPromise, 3000, "interactive manual stop during restart");
 
 		assert.equal(result.error, "cancelled");
-		assert.equal(replacementClosed, true, "a pane created after abort must be closed");
+		assert.equal(replacementClosed, true, "a block created after abort must be closed");
 	});
 });

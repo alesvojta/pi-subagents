@@ -4,7 +4,7 @@ import type { PersistedSubagentLaunchMetadata } from "../session/session-files.t
 
 // A resume prefers the agent's own env value, then the current parent default,
 // then the policy persisted at launch. The parent reads placement before the
-// child pane exists, so these are parent-side exceptions to the child env contract.
+// child block exists, so these are parent-side exceptions to the child env contract.
 
 export function resolveResumeRexPlacementPolicy(
 	launchMetadata: PersistedSubagentLaunchMetadata | undefined,

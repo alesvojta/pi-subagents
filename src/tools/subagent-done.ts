@@ -140,7 +140,7 @@ export default function (pi: ExtensionAPI) {
 			requestShutdown,
 			writeExitSignal,
 			getOutputTokens: () => outputTokens,
-			// Only interactive panes have a status bar worth updating; background
+			// Only interactive children have a status bar worth updating; background
 			// `pi -p` children have no operator watching and no TUI footer.
 			showRecoveryCountdown: (ctx, message) => {
 				if (isInteractive) ctx.ui.setStatus(recoveryStatusKey, message);
@@ -274,7 +274,7 @@ export default function (pi: ExtensionAPI) {
 	});
 
 	// Every subagent child reports Pi shutdown through the session sidecar. This is
-	// the primary lifecycle signal; the Rex block's exit status is only a pane-death fallback.
+	// the primary lifecycle signal; the Rex block's exit status is only a fallback for a block that died.
 	// If the run ended on an unrecovered provider error, report that instead of a
 	// phony "done" so the parent learns it was a failure, not a clean completion.
 	pi.on("session_shutdown", () => {
@@ -454,7 +454,7 @@ export default function (pi: ExtensionAPI) {
 			// a retryable error fires an agent_end, then Pi retries and may fire a
 			// second agent_end that succeeds. Arm a recovery window instead of killing
 			// immediately; any later successful assistant turn cancels it. The parent
-			// only receives a failure once the window actually fires (interactive panes)
+			// only receives a failure once the window actually fires (interactive children)
 			// or the process exits still unrecovered (background `pi -p` children).
 			const errorInfo = findLatestAssistantError(messages);
 			if (errorInfo) {

@@ -372,7 +372,7 @@ describe("subagent launch result delivery", () => {
 				return running;
 			},
 			launchSubagent: async () => {
-				throw new Error("headless parents never open a pane");
+				throw new Error("headless parents never open a block");
 			},
 			watchBackgroundSubagent: async () =>
 				({

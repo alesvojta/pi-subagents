@@ -25,7 +25,7 @@ function writeJob(command: string): string {
 }
 
 describe("background job runner", () => {
-	it("records a completed command with its output, log, and pane header and summary", async () => {
+	it("records a completed command with its output, log, and block header and summary", async () => {
 		const dir = writeJob("echo out-line; echo err-line >&2; pwd");
 		const runner = startRunner(dir);
 		assert.equal(await runner.exited, 0);
@@ -59,7 +59,7 @@ describe("background job runner", () => {
 		assert.match(readFileSync(jobPaths(dir).log, "utf8"), /^line-1\n/);
 	});
 
-	it("reports working then done, error, or idle as Rex program status, only to the pane", async () => {
+	it("reports working then done, error, or idle as Rex program status, only to the block", async () => {
 		const ok = writeJob("echo fine");
 		const okRunner = startRunner(ok, IN_REX);
 		await okRunner.exited;
@@ -108,7 +108,7 @@ describe("background job runner", () => {
 		for (let i = 0; i < 200 && !existsSync(pidFile); i++) await new Promise((resolve) => setTimeout(resolve, 10));
 		const grandchild = Number(readFileSync(pidFile, "utf8"));
 		assert.ok(isAlive(grandchild));
-		// Closing a Rex pane hangs up its process.
+		// Closing a Rex block hangs up its process.
 		runner.child.kill("SIGHUP");
 		await runner.exited;
 		const result = readJobResult(dir);

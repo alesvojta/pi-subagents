@@ -65,10 +65,10 @@ function envNameMatches(name, pattern) {
 	return true;
 }
 
-function pickPaneIdentity(paneEnv, patterns) {
+function pickBlockIdentity(blockEnv, patterns) {
 	const picked = {};
 	if (!Array.isArray(patterns)) return picked;
-	for (const [key, value] of Object.entries(paneEnv)) {
+	for (const [key, value] of Object.entries(blockEnv)) {
 		if (typeof value !== "string" || value === "") continue;
 		if (patterns.some((pattern) => typeof pattern === "string" && envNameMatches(key, pattern))) {
 			picked[key] = value;
@@ -86,8 +86,8 @@ function mergeEnv(parts) {
 	return env;
 }
 
-const env = mergeEnv([capsule.parentEnv, pickPaneIdentity(process.env, capsule.paneIdentityKeys), capsule.overrides]);
-// The terminal's program resume token (OSC 7577) belongs to this pane's first process. A child that
+const env = mergeEnv([capsule.parentEnv, pickBlockIdentity(process.env, capsule.blockIdentityKeys), capsule.overrides]);
+// The terminal's program resume token (OSC 7577) belongs to this block's first process. A child that
 // got it would register itself for the terminal to restart, so no source, frontmatter env included,
 // may hand it on.
 delete env.OSC7577_TOKEN;
@@ -98,7 +98,7 @@ if (!capsule.parentBlock) {
 const block = process.env.REX_BLOCK;
 const uuid = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const validBlock = new RegExp(`^block:${uuid}$`, "i").test(block ?? "") && block !== capsule.parentBlock.blockId;
-// Rex terminals set only REX_BLOCK; the pane's session is looked up from the block itself.
+// Rex terminals set only REX_BLOCK; the block's session is looked up from the block itself.
 let session;
 if (validBlock) {
 	try {
@@ -112,7 +112,7 @@ if (!validBlock || session !== capsule.parentBlock.sessionId ||
 	process.stderr.write("run-child: invalid Rex child identity; refusing inherited parent target\n");
 	process.exit(2);
 }
-// The capsule must not replay the parent's pane IDs, even through frontmatter overrides.
+// The capsule must not replay the parent's block IDs, even through frontmatter overrides.
 for (const key of Object.keys(env)) {
 	if (/^(HERDR|CMUX|TMUX|WEZTERM|ZELLIJ|REX)/.test(key)) delete env[key];
 }
@@ -120,11 +120,11 @@ for (const [key, value] of Object.entries(process.env)) {
 	if (key.startsWith("REX") && typeof value === "string") env[key] = value;
 }
 // Rex gives every terminal its own SSH agent socket, named after the block. The parent's socket
-// stops working once the parent pane closes, so the child uses its own pane's. A socket that is
-// not the parent pane's (the user's own agent, or a frontmatter value) is left alone.
+// stops working once the parent block closes, so the child uses its own block's. A socket that is
+// not the parent block's (the user's own agent, or a frontmatter value) is left alone.
 const parentSock = capsule.parentEnv?.SSH_AUTH_SOCK;
-const parentPaneSock = `t-${capsule.parentBlock.blockId.slice(-12).toLowerCase()}`;
-if (typeof parentSock === "string" && parentSock.split("/").pop() === parentPaneSock &&
+const parentBlockSock = `t-${capsule.parentBlock.blockId.slice(-12).toLowerCase()}`;
+if (typeof parentSock === "string" && parentSock.split("/").pop() === parentBlockSock &&
 	capsule.overrides?.SSH_AUTH_SOCK === undefined) {
 	if (process.env.SSH_AUTH_SOCK) env.SSH_AUTH_SOCK = process.env.SSH_AUTH_SOCK;
 	else delete env.SSH_AUTH_SOCK;
@@ -134,13 +134,13 @@ env.PI_SUBAGENT_BLOCK = block;
 
 // Pi reports its own Rex program status (OSC 7501) while it runs, but a crash or
 // a timeout kill ends it before it can report the failure. This launcher is the
-// pane's own process, so it reports that ending in the same root record.
+// block's own process, so it reports that ending in the same root record.
 function reportRexError(message) {
 	const msg = Buffer.from(message, "utf8").toString("base64");
 	try {
 		writeSync(1, `\x1b]7501;state=error:app=pi:msg=${msg}\x1b\\`);
 	} catch {
-		// The pane is already gone; there is nothing left to show the status in.
+		// The block is already gone; there is nothing left to show the status in.
 	}
 }
 const childName = env.PI_SUBAGENT_NAME || "subagent";

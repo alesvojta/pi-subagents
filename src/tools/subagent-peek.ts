@@ -64,7 +64,7 @@ function backgroundText(running: RunningSubagent): string {
 	return lines.join("\n");
 }
 
-function isPaneGone(error: unknown, blockId: string): boolean {
+function isBlockGone(error: unknown, blockId: string): boolean {
 	const stderr = String((error as { stderr?: unknown })?.stderr ?? "");
 	return stderr.includes(`"${blockId}" not found`);
 }
@@ -87,7 +87,7 @@ export async function peekSubagent(ref: string, lines?: number, readScreen: Scre
 		screen = await readScreen(block, Math.min(PEEK_MAX_LINES * 2, count * 2));
 	} catch (error) {
 		if (!runningSubagents.has(running.id)) return finishedText(running.name, running.id);
-		if (isPaneGone(error, block.blockId)) return `The Rex block of the ${label(running)} is gone.`;
+		if (isBlockGone(error, block.blockId)) return `The Rex block of the ${label(running)} is gone.`;
 		throw new Error(`Could not read the screen of the ${label(running)}: ${error instanceof Error ? error.message : String(error)}`);
 	}
 	const text = cleanPeekScreen(screen, count);

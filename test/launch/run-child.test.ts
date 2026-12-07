@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { assert, createTestDir, describe, it, readFileSync, rmSync } from "../support/index.ts";
-import { PANE_IDENTITY_ENV_PATTERNS } from "../../src/launch/child-env.ts";
+import { BLOCK_IDENTITY_ENV_PATTERNS } from "../../src/launch/child-env.ts";
 import { writeEnvCapsule } from "../../src/launch/env-capsule.ts";
 
 const LAUNCHER_PATH = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "src", "launch", "run-child.mjs");
@@ -39,14 +39,14 @@ function envDumpCommand(outFile: string): { command: string; args: string[] } {
 }
 
 describe("run-child launcher", () => {
-	it("merges parent snapshot, pane identity, and overrides in precedence order", () => {
+	it("merges parent snapshot, block identity, and overrides in precedence order", () => {
 		const outFile = join(createTestDir(), "env.json");
 		const { result, capsulePath, root } = runLauncher(
 			{
 				...envDumpCommand(outFile),
 				parentEnv: { PARENT_VAR: "parent", OPENCODE_API_KEY: "sk-parent" },
 				overrides: { PARENT_VAR: "overridden", PI_SUBAGENT_NAME: "child" },
-				paneIdentityKeys: [...PANE_IDENTITY_ENV_PATTERNS],
+				blockIdentityKeys: [...BLOCK_IDENTITY_ENV_PATTERNS],
 				parentBlock: PARENT_BLOCK,
 			},
 			{
@@ -62,9 +62,9 @@ describe("run-child launcher", () => {
 		const childEnv = JSON.parse(readFileSync(outFile, "utf8"));
 		assert.equal(childEnv.PARENT_VAR, "overridden", "overrides must beat the parent snapshot");
 		assert.equal(childEnv.OPENCODE_API_KEY, "sk-parent", "ambient parent env must reach the child");
-		assert.equal(childEnv.REX_SERVER, "unix:///tmp/rex.sock", "pane identity must come from the pane shell env");
+		assert.equal(childEnv.REX_SERVER, "unix:///tmp/rex.sock", "block identity must come from the child block's env");
 		assert.equal(childEnv.TERM, "screen-256color");
-		assert.equal(childEnv.DAEMON_VAR, undefined, "non-identity pane env must not leak into the child");
+		assert.equal(childEnv.DAEMON_VAR, undefined, "non-identity block env must not leak into the child");
 		assert.equal(childEnv.PI_SUBAGENT_NAME, "child");
 		assert.equal(existsSync(capsulePath), false, "capsule must be unlinked after read");
 		rmSync(root, { recursive: true, force: true });
@@ -72,7 +72,7 @@ describe("run-child launcher", () => {
 
 	it("propagates the child exit code", () => {
 		const { result, root } = runLauncher(
-			{ command: process.execPath, args: ["-e", "process.exit(42)"], parentEnv: {}, overrides: {}, paneIdentityKeys: [],
+			{ command: process.execPath, args: ["-e", "process.exit(42)"], parentEnv: {}, overrides: {}, blockIdentityKeys: [],
 				parentBlock: PARENT_BLOCK },
 			BLOCK_ENV,
 		);
@@ -102,7 +102,7 @@ describe("run-child launcher", () => {
 
 	it("mirrors child termination by signal", () => {
 		const { result, root } = runLauncher(
-			{ command: process.execPath, args: ["-e", "process.kill(process.pid, 'SIGTERM')"], parentEnv: {}, overrides: {}, paneIdentityKeys: [],
+			{ command: process.execPath, args: ["-e", "process.kill(process.pid, 'SIGTERM')"], parentEnv: {}, overrides: {}, blockIdentityKeys: [],
 				parentBlock: PARENT_BLOCK },
 			BLOCK_ENV,
 		);
@@ -122,7 +122,7 @@ describe("run-child launcher", () => {
 					args,
 					parentEnv: {},
 					overrides: { PI_SUBAGENT_NAME: "scout" },
-					paneIdentityKeys: [],
+					blockIdentityKeys: [],
 					parentBlock: PARENT_BLOCK,
 				},
 				BLOCK_ENV,
@@ -156,7 +156,7 @@ describe("run-child launcher", () => {
 				args: ["-e", "process.on('SIGTERM', () => process.exit(0)); console.log('ready'); setInterval(() => {}, 1000)"],
 				parentEnv: {},
 				overrides: { PI_SUBAGENT_NAME: "scout" },
-				paneIdentityKeys: [],
+				blockIdentityKeys: [],
 				parentBlock: PARENT_BLOCK,
 			}, root);
 			const launcher = spawn(process.execPath, [LAUNCHER_PATH, capsulePath], {
@@ -183,7 +183,7 @@ describe("run-child launcher", () => {
 			rmSync(root, { recursive: true, force: true });
 		});
 
-		// Rex gives the pane's first process (this launcher) an OSC 7577 token. A child Pi that got it
+		// Rex gives the block's first process (this launcher) an OSC 7577 token. A child Pi that got it
 		// would register itself for Rex to resume after a server restart, which the parent's own
 		// reattach of recorded children does not expect.
 		it("keeps every program resume token from the child", () => {
@@ -193,14 +193,14 @@ describe("run-child launcher", () => {
 					...envDumpCommand(outFile),
 					parentEnv: { OSC7577_TOKEN: "parent-token" },
 					overrides: { PI_SUBAGENT_NAME: "scout", OSC7577_TOKEN: "frontmatter-token" },
-					paneIdentityKeys: [...PANE_IDENTITY_ENV_PATTERNS],
+					blockIdentityKeys: [...BLOCK_IDENTITY_ENV_PATTERNS],
 					parentBlock: PARENT_BLOCK,
 				},
-				{ ...BLOCK_ENV, OSC7577_TOKEN: "pane-token" },
+				{ ...BLOCK_ENV, OSC7577_TOKEN: "block-token" },
 			);
 			assert.equal(result.status, 0, result.stderr);
 			const childEnv = JSON.parse(readFileSync(outFile, "utf8"));
-			assert.equal(childEnv.REX_BLOCK, REX_CHILD, "the child must still get its pane identity");
+			assert.equal(childEnv.REX_BLOCK, REX_CHILD, "the child must still get its block identity");
 			assert.equal(childEnv.OSC7577_TOKEN, undefined);
 			rmSync(root, { recursive: true, force: true });
 		});
@@ -211,27 +211,27 @@ describe("run-child launcher", () => {
 			const PARENT_SOCK = `${AGENT_DIR}/t-${REX_PARENT.slice(-12)}`;
 			const CHILD_SOCK = `${AGENT_DIR}/t-${REX_CHILD.slice(-12)}`;
 
-			function childSock(parentEnv: Record<string, string>, overrides: Record<string, string>, paneEnv: Record<string, string>) {
+			function childSock(parentEnv: Record<string, string>, overrides: Record<string, string>, childBlockEnv: Record<string, string>) {
 				const outFile = join(createTestDir(), "env.json");
 				const { result, root } = runLauncher(
 					{ ...envDumpCommand(outFile), parentEnv, overrides: { PI_SUBAGENT_NAME: "scout", ...overrides },
-						paneIdentityKeys: [...PANE_IDENTITY_ENV_PATTERNS], parentBlock: PARENT_BLOCK },
-					{ ...BLOCK_ENV, ...paneEnv },
+						blockIdentityKeys: [...BLOCK_IDENTITY_ENV_PATTERNS], parentBlock: PARENT_BLOCK },
+					{ ...BLOCK_ENV, ...childBlockEnv },
 				);
 				assert.equal(result.status, 0, result.stderr);
 				rmSync(root, { recursive: true, force: true });
 				return JSON.parse(readFileSync(outFile, "utf8")).SSH_AUTH_SOCK;
 			}
 
-			it("uses the child pane's own socket instead of the parent pane's", () => {
+			it("uses the child block's own socket instead of the parent block's", () => {
 				assert.equal(childSock({ SSH_AUTH_SOCK: PARENT_SOCK }, {}, { SSH_AUTH_SOCK: CHILD_SOCK }), CHILD_SOCK);
 			});
 
-			it("drops the parent pane's socket when the child pane has none", () => {
+			it("drops the parent block's socket when the child block has none", () => {
 				assert.equal(childSock({ SSH_AUTH_SOCK: PARENT_SOCK }, {}, {}), undefined);
 			});
 
-			it("keeps a socket that is not the parent pane's", () => {
+			it("keeps a socket that is not the parent block's", () => {
 				const own = "/Users/me/.1password/agent.sock";
 				assert.equal(childSock({ SSH_AUTH_SOCK: own }, {}, { SSH_AUTH_SOCK: CHILD_SOCK }), own);
 			});
@@ -248,7 +248,7 @@ describe("run-child launcher", () => {
 			const startedFile = join(createTestDir(), "started");
 			writeFileSync(capsulePath, JSON.stringify({ command: process.execPath,
 				args: ["-e", "require('node:fs').writeFileSync(process.argv[1], 'started'); process.exit(3)", startedFile],
-				parentEnv: {}, overrides: { PI_SUBAGENT_NAME: "scout" }, paneIdentityKeys: [] }), { mode: 0o600 });
+				parentEnv: {}, overrides: { PI_SUBAGENT_NAME: "scout" }, blockIdentityKeys: [] }), { mode: 0o600 });
 			const result = spawnSync(process.execPath, [LAUNCHER_PATH, capsulePath], { env: BLOCK_ENV, encoding: "utf8", timeout: 30_000 });
 			assert.equal(result.status, 2);
 			assert.match(result.stderr, /has no parent block/);
@@ -283,7 +283,7 @@ describe("run-child launcher", () => {
 				...envDumpCommand(outFile),
 				parentEnv: { "BAD=KEY": "v", FINE_KEY: "ok" },
 				overrides: {},
-				paneIdentityKeys: [],
+				blockIdentityKeys: [],
 				parentBlock: PARENT_BLOCK,
 			},
 			BLOCK_ENV,

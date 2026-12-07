@@ -11,7 +11,7 @@ import type { RunningSubagent } from "../types.ts";
  * the result first removes the record, and `unlink` succeeds for exactly one
  * of them, so a result is delivered once across reloads and processes. A
  * reloaded or restarted parent reads only its own session's records, which
- * keeps it from ever adopting a pane another session launched.
+ * keeps it from ever adopting a block another session launched.
  *
  * Version 2 records the child's block in one `block` field. Version 1 records
  * (two separate fields for the block) are skipped, not read: see
@@ -86,7 +86,7 @@ function snapshot(running: RunningSubagent): RecordedChild {
 }
 
 /**
- * Record a Rex pane child the first time it is watched. Recording is
+ * Record an interactive child the first time it is watched. Recording is
  * best-effort: a child without a record is still watched and delivered by
  * this parent, it just cannot be reattached after a reload.
  */
@@ -104,7 +104,7 @@ export function recordRexChild(running: RunningSubagent): void {
 	}
 }
 
-/** Rewrite the record after the child moved to a new pane (timeout wrap-up restart). */
+/** Rewrite the record after the child moved to a new block (timeout wrap-up restart). */
 export function refreshRexChildRecord(running: RunningSubagent): void {
 	const path = running.rexRecordFile;
 	if (!path) return;

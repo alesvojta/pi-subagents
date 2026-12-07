@@ -73,7 +73,7 @@ function startJob(
 ): LaunchedJob {
 	const job = launchRexJob({ command, cwd: resolve(ctx.cwd, cwd ?? "."), jobsDir: sessionJobsDir(ctx), name, origin });
 	void watchRexJob(job, (launched, result) => deliverJobResult(pi, launched, result)).catch(() => {
-		// Watching is best-effort past launch; the pane and its log remain for the user.
+		// Watching is best-effort past launch; the block and its log remain for the user.
 	});
 	return job;
 }

@@ -20,8 +20,8 @@ import {
 
 /**
  * Launches shell jobs into the parent's own `Jobs` Rex window and delivers
- * each result exactly once. The runner in the pane owns the process; the
- * parent only watches the pane through the shared Rex event stream.
+ * each result exactly once. The runner in the block owns the process; the
+ * parent only watches the block through the shared Rex event stream.
  */
 
 export interface LaunchedJob {
@@ -105,8 +105,8 @@ function isBlockNotFound(error: unknown, blockId: string): boolean {
 	return text.includes(`block target "${blockId}" not found`);
 }
 
-/** Resolves when the pane's process exited or the pane is gone; Rex outages only delay it. */
-async function waitForPane(job: LaunchedJob, signal: AbortSignal): Promise<"exited" | "gone"> {
+/** Resolves when the block's process exited or the block is gone; Rex outages only delay it. */
+async function waitForBlock(job: LaunchedJob, signal: AbortSignal): Promise<"exited" | "gone"> {
 	while (true) {
 		try {
 			await waitForBlockExit(job.target, signal);
@@ -129,7 +129,7 @@ async function readResultEventually(dir: string, ms: number): Promise<JobResult 
 }
 
 /** A job whose runner never wrote a result was interrupted. */
-function interruptedResult(job: LaunchedJob, pane: "exited" | "gone"): JobResult {
+function interruptedResult(job: LaunchedJob, ending: "exited" | "gone"): JobResult {
 	return {
 		version: 1,
 		id: job.spec.id,
@@ -139,7 +139,7 @@ function interruptedResult(job: LaunchedJob, pane: "exited" | "gone"): JobResult
 		durationMs: Date.now() - Date.parse(job.spec.createdAt),
 		tail: readLogTail(job.dir),
 		error:
-			pane === "gone"
+			ending === "gone"
 				? "The job block closed before the job reported a result."
 				: "The job runner ended without reporting a result.",
 		finishedAt: new Date().toISOString(),
@@ -147,25 +147,25 @@ function interruptedResult(job: LaunchedJob, pane: "exited" | "gone"): JobResult
 }
 
 /**
- * Watch JOB until it ends, deliver its result once, then close its pane.
+ * Watch JOB until it ends, deliver its result once, then close its block.
  * Returns the delivered result, or null when aborted or already delivered.
  */
 export async function watchRexJob(
 	job: LaunchedJob,
 	deliver: (job: LaunchedJob, result: JobResult) => void,
 ): Promise<JobResult | null> {
-	// A delivered job is finished business; never touch its (closed) pane again.
+	// A delivered job is finished business; never touch its (closed) block again.
 	if (existsSync(jobPaths(job.dir).delivered)) return null;
 	const controller = new AbortController();
 	liveJobs.set(job.spec.id, { job, controller });
 	try {
-		const pane = await waitForPane(job, controller.signal);
-		const result = (await readResultEventually(job.dir, RESULT_WAIT_MS)) ?? interruptedResult(job, pane);
+		const ending = await waitForBlock(job, controller.signal);
+		const result = (await readResultEventually(job.dir, RESULT_WAIT_MS)) ?? interruptedResult(job, ending);
 		// A watcher stopped by shutdown or reload leaves delivery to the next parent.
 		if (controller.signal.aborted) return null;
 		if (!claimJobDelivery(job.dir)) return null;
 		deliver(job, result);
-		if (pane === "exited") {
+		if (ending === "exited") {
 			try {
 				closeBlock(job.target);
 			} catch {
@@ -182,7 +182,7 @@ export async function watchRexJob(
 }
 
 /**
- * Stop watching every job; their panes keep running and keep their logs.
+ * Stop watching every job; their blocks keep running and keep their logs.
  * The jobs count as unwatched at once, so a reloaded parent can reattach them.
  */
 export function stopRexJobWatchers(): void {

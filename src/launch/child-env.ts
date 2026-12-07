@@ -2,18 +2,18 @@
  * Child environment policy shared by background and interactive launches.
  *
  * Layers, in precedence order (later wins):
- *   1. pane identity   — Rex/terminal context of the pane the child runs in
+ *   1. block identity   — Rex/terminal context of the block the child runs in
  *   2. parent snapshot — the launching pi process env, minus denied names
  *   3. overrides       — frontmatter `env:` plus PI_* control variables
  *
  * `deny-env` (agent frontmatter) and PI_SUBAGENT_ENV_DENY (parent env) filter
- * layer 2 only. They never strip pane identity or overrides, so they cannot
+ * layer 2 only. They never strip block identity or overrides, so they cannot
  * break the launch contract itself. Patterns are exact names or `*` wildcards;
  * patterns that match nothing are silently ignored.
  */
 
-/** Rex/terminal context that belongs to the pane the child runs in, not the parent's pane. */
-export const PANE_IDENTITY_ENV_PATTERNS = ["COLORTERM", "REX*", "TERM"] as const;
+/** Rex/terminal context that belongs to the block the child runs in, not the parent's block. */
+export const BLOCK_IDENTITY_ENV_PATTERNS = ["COLORTERM", "REX*", "TERM"] as const;
 
 /** Shell-relative bookkeeping that is meaningless outside the shell that set it. */
 const VOLATILE_SHELL_ENV_KEYS = ["OLDPWD", "PWD", "SHLVL", "_"] as const;
@@ -81,15 +81,15 @@ export function stripVolatileShellEnv<T extends Record<string, string>>(env: T):
 }
 
 /**
- * Extract pane identity from the pane shell's env. Only Rex/terminal context is
- * taken; everything else (including secrets) is ignored so the pane's daemon
+ * Extract block identity from the child block's env. Only Rex/terminal context is
+ * taken; everything else (including secrets) is ignored so the child block's
  * env can never override the parent snapshot.
  */
-export function pickPaneIdentityEnv(paneEnv: Record<string, string | undefined>): Record<string, string> {
+export function pickBlockIdentityEnv(blockEnv: Record<string, string | undefined>): Record<string, string> {
 	const picked: Record<string, string> = {};
-	for (const [key, value] of Object.entries(paneEnv)) {
+	for (const [key, value] of Object.entries(blockEnv)) {
 		if (!value) continue;
-		if (!PANE_IDENTITY_ENV_PATTERNS.some((pattern) => envNameMatchesPattern(key, pattern))) continue;
+		if (!BLOCK_IDENTITY_ENV_PATTERNS.some((pattern) => envNameMatchesPattern(key, pattern))) continue;
 		picked[key] = value;
 	}
 	return picked;

@@ -22,7 +22,7 @@ export interface RexReattachRuntime {
  *
  * The usual watcher does the rest: the shared Rex event stream probes
  * `last_exit` on connect, so a child that finished while no parent watched
- * resolves at once, and a pane that is gone resolves only on Rex's exact
+ * resolves at once, and a block that is gone resolves only on Rex's exact
  * "not found" answer. Delivery stays exactly-once through the record claim.
  */
 export function reattachRexChildren(

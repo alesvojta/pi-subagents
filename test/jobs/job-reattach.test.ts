@@ -62,7 +62,7 @@ describe("Rex job reattach", () => {
 		f.childExited(job.blockId, 0);
 		await until(() => after.deliveries.length === 1, "the reattached delivery");
 		assert.equal(before.deliveries.length, 0);
-		await until(() => closes(f, job.blockId) === 1, "the pane close");
+		await until(() => closes(f, job.blockId) === 1, "the block close");
 		assert.deepEqual(reattachRexJobs(jobsDir(), after.deliver), [], "a delivered job is never reattached");
 	});
 
@@ -75,7 +75,7 @@ describe("Rex job reattach", () => {
 		reattachRexJobs(jobsDir(), deliver);
 		await until(() => deliveries.length === 1, "the delivery");
 		assert.equal(deliveries[0].exitCode, 3);
-		await until(() => closes(f, job.blockId) === 1, "the pane close");
+		await until(() => closes(f, job.blockId) === 1, "the block close");
 	});
 
 	it("never adopts another session's jobs or a record that does not match its directory", async () => {
@@ -138,8 +138,8 @@ describe("Rex job reattach", () => {
 		assert.equal(byId.get(exited.spec.id)?.status, "interrupted");
 		assert.match(byId.get(exited.spec.id)?.error ?? "", /runner ended without reporting a result/);
 		assert.match(byId.get(closed.spec.id)?.error ?? "", /block closed before the job reported a result/);
-		await until(() => closes(f, exited.blockId) === 1, "the exited pane close");
-		assert.equal(closes(f, closed.blockId), 0, "a gone pane is not closed again");
+		await until(() => closes(f, exited.blockId) === 1, "the exited block close");
+		assert.equal(closes(f, closed.blockId), 0, "a gone block is not closed again");
 	});
 
 	it("delivers once when a stop or a second parent races the reattached watcher", async () => {
@@ -150,10 +150,10 @@ describe("Rex job reattach", () => {
 		// A second parent process of the same session watches the same job.
 		const rival = watchRexJob({ ...job }, deliver);
 		await until(() => f.eventPids().length >= 1, "the event stream");
-		// A pid that is not this job's runner makes stop close only the job's pane.
+		// A pid that is not this job's runner makes stop close only the job's block.
 		writeJsonAtomic(jobPaths(job.dir).runner, { pid: process.pid, pgid: null, startedAt: new Date().toISOString() });
 		const stopping = stopJob(job.dir, deliver);
-		await until(() => closes(f, job.blockId) === 1, "the stop closing the pane");
+		await until(() => closes(f, job.blockId) === 1, "the stop closing the block");
 		writeResult(job, { status: "interrupted", exitCode: 143, signal: "SIGHUP" });
 		f.blockClosed(job.blockId);
 		assert.equal((await stopping).kind, "stopped");

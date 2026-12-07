@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { getJobRunnerPath } from "../../src/jobs/job-launch.ts";
 
-/** Runs the real job runner for DIR, as Rex would inside the job's pane. */
+/** Runs the real job runner for DIR, as Rex would inside the job's block. */
 export function startRunner(dir: string, env: NodeJS.ProcessEnv = process.env) {
 	const child = spawn(process.execPath, [getJobRunnerPath(), dir], { env, stdio: ["ignore", "pipe", "pipe"] });
 	let screen = "";

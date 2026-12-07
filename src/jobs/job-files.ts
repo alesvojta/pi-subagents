@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { getSessionArtifactDir } from "../artifact-storage.ts";
 
 /**
- * On-disk contract between the parent and the runner inside a job's Rex pane.
+ * On-disk contract between the parent and the runner inside a job's Rex block.
  * The runner only reads `job.json` and writes `output.log` and `result.json`;
  * the parent alone claims `delivered.json`, which makes delivery exactly-once.
  * The runner also records its pid in `runner.json` so the parent can stop it;
@@ -16,7 +16,7 @@ export interface JobSpec {
 	name: string;
 	command: string;
 	cwd: string;
-	/** PATH of the parent; the pane does not inherit the parent's environment. */
+	/** PATH of the parent; the block does not inherit the parent's environment. */
 	path?: string;
 	/** Who started the job: the model through the tool, or the user through `/job`. Absent in older jobs. */
 	origin?: JobOrigin;

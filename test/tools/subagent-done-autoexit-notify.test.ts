@@ -47,7 +47,7 @@ function buildAutoExitHarness(opts: { interactive?: boolean } = {}): Harness {
 	const originalBlockEnv = process.env.PI_SUBAGENT_BLOCK;
 	process.env.PI_SUBAGENT_SESSION = sessionFile;
 	process.env.PI_SUBAGENT_AUTO_EXIT = "1";
-	if (opts.interactive) process.env.PI_SUBAGENT_BLOCK = "pane:test";
+	if (opts.interactive) process.env.PI_SUBAGENT_BLOCK = "block:test";
 	else delete process.env.PI_SUBAGENT_BLOCK;
 
 	const notifies: { msg: string; tone?: string }[] = [];

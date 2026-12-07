@@ -138,8 +138,8 @@ describe("subagent-done.ts", () => {
 	describe("caller_ping extension tools", () => {
 		it("writes done sidecars on shutdown for all child lifecycle modes", () => {
 			const cases = [
-				{ name: "interactive auto-exit", autoExit: true, block: "pane-1" },
-				{ name: "interactive manual", autoExit: false, block: "pane-1" },
+				{ name: "interactive auto-exit", autoExit: true, block: "block-1" },
+				{ name: "interactive manual", autoExit: false, block: "block-1" },
 				{ name: "background auto-exit", autoExit: true, block: undefined },
 				{ name: "background manual", autoExit: false, block: undefined },
 			];
@@ -406,7 +406,7 @@ describe("subagent-done.ts", () => {
 			try {
 				process.env.PI_SUBAGENT_SESSION = sessionFile;
 				process.env.PI_SUBAGENT_AUTO_EXIT = "1";
-				process.env.PI_SUBAGENT_BLOCK = "pane:test";
+				process.env.PI_SUBAGENT_BLOCK = "block:test";
 				subagentDoneExtension({
 					getAllTools: () => [],
 					getActiveTools: () => [],
@@ -422,7 +422,7 @@ describe("subagent-done.ts", () => {
 				} as any);
 
 				let shutdowns = 0;
-				// 1. Agent starts working on an interactive pane
+				// 1. Agent starts working on an interactive block
 				handlers.get("agent_start")?.({});
 
 				// 2. User presses Escape — agent turn aborted
@@ -466,7 +466,7 @@ describe("subagent-done.ts", () => {
 			}
 		});
 
-		it("shows auto-exit disabled status after Escape on interactive pane", async () => {
+		it("shows auto-exit disabled status after Escape on interactive block", async () => {
 			const handlers = new Map<string, any>();
 			const commands = new Map<string, any>();
 			const dir = createTestDir();
@@ -479,7 +479,7 @@ describe("subagent-done.ts", () => {
 			try {
 				process.env.PI_SUBAGENT_SESSION = sessionFile;
 				process.env.PI_SUBAGENT_AUTO_EXIT = "1";
-				process.env.PI_SUBAGENT_BLOCK = "pane:test";
+				process.env.PI_SUBAGENT_BLOCK = "block:test";
 				let statusKey: string | undefined;
 				let statusMessage: string | undefined;
 				subagentDoneExtension({
@@ -538,7 +538,7 @@ describe("subagent-done.ts", () => {
 			try {
 				process.env.PI_SUBAGENT_SESSION = sessionFile;
 				process.env.PI_SUBAGENT_AUTO_EXIT = "1";
-				process.env.PI_SUBAGENT_BLOCK = "pane:test";
+				process.env.PI_SUBAGENT_BLOCK = "block:test";
 				let statusKey: string | undefined;
 				let statusMessage: string | undefined;
 				let notifyMsg: string | undefined;

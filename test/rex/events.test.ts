@@ -93,12 +93,12 @@ describe("shared Rex event stream", () => {
 		assert.equal(liveRexEventStreams(), 0);
 	});
 
-	it("treats only Rex's exact not-found answer for the block as a closed pane", async () => {
+	it("treats only Rex's exact not-found answer for the block as a closed block", async () => {
 		const f = useFakeRex();
 		f.setState({ probeError: true });
 		const pending = track(waitForBlockExit(ownedChild(), new AbortController().signal));
 		await new Promise((resolve) => setTimeout(resolve, 700));
-		assert.equal(pending.settled, false, "a transport error in the probe is not a closed pane");
+		assert.equal(pending.settled, false, "a transport error in the probe is not a closed block");
 		f.setState({ closedBlocks: [REX_CHILD] });
 		process.kill(f.eventPids()[0], "SIGKILL");
 		await until(() => pending.settled, "the reconnect probe");
@@ -188,7 +188,7 @@ describe("Rex child moved to another session", () => {
 		assert.equal(pending.value, 2);
 	});
 
-	it("reads and closes the moved child's pane in its new session", () => {
+	it("reads and closes the moved child's block in its new session", () => {
 		const f = useFakeRex();
 		f.setState({ moved: { [REX_CHILD]: REX_OTHER_SESSION }, screen: "moved screen" });
 		assert.match(readBlockScreen(ownedChild()), /moved screen/);

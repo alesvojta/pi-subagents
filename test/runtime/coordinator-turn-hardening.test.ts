@@ -149,7 +149,7 @@ describe("coordinator-turn launch hardening", () => {
 
 	it("selects interactive and headless background launch paths and preserves launch context", async () => {
 		// The startup prompt has ended, so a UI session with an interactive agent
-		// must retain the pane path instead of being forced into a background run.
+		// must retain the block path instead of being forced into a background run.
 			markInitialPromptLaunchComplete();
 			const defs: AgentDefaults = { spawning: false, mode: "interactive", async: true };
 			const records: LaunchRecord[] = [];
@@ -166,7 +166,7 @@ describe("coordinator-turn launch hardening", () => {
 		await withRexParent(true, async () => {
 			const result = (await tool.execute(
 				"interactive-call",
-				{ agent: "ui-child", name: "ui-child", title: "UI child", task: "Use the pane" },
+				{ agent: "ui-child", name: "ui-child", title: "UI child", task: "Use the block" },
 				undefined,
 				undefined,
 				context,

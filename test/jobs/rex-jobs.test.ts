@@ -95,13 +95,13 @@ describe("Rex background jobs", () => {
 		assert.deepEqual(creations[0].slice(-2), [getJobRunnerPath(), first.dir]);
 		assert.equal(creations[1][1], "split");
 		assert.equal(creations[1][creations[1].indexOf("-b") + 1], first.blockId);
-		assert.ok(!creations.some((call) => call.includes(REX_PARENT)), "the parent pane is never split");
+		assert.ok(!creations.some((call) => call.includes(REX_PARENT)), "the parent block is never split");
 		assert.ok(f.calls().some((call) => call.includes("rename") && call.at(-1) === "[job] unit tests"));
 		assert.notEqual(second.blockId, first.blockId);
 		assert.equal(first.target.sessionId, REX_SESSION);
 	});
 
-	it("delivers the result once after the pane's process exits, then closes the pane", async () => {
+	it("delivers the result once after the block's process exits, then closes the block", async () => {
 		const f = useFakeRex();
 		const job = launch("npm test");
 		const deliveries: JobResult[] = [];
@@ -119,13 +119,13 @@ describe("Rex background jobs", () => {
 		assert.equal(f.calls().length, before, "a delivered job never touches Rex again");
 	});
 
-	it("delivers an interruption once when the user closes the pane, without closing it again", async () => {
+	it("delivers an interruption once when the user closes the block, without closing it again", async () => {
 		const f = useFakeRex();
 		const job = launch("sleep 600");
 		const deliveries: JobResult[] = [];
 		const watching = watchRexJob(job, (_job, result) => deliveries.push(result));
 		await until(() => f.eventPids().length === 1, "the event stream");
-		// The runner records the hang-up just before its pane disappears.
+		// The runner records the hang-up just before its block disappears.
 		writeResult(job, { status: "interrupted", exitCode: 143, signal: "SIGHUP", tail: "" });
 		f.blockClosed(job.blockId);
 		assert.equal((await watching)?.status, "interrupted");

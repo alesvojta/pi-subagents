@@ -8,7 +8,7 @@ import { isJobWatched, type LaunchedJob, loadLaunchedJob, watchRexJob } from "./
  *
  * The usual watcher does the rest: the shared Rex event stream probes
  * `last_exit` on connect, so a job that ended while no parent watched is
- * delivered at once, and a pane counts as gone only on Rex's exact
+ * delivered at once, and a block counts as gone only on Rex's exact
  * "not found" answer. Delivery stays exactly-once through the
  * `delivered.json` claim, also against a second parent process or a stop.
  */
@@ -27,11 +27,11 @@ export function reattachRexJobs(
 		if (!isJobId(id) || isJobWatched(id)) continue;
 		const dir = join(jobsDir, id);
 		if (existsSync(jobPaths(dir).delivered)) continue;
-		// Only a job whose spec and recorded pane are consistent with its directory is adopted.
+		// Only a job whose spec and recorded block are consistent with its directory is adopted.
 		const job = loadLaunchedJob(dir);
 		if (!job) continue;
 		void watchRexJob(job, deliver).catch(() => {
-			// The pane and log remain; the next start tries again.
+			// The block and log remain; the next start tries again.
 		});
 		reattached.push(job);
 	}

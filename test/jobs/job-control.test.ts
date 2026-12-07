@@ -157,14 +157,14 @@ describe("background job control", () => {
 		});
 	}
 
-	it("never signals a reused pid; it hangs up only the job's own pane", async () => {
+	it("never signals a reused pid; it hangs up only the job's own block", async () => {
 		const f = useFakeRex();
 		const { job } = launchInSession("sleep 300");
 		// This test process holds the recorded pid; signalling it would kill the suite.
 		writeJsonAtomic(jobPaths(job.dir).runner, { pid: process.pid, pgid: process.pid, startedAt: new Date().toISOString() });
 		const deliveries: JobResult[] = [];
 		const stopping = stopJob(job.dir, (_job, result) => deliveries.push(result));
-		await until(() => f.calls().some((call) => call[1] === "block" && call[2] === "close"), "the pane close");
+		await until(() => f.calls().some((call) => call[1] === "block" && call[2] === "close"), "the block close");
 		await until(() => f.eventPids().length === 1, "the event stream");
 		const closes = f.calls().filter((call) => call[1] === "block" && call[2] === "close");
 		assert.deepEqual(closes.map((call) => call.includes(job.blockId)), [true]);
@@ -175,7 +175,7 @@ describe("background job control", () => {
 		assert.equal((await stopping).kind, "stopping");
 	});
 
-	it("focuses a job's recorded pane and explains a pane that is gone", () => {
+	it("focuses a job's recorded block and explains a block that is gone", () => {
 		const f = useFakeRex();
 		const { job, jobsDir } = launchInSession("sleep 30");
 		focusJob(job.dir, { zoom: true });

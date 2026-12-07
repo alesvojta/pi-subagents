@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Real Rex contract smoke. No model requests, authentication copies, or user panes.
+// Real Rex contract smoke. No model requests, authentication copies, or user blocks.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
@@ -78,7 +78,7 @@ try {
   close(running);
   console.log("PASS: waiter cancellation and ping before process exit");
 
-  // Several children share one subscription; a closed pane ends its wait without an exit status.
+  // Several children share one subscription; a closed block ends its wait without an exit status.
   const shared = [0, 3, 5].map((status) =>
     create([process.execPath, "-e", `setTimeout(()=>process.exit(${status}),800)`], `Shared ${status}`));
   const sharedWaits = shared.map((block) => waitForBlockExit(children.get(block), new AbortController().signal));
@@ -88,14 +88,14 @@ try {
   assert.deepEqual(await Promise.all(sharedWaits), [0, 3, 5]);
   assert.equal(liveRexEventProcesses(), 0);
   for (const block of shared) close(block);
-  const doomed = create([process.execPath, "-e", "setInterval(()=>{},1000)"], "Closed pane");
+  const doomed = create([process.execPath, "-e", "setInterval(()=>{},1000)"], "Closed block");
   const doomedWait = waitForBlockExit(children.get(doomed), new AbortController().signal);
   await delay(700);
   rex("block", "close", "-s", session, doomed);
   children.delete(doomed);
   await assert.rejects(doomedWait, /closed before reporting an exit status/);
   assert.equal(liveRexEventProcesses(), 0);
-  console.log("PASS: one shared rex events stream, exact closed-pane outcome, nothing left running");
+  console.log("PASS: one shared rex events stream, exact closed-block outcome, nothing left running");
 
   // Exercise private capsule argv and actual child identity hydration without a model.
   const childScript = join(root, "child-probe.mjs");

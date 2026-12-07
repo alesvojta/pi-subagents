@@ -1100,7 +1100,7 @@ PI_SUBAGENT_ALLOW_LIVE_WINDOWS=1 npm run test:live-rex-blocks
 PI_SUBAGENT_ALLOW_LIVE_WINDOWS=1 node scripts/test-live-rex-jobs.mjs
 ```
 
-The block smoke checks live and already-exited process waits, capture, cancellation, ping before exit, the shared event stream, capsule identity, recovery from a removed runtime path, manual titles, and cleanup after removing the test parent. The job smoke checks delivery, failure, closing a job block, stop, job status, and delivery after a restarted parent. Without the opt-in, each prints `SKIP` before creating anything. A smoke test does not replace model-backed Pi tests.
+The block smoke checks live and already-exited process waits, capture, cancellation, ping before exit, the shared event stream, capsule identity, recovery from a removed runtime path, a launcher failure before the child starts, manual titles, and cleanup after removing the test parent. The job smoke checks delivery, failure, closing a job block, stop, job status, delivery after a restarted parent, and the exactly-once delivery claim. Without the opt-in, each prints `SKIP` before creating anything. A smoke test does not replace model-backed Pi tests.
 
 ### Live tests with a model
 

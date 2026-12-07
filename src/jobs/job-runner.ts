@@ -7,14 +7,14 @@ import { stripVTControlCharacters } from "node:util";
 import { boundedTail, type JobResult, type JobStatus, jobPaths, readJobSpec, writeJsonAtomic } from "./job-files.ts";
 
 /**
- * Runner inside a job's Rex pane. Usage: `<runtime> job-runner.ts <jobDir>`.
+ * Runner inside a job's Rex block. Usage: `<runtime> job-runner.ts <jobDir>`.
  *
- * Runs the command in its own process group, streams its output to the pane
+ * Runs the command in its own process group, streams its output to the block
  * and to `output.log` with backpressure, and writes `result.json` before it
- * exits with the command's status. A signal to the runner (closing the pane
+ * exits with the command's status. A signal to the runner (closing the block
  * sends SIGHUP, a parent stop sends SIGTERM) stops the whole group and is
  * recorded as an interruption. Inside Rex it also reports the job's state
- * to the pane as program status, never to the log.
+ * to the block as program status, never to the log.
  */
 
 const KILL_GRACE_MS = 2000;
@@ -46,7 +46,7 @@ async function write(sink: WriteStream | NodeJS.WriteStream, text: string): Prom
 	if (!sink.write(text)) await once(sink, "drain");
 }
 
-/** The pane is a convenience view; a gone terminal never fails the job. */
+/** The block is a convenience view; a gone terminal never fails the job. */
 async function show(text: string): Promise<void> {
 	if (!terminalOpen) return;
 	try {
@@ -56,7 +56,7 @@ async function show(text: string): Promise<void> {
 	}
 }
 
-// Rex program status (OSC 7501) of the pane's root record; Rex drops a report whose title or msg is not base64.
+// Rex program status (OSC 7501) of the block's root record; Rex drops a report whose title or msg is not base64.
 const inRex = Boolean(process.env.REX_BLOCK);
 const base64 = (text: string) => Buffer.from(text, "utf8").toString("base64");
 function programStatus(state: "working" | "done" | "error" | "idle", msg?: string): string {
@@ -107,7 +107,7 @@ const pumps = [child.stdout, child.stderr].map(async (stream) => {
 	stream.setEncoding("utf8");
 	for await (const text of stream as AsyncIterable<string>) {
 		tail = (tail + text).slice(-TAIL_BUFFER_CHARS);
-		// Wait for both sinks before reading more, so a slow pane or disk bounds memory.
+		// Wait for both sinks before reading more, so a slow block or disk bounds memory.
 		await Promise.all([logError ? undefined : write(log, text).catch(() => {}), show(text)]);
 	}
 });
@@ -141,7 +141,7 @@ const result: JobResult = {
 writeJsonAtomic(paths.result, result);
 
 const summary = `${status} · exit ${exitCode}${result.signal ? ` (${result.signal})` : ""} · ${(durationMs / 1000).toFixed(1)}s`;
-// A deliberate stop (request, Ctrl-C, closed pane) is not a failure, so it reports idle rather than error.
+// A deliberate stop (request, Ctrl-C, closed block) is not a failure, so it reports idle rather than error.
 const finalStatus = interrupted
 	? programStatus("idle", `stopped (${interrupted})`)
 	: status === "completed" && !logError

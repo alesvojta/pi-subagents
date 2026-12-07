@@ -201,7 +201,7 @@ export default function subagentsExtension(pi: ExtensionAPI) {
 			// Adoption is best-effort at startup; a failure must never block
 			// the session from starting.
 		});
-		// Rex pane children survive a reload (and a quit with
+		// Interactive children survive a reload (and a quit with
 		// parent-close-policy continue); watch this session's own again.
 		const sessionId = ctx.sessionManager.getSessionId?.() ?? "";
 		setRexChildRecordScope({ cwd: ctx.cwd, sessionId });

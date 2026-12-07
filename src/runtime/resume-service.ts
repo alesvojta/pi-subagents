@@ -172,7 +172,7 @@ function mergeResumeInvocationMetadata(
 /**
  * Shared resume logic used by both the LLM subagent_resume tool and the
  * /subagents TUI overlay. Handles validation, deduplication, environment
- * setup, process/pane spawning, and runtime registration.
+ * setup, process/block spawning, and runtime registration.
  *
  * Callers must:
  * 1. Call wireSubagentSteerBack(pi, running, running.completionPromise!)

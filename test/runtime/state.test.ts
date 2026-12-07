@@ -54,7 +54,7 @@ describe("getSubagentCompletionStatus (via buildCompletedSubagentResult)", () =>
 
 	it("treats an operator-closed manual interactive child as completed when it produced output", () => {
 		// Manual interactive children (auto-exit: false) complete when the operator
-		// closes the pane. A forced pane close can leave the shell exit trap with a
+		// closes the block. A forced block close can leave the shell exit trap with a
 		// non-zero status, but the child already wrote a real final assistant message,
 		// so the close is a successful operator close — not a failure.
 		const result = buildCompletedSubagentResult(
@@ -106,7 +106,7 @@ describe("getSubagentCompletionStatus (via buildCompletedSubagentResult)", () =>
 	});
 
 	it("keeps a manual interactive child failed when the watcher hit an error path", () => {
-		// If the pane was destroyed before the EXIT trap ran, the watcher returns an
+		// If the block was destroyed before the EXIT trap ran, the watcher returns an
 		// error result with an "Subagent error: …" summary. That is not a clean
 		// operator close, so it must stay failed even for manual interactive children.
 		const result = buildCompletedSubagentResult(

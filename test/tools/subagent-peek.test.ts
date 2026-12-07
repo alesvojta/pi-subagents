@@ -88,7 +88,7 @@ describe("subagent peek", () => {
 		runningChild("a1b2c3d4", "scout", REX_CHILD);
 		const text = await peekSubagent("scout", 10, async () => {
 			runningSubagents.delete("a1b2c3d4");
-			throw new Error("pane closed");
+			throw new Error("block closed");
 		});
 		assert.match(text, /"scout" \(a1b2c3d4\) has already finished/);
 	});

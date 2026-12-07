@@ -39,7 +39,7 @@ function classifyExitPayload(
 	const type = (payload as { type?: unknown }).type;
 	// Only a normal completion the child itself decided can be owned by the
 	// context policy. Errors, pings, and lifecycle shutdowns such as an
-	// operator closing the pane must never be labelled an instructed wrap-up.
+	// operator closing the block must never be labelled an instructed wrap-up.
 	const isNormalCompletion = type === "done";
 	const finalWarningHeld = deps.hasDeliveredFinalWarning();
 	return {

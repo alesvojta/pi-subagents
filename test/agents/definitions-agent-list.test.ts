@@ -441,7 +441,7 @@ describe("agent definitions and catalog", () => {
 			reminder.match(new RegExp(`^- \`${name}\`:[\\s\\S]*?(?=\\n\\n|\\n</subagent-roster>)`, "m"))?.[0] ?? "";
 		// Interactive children without `auto-exit` are told to stay open for the
 		// operator and never receive `subagent_done`, so their results only
-		// arrive after the pane is closed. The roster must not promise otherwise.
+		// arrive after the block is closed. The roster must not promise otherwise.
 		// An omitted `mode` takes the interactive launch path as well.
 		assert.match(blockFor("pairing"), /completion: human_or_agent_must_finish/);
 		assert.match(blockFor("no-mode"), /completion: human_or_agent_must_finish/);
