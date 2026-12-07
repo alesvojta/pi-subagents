@@ -254,7 +254,7 @@ export function formatTimeoutOutcome(
 	// have a live pane burning tokens.
 	const killWarning = result.timeoutKillFailed
 		? "\n\nWarning: the system could not confirm that this sub-agent stopped. " +
-			"Its pane can still be running. Check it and close it before you trust this result."
+			"Its block can still be running. Check it and close it before you trust this result."
 		: "";
 	return `${headline}\n\n${body}\n\n${guidance}${killWarning}`;
 }

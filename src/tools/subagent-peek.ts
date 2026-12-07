@@ -87,7 +87,7 @@ export async function peekSubagent(ref: string, lines?: number, readScreen: Scre
 		screen = await readScreen(block, Math.min(PEEK_MAX_LINES * 2, count * 2));
 	} catch (error) {
 		if (!runningSubagents.has(running.id)) return finishedText(running.name, running.id);
-		if (isPaneGone(error, block.blockId)) return `The terminal pane of the ${label(running)} is gone.`;
+		if (isPaneGone(error, block.blockId)) return `The Rex block of the ${label(running)} is gone.`;
 		throw new Error(`Could not read the screen of the ${label(running)}: ${error instanceof Error ? error.message : String(error)}`);
 	}
 	const text = cleanPeekScreen(screen, count);

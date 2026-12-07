@@ -51,10 +51,10 @@ describe("subagent pane focus", () => {
 		]);
 
 		assert.throws(() => focusSubagent("worker"), /Several running subagents are named worker; use the ID \(e5f6a7b8, c0ffee00\)/);
-		assert.throws(() => focusSubagent("headless"), /has no Rex pane/);
+		assert.throws(() => focusSubagent("headless"), /has no Rex block/);
 		assert.throws(() => focusSubagent("deadbeef"), /No running subagent deadbeef in this session/);
 		f.updateState(() => ({ closedBlocks: [REX_CHILD] }));
-		assert.throws(() => focusSubagent("scout"), /pane of subagent scout \(a1b2c3d4\) is gone/);
+		assert.throws(() => focusSubagent("scout"), /block of child scout \(a1b2c3d4\) is gone/);
 		delete process.env.REX_BLOCK;
 		assert.throws(() => focusSubagent("scout"), /needs Rex/);
 		assert.equal(focusCalls(f).length, 5, "only the gone pane's focus attempt reaches Rex");

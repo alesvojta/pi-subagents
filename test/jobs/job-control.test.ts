@@ -186,8 +186,8 @@ describe("background job control", () => {
 
 		writeResult(job.dir, job.spec.id);
 		f.updateState(() => ({ closedBlocks: [job.blockId] }));
-		assert.throws(() => focusJob(job.dir), new RegExp(`Job ${job.spec.id} has no pane anymore \\(job completed\\); read its output with /jobs log`));
+		assert.throws(() => focusJob(job.dir), new RegExp(`Job ${job.spec.id} has no block anymore \\(job completed\\); read its output with /jobs log`));
 		const unlaunched = writeJob(jobsDir, "job-0000000a", "true");
-		assert.throws(() => focusJob(unlaunched), /no recorded pane/);
+		assert.throws(() => focusJob(unlaunched), /no recorded block/);
 	});
 });

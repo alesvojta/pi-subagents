@@ -140,7 +140,7 @@ function getBatchWidthValidationError(count: number, limit: number): ToolResult 
 
 function getSpawnWidthLimitError(limit: number): ToolResult {
 	return getSpawnWidthError(
-		`Spawn width limit reached (${getLiveSlotCount()}/${limit} slots busy). Wait for a running subagent to finish, or use subagent_kill to free a slot. Interactive children with auto-exit: false keep their slot until the pane closes.`,
+		`Spawn width limit reached (${getLiveSlotCount()}/${limit} slots busy). Wait for a running subagent to finish, or use subagent_kill to free a slot. Interactive children with auto-exit: false keep their slot until the block closes.`,
 	);
 }
 

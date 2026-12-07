@@ -66,10 +66,10 @@ export async function launchInteractiveSubagent(
 	const blockTitle = prepared.sessionTitle ?? params.name;
 	const modeHint = prepared.agentDefs?.autoExit
 		? "Complete your task autonomously."
-		: "Manual lifecycle: the operator must close this foreground pane when done. Stay in this pane and wait for the operator to interact with you. Do not exit on your own. The operator can interact with you at any time.";
+		: "Manual lifecycle: the operator must close this foreground block when done. Stay in this block and wait for the operator to interact with you. Do not exit on your own. The operator can interact with you at any time.";
 	const summaryInstruction = prepared.agentDefs?.autoExit
 		? "Your FINAL assistant message should summarize what you accomplished."
-		: "After writing your response, stay in this pane for operator interaction. Do not exit. The operator will close the pane when finished.";
+		: "After writing your response, stay in this block for operator interaction. Do not exit. The operator will close the block when finished.";
 	const agentType = params.agent ?? params.name;
 	const blockTitleInstruction =
 		!isSetBlockTitleToolEnabled() || prepared.denySet.has(SET_BLOCK_TITLE_TOOL_NAME)

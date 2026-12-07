@@ -281,13 +281,13 @@ export async function stopJob(
  */
 export function focusJob(dir: string, options: { zoom?: boolean } = {}): void {
 	const job = loadLaunchedJob(dir);
-	if (!job) throw new Error(`Job ${readJobSpec(dir).id} has no recorded pane`);
+	if (!job) throw new Error(`Job ${readJobSpec(dir).id} has no recorded block`);
 	try {
 		focusBlock(job.target, options);
 	} catch (error) {
 		if (!(error instanceof BlockGoneError)) throw error;
 		const { state } = summarizeJob(dir);
 		const ended = state === "running" ? "" : ` (job ${state})`;
-		throw new Error(`Job ${job.spec.id} has no pane anymore${ended}; read its output with /jobs log ${job.spec.id}`);
+		throw new Error(`Job ${job.spec.id} has no block anymore${ended}; read its output with /jobs log ${job.spec.id}`);
 	}
 }

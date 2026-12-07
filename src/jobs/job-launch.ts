@@ -140,7 +140,7 @@ function interruptedResult(job: LaunchedJob, pane: "exited" | "gone"): JobResult
 		tail: readLogTail(job.dir),
 		error:
 			pane === "gone"
-				? "The job pane closed before the job reported a result."
+				? "The job block closed before the job reported a result."
 				: "The job runner ended without reporting a result.",
 		finishedAt: new Date().toISOString(),
 	};

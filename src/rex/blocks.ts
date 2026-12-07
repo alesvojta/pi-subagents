@@ -79,7 +79,7 @@ export function renameRexChild(title: string): boolean {
  */
 export function focusBlock(owned: OwnedBlock, options: { zoom?: boolean } = {}): void {
 	const parent = requireOwnRexBlock();
-	if (owned.sessionId !== parent.sessionId) throw new Error("Refusing to focus a pane from another Rex session");
+	if (owned.sessionId !== parent.sessionId) throw new Error("Refusing to focus a block from another Rex session");
 	ownedBlock({ sessionId: owned.sessionId, blockId: owned.parentBlockId }, owned.blockId);
 	if (owned.blockId === parent.blockId) throw new Error("Refusing to focus the Rex parent's own block as a child");
 	let target: OwnedBlock = owned;

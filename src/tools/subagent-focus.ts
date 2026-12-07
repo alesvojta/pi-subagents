@@ -25,13 +25,13 @@ function findRunningSubagent(ref: string): RunningSubagent {
 }
 
 export function focusSubagent(ref: string, options: { zoom?: boolean } = {}): RunningSubagent {
-	if (!ownRexBlock()) throw new Error("Focusing a subagent pane needs Rex");
+	if (!ownRexBlock()) throw new Error("Focusing a child block needs Rex");
 	const running = findRunningSubagent(ref.trim());
-	if (!running.block) throw new Error(`Subagent ${running.name} (${running.id}) has no Rex pane`);
+	if (!running.block) throw new Error(`Subagent ${running.name} (${running.id}) has no Rex block`);
 	try {
 		focusBlock(running.block, options);
 	} catch (error) {
-		if (error instanceof BlockGoneError) throw new Error(`The pane of subagent ${running.name} (${running.id}) is gone`);
+		if (error instanceof BlockGoneError) throw new Error(`The block of child ${running.name} (${running.id}) is gone`);
 		throw error;
 	}
 	return running;

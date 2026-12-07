@@ -77,7 +77,7 @@ describe("subagent peek", () => {
 
 		runningChild("a1b2c3d4", "scout", REX_CHILD);
 		f.updateState(() => ({ closedBlocks: [REX_CHILD] }));
-		assert.equal(await peekSubagent("scout"), 'The terminal pane of the subagent "scout" (a1b2c3d4) is gone.');
+		assert.equal(await peekSubagent("scout"), 'The Rex block of the subagent "scout" (a1b2c3d4) is gone.');
 
 		f.updateState(() => ({ closedBlocks: [], captureFail: true }));
 		await assert.rejects(peekSubagent("scout"), /Could not read the screen of the subagent "scout" \(a1b2c3d4\)/);

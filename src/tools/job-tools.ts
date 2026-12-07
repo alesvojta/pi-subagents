@@ -31,7 +31,7 @@ import {
 } from "./tool-names.ts";
 
 const JOB_RUN_DESCRIPTION =
-	"Run a long shell command (full test suite, build, dev server, migration) as a background job in its own Rex pane. " +
+	"Run a long shell command (full test suite, build, dev server, migration) as a background job in its own Rex block. " +
 	"Not for quick commands such as git, ls, grep, cat, or a single test; run those with the plain shell tool. " +
 	"Returns immediately; when the command ends, its status, exit code, last output lines, and full log path arrive automatically as a message. Do not poll.";
 const JOB_LIST_DESCRIPTION = "List this session's background jobs with their state, command, and run time.";
@@ -79,7 +79,7 @@ function startJob(
 }
 
 function describeLaunch(job: LaunchedJob): string {
-	return `Started background job ${job.spec.id} (${job.spec.name}) in Rex pane ${job.blockId}. Log: ${jobPaths(job.dir).log}. The result will be delivered automatically when it ends; do not poll.`;
+	return `Started background job ${job.spec.id} (${job.spec.name}) in Rex block ${job.blockId}. Log: ${jobPaths(job.dir).log}. The result will be delivered automatically when it ends; do not poll.`;
 }
 
 /** The job's directory in this session, or an error naming the unknown ID. */
@@ -149,7 +149,7 @@ export function registerJobTools(pi: ExtensionAPI, shouldRegister: (name: string
 			parameters: Type.Object({
 				command: Type.String({ description: "Shell command, run with /bin/sh -c" }),
 				cwd: Type.Optional(Type.String({ description: "Working directory, relative to the session cwd" })),
-				name: Type.Optional(Type.String({ description: "Short label for the job pane" })),
+				name: Type.Optional(Type.String({ description: "Short label for the job block" })),
 			}),
 			execute: async (_toolCallId, params, _signal, _onUpdate, ctx) => {
 				try {
@@ -220,7 +220,7 @@ export function registerJobTools(pi: ExtensionAPI, shouldRegister: (name: string
 	}
 
 	pi.registerCommand("job", {
-		description: "Run a shell command as a background job in a Rex pane; the result is reported automatically",
+		description: "Run a shell command as a background job in a Rex block; the result is reported automatically",
 		handler: async (args, ctx) => {
 			const command = args.trim();
 			if (!command) {
@@ -237,7 +237,7 @@ export function registerJobTools(pi: ExtensionAPI, shouldRegister: (name: string
 	});
 
 	pi.registerCommand("jobs", {
-		description: "List this session's background jobs, show a job's log, stop a job, or focus a job's pane",
+		description: "List this session's background jobs, show a job's log, stop a job, or focus a job's block",
 		handler: async (args, ctx) => {
 			const [action, id, lines, ...rest] = args.trim().split(/\s+/).filter(Boolean);
 			try {

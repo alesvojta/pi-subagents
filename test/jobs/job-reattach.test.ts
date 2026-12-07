@@ -116,7 +116,7 @@ describe("Rex job reattach", () => {
 		const byId = new Map(deliveries.map((result) => [result.id, result]));
 		assert.equal(byId.get(exited.spec.id)?.status, "interrupted");
 		assert.match(byId.get(exited.spec.id)?.error ?? "", /runner ended without reporting a result/);
-		assert.match(byId.get(closed.spec.id)?.error ?? "", /pane closed before the job reported a result/);
+		assert.match(byId.get(closed.spec.id)?.error ?? "", /block closed before the job reported a result/);
 		await until(() => closes(f, exited.blockId) === 1, "the exited pane close");
 		assert.equal(closes(f, closed.blockId), 0, "a gone pane is not closed again");
 	});

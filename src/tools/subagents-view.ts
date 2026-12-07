@@ -101,7 +101,7 @@ export function registerSubagentsView(pi: ExtensionAPI, runtime: OverlayRuntime)
 	}
 
 	pi.registerCommand("subagents", {
-		description: "Open subagent manager, focus a running child's Rex pane, or show the end of its screen",
+		description: "Open subagent manager, focus a running child's Rex block, or show the end of its screen",
 		handler: async (args, ctx) => {
 			const [action, ref, flag, ...rest] = args.trim().split(/\s+/).filter(Boolean);
 			if (action) {
