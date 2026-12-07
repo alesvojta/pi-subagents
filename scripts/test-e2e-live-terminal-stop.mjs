@@ -14,7 +14,9 @@ import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
-import { LIVE_TEST_MODEL } from "./live-test-guard.mjs";
+import { requireLiveTestModel } from "./live-test-guard.mjs";
+
+const LIVE_TEST_MODEL = requireLiveTestModel();
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(__dirname, "..");

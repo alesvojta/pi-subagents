@@ -28,18 +28,13 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { requireLiveTestModel } from "./live-test-guard.mjs";
 
 // Find the extension source and repo root from this script's location
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(__dirname, "..");
 const extensionSource = join(repoRoot, "src", "index.ts");
 
-// Default live test model
-const LIVE_TEST_MODEL = (() => {
-	const model = process.env.PI_SUBAGENT_LIVE_MODEL;
-	if (!model) throw new Error("PI_SUBAGENT_LIVE_MODEL must be set to run frontmatter live tests");
-	return model;
-})();
 
 /**
  * Create a temp test context with config dir, sessions dir, agents dir, extensions dir.
@@ -47,7 +42,7 @@ const LIVE_TEST_MODEL = (() => {
  *
  * @param {string} label - A short label for the temp dir (e.g. "cwd-test")
  * @param {object} [options]
- * @param {string} [options.modelOverride] - Override the default live test model
+ * @param {string} [options.modelOverride] - Use this model instead of PI_SUBAGENT_LIVE_MODEL
  * @returns {{
  *   tmpRoot: string,
  *   configDir: string,
@@ -71,7 +66,7 @@ export function setup(label, options = {}) {
 	const sourceConfigDir =
 		envConfigDir && existsSync(join(envConfigDir, "auth.json")) ? envConfigDir : join(homedir(), ".pi", "agent");
 	const keepTmp = process.env.PI_SUBAGENT_KEEP_E2E_TMP === "1";
-	const model = options.modelOverride ?? LIVE_TEST_MODEL;
+	const model = options.modelOverride ?? requireLiveTestModel();
 
 	mkdirSync(sessionDir, { recursive: true });
 	mkdirSync(agentsDir, { recursive: true });
