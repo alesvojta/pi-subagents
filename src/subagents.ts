@@ -106,10 +106,10 @@ export function loadAgentDefaults(
 }
 
 function getAgentListEntries(baseCwd = process.cwd()): AgentListEntry[] {
-	const callerEnv = parseSpawnEnv(process.env);
+	const parentEnv = parseSpawnEnv(process.env);
 	return getAgentListEntriesFromDefinitions(baseCwd, resolveTaskSessionMode, {
-		callerAgent: callerEnv.callerAgent,
-		callerSpawnable: callerEnv.callerSpawnable,
+		parentAgent: parentEnv.parentAgent,
+		parentSpawnable: parentEnv.parentSpawnable,
 	});
 }
 

@@ -28,7 +28,7 @@ function writeAgents(dir: string): string {
 	);
 	writeFileSync(
 		join(agentsDir, "other-only.md"),
-		`---\nname: other-only\ndescription: Caller worker\nvisible-to: caller-agent\nspawning: scout, reviewer\nspawn-depth: 2\nspawn-width: 3\n---\n\nCaller body.`,
+		`---\nname: other-only\ndescription: Parent worker\nvisible-to: parent-agent\nspawning: scout, reviewer\nspawn-depth: 2\nspawn-width: 3\n---\n\nParent body.`,
 	);
 	return agentsDir;
 }
@@ -40,13 +40,13 @@ function resolveSessionMode(agent: ReturnType<typeof getEffectiveAgentDefinition
 describe("roster filtering", () => {
 	afterEach(() => resetSubagentStateForTest());
 
-	it("filters root and child rosters by visibility and caller whitelist", () => {
+	it("filters root and child rosters by visibility and parent whitelist", () => {
 		const dir = createTestDir();
 		writeAgents(dir);
 
 		const root = getAgentListEntries(dir, resolveSessionMode, {
-			callerAgent: null,
-			callerSpawnable: true,
+			parentAgent: null,
+			parentSpawnable: true,
 		});
 		assert.deepEqual(
 			root.map((entry) => entry.name),
@@ -54,22 +54,22 @@ describe("roster filtering", () => {
 		);
 
 		const child = getAgentListEntries(dir, resolveSessionMode, {
-			callerAgent: "caller-agent",
-			callerSpawnable: ["public", "other-only", "root-only"],
+			parentAgent: "parent-agent",
+			parentSpawnable: ["public", "other-only", "root-only"],
 		});
 		assert.deepEqual(
 			child.map((entry) => entry.name),
 			["other-only", "public"].sort(),
 		);
 		const reminder = renderAgentListReminder(child);
-		assert.match(reminder, /`other-only`: Caller worker/);
+		assert.match(reminder, /`other-only`: Parent worker/);
 		assert.doesNotMatch(reminder, /root-only/);
 	});
 
 	it("renders spawning grants and includes visibility changes in the signature", () => {
 		const dir = createTestDir();
 		const agentsDir = writeAgents(dir);
-		const options = { callerAgent: "caller-agent", callerSpawnable: true as const };
+		const options = { parentAgent: "parent-agent", parentSpawnable: true as const };
 		const before = getAgentListEntries(dir, resolveSessionMode, options);
 		const reminder = renderAgentListReminder(before);
 		assert.match(reminder, /spawning: scout, reviewer/);
@@ -79,7 +79,7 @@ describe("roster filtering", () => {
 		const signature = getAgentListSignature(before);
 		writeFileSync(
 			join(agentsDir, "other-only.md"),
-			`---\nname: other-only\ndescription: Caller worker\nvisible-to: all\nspawning: scout, reviewer\nspawn-depth: 2\nspawn-width: 3\n---\n\nCaller body.`,
+			`---\nname: other-only\ndescription: Parent worker\nvisible-to: all\nspawning: scout, reviewer\nspawn-depth: 2\nspawn-width: 3\n---\n\nParent body.`,
 		);
 		assert.notEqual(signature, getAgentListSignature(getAgentListEntries(dir, resolveSessionMode, options)));
 	});

@@ -2,10 +2,10 @@ import { SPAWNING_TOOL_NAMES } from "../tools/tool-names.ts";
 import { MAX_SPAWN_WIDTH } from "../runtime/spawn-width.ts";
 
 export interface SpawnPolicyInput {
-	callerAgent: string | null;
+	parentAgent: string | null;
 	targetAgent: string;
-	callerBudget: number | null;
-	callerSpawnable: string[] | true;
+	parentBudget: number | null;
+	parentSpawnable: string[] | true;
 	targetSpawning: true | string[] | false;
 	targetSpawnDepth: number | undefined;
 	targetSpawnWidth: number | undefined;
@@ -24,11 +24,11 @@ export interface SpawnPolicyResult {
 }
 
 export interface ParsedSpawnEnv {
-	callerAgent: string | null;
-	callerBudget: number | null;
+	parentAgent: string | null;
+	parentBudget: number | null;
 	envDepthCeiling: number | null;
 	envWidthCeiling: number | null;
-	callerSpawnable: string[] | true;
+	parentSpawnable: string[] | true;
 }
 
 export interface PersistedSpawnGrant {
@@ -73,22 +73,22 @@ function parseSpawnable(value: string | undefined): string[] | true {
 		.filter(Boolean);
 }
 
-function isVisibleToCaller(callerAgent: string | null, targetVisibleTo: string[]): boolean {
+function isVisibleToParent(parentAgent: string | null, targetVisibleTo: string[]): boolean {
 	if (targetVisibleTo.includes("all")) return true;
-	if (callerAgent === null) return targetVisibleTo.includes("root");
-	return callerAgent !== "root" && targetVisibleTo.includes(callerAgent);
+	if (parentAgent === null) return targetVisibleTo.includes("root");
+	return parentAgent !== "root" && targetVisibleTo.includes(parentAgent);
 }
 
-function isCallerAllowedToSpawn(callerSpawnable: string[] | true, targetAgent: string): boolean {
-	return callerSpawnable === true || callerSpawnable.includes(targetAgent);
+function isParentAllowedToSpawn(parentSpawnable: string[] | true, targetAgent: string): boolean {
+	return parentSpawnable === true || parentSpawnable.includes(targetAgent);
 }
 
 function getChildBudget(input: SpawnPolicyInput): number | null {
 	if (input.targetSpawning === false) return null;
-	const callerBudget = input.callerBudget ?? Number.POSITIVE_INFINITY;
+	const parentBudget = input.parentBudget ?? Number.POSITIVE_INFINITY;
 	const budget = Math.min(
 		input.targetSpawnDepth ?? 1,
-		callerBudget - 1,
+		parentBudget - 1,
 		input.envDepthCeiling ?? Number.POSITIVE_INFINITY,
 	);
 	return budget > 0 ? budget : null;
@@ -113,7 +113,7 @@ export function resolveSpawnPolicy(input: SpawnPolicyInput): SpawnPolicyResult {
 				: [...input.targetSpawning];
 	const effectiveWidth = getEffectiveWidth(input);
 
-	if (!isCallerAllowedToSpawn(input.callerSpawnable, input.targetAgent)) {
+	if (!isParentAllowedToSpawn(input.parentSpawnable, input.targetAgent)) {
 		return {
 			allowed: false,
 			reason: `Spawn whitelist does not include target agent "${input.targetAgent}".`,
@@ -124,7 +124,7 @@ export function resolveSpawnPolicy(input: SpawnPolicyInput): SpawnPolicyResult {
 		};
 	}
 
-	if (!isVisibleToCaller(input.callerAgent, input.targetVisibleTo)) {
+	if (!isVisibleToParent(input.parentAgent, input.targetVisibleTo)) {
 		return {
 			allowed: false,
 			reason: `Target visible-to policy does not include this parent for agent "${input.targetAgent}".`,
@@ -135,7 +135,7 @@ export function resolveSpawnPolicy(input: SpawnPolicyInput): SpawnPolicyResult {
 		};
 	}
 
-	if (input.callerBudget !== null && input.callerBudget <= 0) {
+	if (input.parentBudget !== null && input.parentBudget <= 0) {
 		return {
 			allowed: false,
 			reason: "Spawn budget is exhausted.",
@@ -156,26 +156,26 @@ export function resolveSpawnPolicy(input: SpawnPolicyInput): SpawnPolicyResult {
 
 export function parseSpawnEnv(env: Record<string, string | undefined>): ParsedSpawnEnv {
 	return {
-		callerAgent: env.PI_SUBAGENT_AGENT?.trim() || null,
-		callerBudget: parseSpawnBudget(env.PI_SUBAGENT_SPAWN_BUDGET),
+		parentAgent: env.PI_SUBAGENT_AGENT?.trim() || null,
+		parentBudget: parseSpawnBudget(env.PI_SUBAGENT_SPAWN_BUDGET),
 		envDepthCeiling: parseNonNegativeInteger(env.PI_SUBAGENT_SPAWN_DEPTH),
 		envWidthCeiling: parseNonNegativeInteger(
 			env.PI_SUBAGENT_AGENT?.trim() && env.PI_SUBAGENT_SPAWN_WIDTH_EFFECTIVE !== undefined
 				? env.PI_SUBAGENT_SPAWN_WIDTH_EFFECTIVE
 				: env.PI_SUBAGENT_SPAWN_WIDTH,
 		),
-		callerSpawnable: parseSpawnable(env.PI_SUBAGENT_SPAWNABLE),
+		parentSpawnable: parseSpawnable(env.PI_SUBAGENT_SPAWNABLE),
 	};
 }
 
 export function narrowSpawnBudget(
 	persisted: Pick<PersistedSpawnGrant, "spawnBudget"> | undefined,
-	callerBudget: number | null,
+	parentBudget: number | null,
 	envCeiling: number | null,
 ): number {
 	return Math.min(
 		persisted?.spawnBudget ?? 0,
-		(callerBudget ?? Number.POSITIVE_INFINITY) - 1,
+		(parentBudget ?? Number.POSITIVE_INFINITY) - 1,
 		envCeiling ?? Number.POSITIVE_INFINITY,
 	);
 }

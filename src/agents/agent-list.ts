@@ -39,8 +39,8 @@ export interface AgentListEntry {
 }
 
 export interface AgentListOptions {
-	callerAgent: string | null;
-	callerSpawnable: string[] | true;
+	parentAgent: string | null;
+	parentSpawnable: string[] | true;
 }
 
 export type ResolveSubagentSessionMode = (agent: ResolvedAgentDefinition) => SubagentSessionMode;
@@ -48,19 +48,19 @@ export type ResolveSubagentSessionMode = (agent: ResolvedAgentDefinition) => Sub
 export function getAgentListEntries(
 	baseCwd: string,
 	resolveSessionMode: ResolveSubagentSessionMode,
-	options: AgentListOptions = { callerAgent: null, callerSpawnable: true },
+	options: AgentListOptions = { parentAgent: null, parentSpawnable: true },
 ): AgentListEntry[] {
 	return getEffectiveAgentDefinitions(baseCwd)
 		.filter((agent) => agent.description?.trim())
 		.filter(
 			(agent) =>
-				(options.callerAgent === null ||
-					options.callerSpawnable === true ||
-					options.callerSpawnable.includes(agent.name)) &&
+				(options.parentAgent === null ||
+					options.parentSpawnable === true ||
+					options.parentSpawnable.includes(agent.name)) &&
 				(agent.visibleTo?.includes("all") ||
-					(options.callerAgent === null
+					(options.parentAgent === null
 						? agent.visibleTo?.includes("root")
-						: options.callerAgent !== "root" && agent.visibleTo?.includes(options.callerAgent))),
+						: options.parentAgent !== "root" && agent.visibleTo?.includes(options.parentAgent))),
 		)
 		.map((agent) => ({
 			name: agent.name,

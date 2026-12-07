@@ -255,28 +255,28 @@ async function resumeSubagentSessionWithoutWidth(
 	const targetDefs = targetAgent
 		? loadAgentDefaultsFromDefinitions(targetAgent, undefined, targetCwd, resolveSubagentCwd)
 		: null;
-	const callerEnv = parseSpawnEnv(process.env);
+	const parentEnv = parseSpawnEnv(process.env);
 	const targetSpawning =
 		launchMetadata?.spawnableAgents === true ? true : (launchMetadata?.spawnableAgents ?? false);
 	const spawnPolicy = resolveSpawnPolicy({
-		callerAgent: callerEnv.callerAgent,
+		parentAgent: parentEnv.parentAgent,
 		targetAgent: targetAgent ?? "",
-		callerBudget: callerEnv.callerBudget,
-		callerSpawnable: callerEnv.callerSpawnable,
+		parentBudget: parentEnv.parentBudget,
+		parentSpawnable: parentEnv.parentSpawnable,
 		targetSpawning,
 		targetSpawnDepth: launchMetadata?.spawnBudget ?? 0,
 		targetSpawnWidth: targetDefs?.spawnWidth,
 		targetVisibleTo: targetDefs?.visibleTo ?? ["all"],
-		envDepthCeiling: callerEnv.envDepthCeiling,
-		envWidthCeiling: callerEnv.envWidthCeiling,
+		envDepthCeiling: parentEnv.envDepthCeiling,
+		envWidthCeiling: parentEnv.envWidthCeiling,
 	});
 	if (!spawnPolicy.allowed) {
 		throw new Error(`Error: ${spawnPolicy.reason ?? "Spawn policy denied this target."}`);
 	}
 	const narrowedSpawnBudget = narrowSpawnBudget(
 		launchMetadata,
-		callerEnv.callerBudget,
-		callerEnv.envDepthCeiling,
+		parentEnv.parentBudget,
+		parentEnv.envDepthCeiling,
 	);
 	const resumeSpawnEnv = buildResumeSpawnEnv(launchMetadata, narrowedSpawnBudget, spawnPolicy.effectiveWidth);
 	const name = invocationMetadata?.name ?? metadata.name ?? input.name ?? "Resume";

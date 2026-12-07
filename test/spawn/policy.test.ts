@@ -6,10 +6,10 @@ import type { PreparedSubagentLaunch } from "../../src/launch/prep.ts";
 
 function resolvePolicy(overrides: Partial<SpawnPolicyInput> = {}) {
 	return resolveSpawnPolicy({
-		callerAgent: "caller",
+		parentAgent: "parent",
 		targetAgent: "target",
-		callerBudget: null,
-		callerSpawnable: true,
+		parentBudget: null,
+		parentSpawnable: true,
 		targetSpawning: true,
 		targetSpawnDepth: undefined,
 		targetSpawnWidth: undefined,
@@ -40,52 +40,52 @@ describe("spawn policy", () => {
 		resetSubagentStateForTest();
 	});
 
-	it("decrements the caller budget and stops nested spawning at zero", () => {
+	it("decrements the parent budget and stops nested spawning at zero", () => {
 		const cases: Array<{ name: string; input: Partial<SpawnPolicyInput>; childBudget: number | null }> = [
 			{
 				name: "root to A",
-				input: { callerAgent: null, targetAgent: "agent-a", targetSpawnDepth: 1 },
+				input: { parentAgent: null, targetAgent: "agent-a", targetSpawnDepth: 1 },
 				childBudget: 1,
 			},
-			{ name: "A(1) to B", input: { callerBudget: 1, targetSpawnDepth: 1 }, childBudget: null },
-			{ name: "A(2) to B(2)", input: { callerBudget: 2, targetSpawnDepth: 2 }, childBudget: 1 },
+			{ name: "A(1) to B", input: { parentBudget: 1, targetSpawnDepth: 1 }, childBudget: null },
+			{ name: "A(2) to B(2)", input: { parentBudget: 2, targetSpawnDepth: 2 }, childBudget: 1 },
 			{ name: "environment ceiling wins", input: { targetSpawnDepth: 5, envDepthCeiling: 2 }, childBudget: 2 },
-			{ name: "caller budget wins", input: { callerBudget: 2, targetSpawnDepth: 5 }, childBudget: 1 },
+			{ name: "parent budget wins", input: { parentBudget: 2, targetSpawnDepth: 5 }, childBudget: 1 },
 		];
 		for (const testCase of cases) {
 			assert.equal(resolvePolicy(testCase.input).childBudget, testCase.childBudget, testCase.name);
 		}
 
 		const cycleEdge = resolvePolicy({
-			callerAgent: "agent-a",
-			callerBudget: 1,
+			parentAgent: "agent-a",
+			parentBudget: 1,
 			targetAgent: "agent-b",
 			targetSpawnDepth: 1,
 		});
 		assert.equal(cycleEdge.allowed, true);
 		assert.equal(cycleEdge.childBudget, null);
-		const exhausted = resolvePolicy({ callerBudget: 0 });
+		const exhausted = resolvePolicy({ parentBudget: 0 });
 		assert.equal(exhausted.allowed, false);
 		assert.equal(exhausted.failingSide, "budget");
 	});
 
-	it("denies a target outside the caller spawnable list", () => {
-		assert.equal(resolvePolicy({ callerSpawnable: ["agent-b"], targetAgent: "agent-b" }).allowed, true);
-		const rejected = resolvePolicy({ callerSpawnable: ["agent-b"], targetAgent: "agent-c" });
+	it("denies a target outside the parent spawnable list", () => {
+		assert.equal(resolvePolicy({ parentSpawnable: ["agent-b"], targetAgent: "agent-b" }).allowed, true);
+		const rejected = resolvePolicy({ parentSpawnable: ["agent-b"], targetAgent: "agent-c" });
 		assert.equal(rejected.allowed, false);
 		assert.equal(rejected.failingSide, "whitelist");
-		assert.equal(resolvePolicy({ callerSpawnable: true, targetAgent: "agent-c" }).allowed, true);
+		assert.equal(resolvePolicy({ parentSpawnable: true, targetAgent: "agent-c" }).allowed, true);
 	});
 
-	it("applies target visibility from the caller side", () => {
-		assert.equal(resolvePolicy({ callerAgent: null, targetVisibleTo: ["all"] }).allowed, true);
-		const rootOnly = resolvePolicy({ callerAgent: "child", targetVisibleTo: ["root"] });
+	it("applies target visibility from the parent side", () => {
+		assert.equal(resolvePolicy({ parentAgent: null, targetVisibleTo: ["all"] }).allowed, true);
+		const rootOnly = resolvePolicy({ parentAgent: "child", targetVisibleTo: ["root"] });
 		assert.equal(rootOnly.allowed, false);
 		assert.equal(rootOnly.failingSide, "visible-to");
-		assert.equal(resolvePolicy({ callerAgent: null, targetVisibleTo: ["root"] }).allowed, true);
-		assert.equal(resolvePolicy({ callerAgent: "agent-a", targetVisibleTo: ["agent-a"] }).allowed, true);
-		assert.equal(resolvePolicy({ callerAgent: "agent-a", targetVisibleTo: ["root", "agent-a"] }).allowed, true);
-		assert.equal(resolvePolicy({ callerAgent: "agent-b", targetVisibleTo: ["agent-a"] }).allowed, false);
+		assert.equal(resolvePolicy({ parentAgent: null, targetVisibleTo: ["root"] }).allowed, true);
+		assert.equal(resolvePolicy({ parentAgent: "agent-a", targetVisibleTo: ["agent-a"] }).allowed, true);
+		assert.equal(resolvePolicy({ parentAgent: "agent-a", targetVisibleTo: ["root", "agent-a"] }).allowed, true);
+		assert.equal(resolvePolicy({ parentAgent: "agent-b", targetVisibleTo: ["agent-a"] }).allowed, false);
 	});
 
 	it("clamps width and represents an unlimited width as null", () => {
@@ -113,26 +113,26 @@ describe("spawn policy", () => {
 				PI_SUBAGENT_SPAWNABLE: "agent-b, agent-c",
 			}),
 			{
-				callerAgent: "agent-a",
-				callerBudget: 2,
+				parentAgent: "agent-a",
+				parentBudget: 2,
 				envDepthCeiling: 4,
 				envWidthCeiling: 3,
-				callerSpawnable: ["agent-b", "agent-c"],
+				parentSpawnable: ["agent-b", "agent-c"],
 			},
 		);
-		assert.deepEqual(parseSpawnEnv({ PI_SUBAGENT_SPAWNABLE: "" }).callerSpawnable, []);
-		assert.equal(parseSpawnEnv({ PI_SUBAGENT_SPAWNABLE: "true" }).callerSpawnable, true);
-		assert.equal(parseSpawnEnv({}).callerAgent, null);
-		assert.equal(parseSpawnEnv({}).callerBudget, null);
+		assert.deepEqual(parseSpawnEnv({ PI_SUBAGENT_SPAWNABLE: "" }).parentSpawnable, []);
+		assert.equal(parseSpawnEnv({ PI_SUBAGENT_SPAWNABLE: "true" }).parentSpawnable, true);
+		assert.equal(parseSpawnEnv({}).parentAgent, null);
+		assert.equal(parseSpawnEnv({}).parentBudget, null);
 		assert.equal(
 			parseSpawnEnv({
 				PI_SUBAGENT_SPAWN_BUDGET: "garbage",
 				PI_SUBAGENT_SPAWN_DEPTH: "nope",
 				PI_SUBAGENT_SPAWN_WIDTH: "1.5",
-			}).callerBudget,
+			}).parentBudget,
 			0,
 		);
-		assert.equal(parseSpawnEnv({}).callerSpawnable, true);
+		assert.equal(parseSpawnEnv({}).parentSpawnable, true);
 	});
 
 	it("writes computed budget and spawnable values over frontmatter env values", () => {

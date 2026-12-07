@@ -189,18 +189,18 @@ function getLaunchError(
 	if (params.agent && currentAgent && params.agent === currentAgent) {
 		return `You are the ${currentAgent} agent — do not start another ${currentAgent}. You were spawned to do this work yourself. Complete the task directly.`;
 	}
-	const callerEnv = parseSpawnEnv(process.env);
+	const parentEnv = parseSpawnEnv(process.env);
 	const spawnPolicy = resolveSpawnPolicy({
-		callerAgent: callerEnv.callerAgent,
+		parentAgent: parentEnv.parentAgent,
 		targetAgent: params.agent ?? "",
-		callerBudget: callerEnv.callerBudget,
-		callerSpawnable: callerEnv.callerSpawnable,
+		parentBudget: parentEnv.parentBudget,
+		parentSpawnable: parentEnv.parentSpawnable,
 		targetSpawning: agentDefs?.spawning ?? false,
 		targetSpawnDepth: agentDefs?.spawnDepth,
 		targetSpawnWidth: agentDefs?.spawnWidth,
 		targetVisibleTo: agentDefs?.visibleTo ?? ["all"],
-		envDepthCeiling: callerEnv.envDepthCeiling,
-		envWidthCeiling: callerEnv.envWidthCeiling,
+		envDepthCeiling: parentEnv.envDepthCeiling,
+		envWidthCeiling: parentEnv.envWidthCeiling,
 	});
 	if (!spawnPolicy.allowed) return `Error: ${spawnPolicy.reason ?? "Spawn policy denied this target."}`;
 	return null;
@@ -422,7 +422,7 @@ export function registerSubagentCoreTools(
 				const children = getRequestedChildren(params as SubagentToolParams);
 				const widthLimit = getSpawnWidthLimit();
 				if (children.length > widthLimit) return getBatchWidthValidationError(children.length, widthLimit);
-				const currentAgent = parseSpawnEnv(process.env).callerAgent ?? undefined;
+				const currentAgent = parseSpawnEnv(process.env).parentAgent ?? undefined;
 				const prepared = children.map((child) => {
 					const agentDefs = runtime.loadAgentDefaults(child.agent, ctx.cwd);
 					const error = getLaunchError(child, agentDefs, currentAgent);

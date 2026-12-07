@@ -95,18 +95,18 @@ function loadAgentDefaults(
 }
 
 function resolvePreparedSpawnPolicy(params: SubagentParamsInput, agentDefs: AgentDefaults | null): SpawnPolicyResult {
-	const callerEnv = parseSpawnEnv(process.env);
+	const parentEnv = parseSpawnEnv(process.env);
 	return resolveSpawnPolicy({
-		callerAgent: callerEnv.callerAgent,
+		parentAgent: parentEnv.parentAgent,
 		targetAgent: params.agent,
-		callerBudget: callerEnv.callerBudget,
-		callerSpawnable: callerEnv.callerSpawnable,
+		parentBudget: parentEnv.parentBudget,
+		parentSpawnable: parentEnv.parentSpawnable,
 		targetSpawning: agentDefs?.spawning ?? false,
 		targetSpawnDepth: agentDefs?.spawnDepth,
 		targetSpawnWidth: agentDefs?.spawnWidth,
 		targetVisibleTo: agentDefs?.visibleTo ?? ["all"],
-		envDepthCeiling: callerEnv.envDepthCeiling,
-		envWidthCeiling: callerEnv.envWidthCeiling,
+		envDepthCeiling: parentEnv.envDepthCeiling,
+		envWidthCeiling: parentEnv.envWidthCeiling,
 	});
 }
 
