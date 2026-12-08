@@ -76,6 +76,29 @@ describe("background job control", () => {
 		assert.equal(formatJobList(listJobs(join(createTestDir(), "none"))), "No background jobs in this session.");
 	});
 
+	it("never reports a job as lost while its runner writes the result and exits", async () => {
+		// The runner writes result.json and exits right away. A read of the result
+		// before that and a liveness check after it saw "lost" in about half of these jobs.
+		const jobsDir = join(createTestDir(), "jobs");
+		for (let i = 0; i < 16; i++) {
+			const id = `job-${(0x100 + i).toString(16).padStart(8, "0")}`;
+			const dir = writeJob(jobsDir, id, "sleep 0.05; echo ok");
+			const runner = startRunner(dir);
+			runners.push(runner);
+			let exited = false;
+			void runner.exited.then(() => {
+				exited = true;
+			});
+			const states = new Set<string>();
+			while (!exited) {
+				states.add(summarizeJob(dir).state);
+				await new Promise((resolve) => setTimeout(resolve, 2));
+			}
+			states.add(summarizeJob(dir).state);
+			assert.deepEqual([...states], ["running", "completed"], `${id} went through ${[...states].join(", ")}`);
+		}
+	});
+
 	it("resolves only job IDs inside this session's jobs directory", () => {
 		const root = createTestDir();
 		const mine = join(root, "mine", "jobs");

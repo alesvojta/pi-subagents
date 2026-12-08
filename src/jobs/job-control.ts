@@ -65,12 +65,19 @@ function isRunnerAlive(dir: string): boolean {
 
 export function summarizeJob(dir: string): JobSummary {
 	const spec = readJobSpec(dir);
-	const result = readJobResult(dir);
 	const delivered = existsSync(jobPaths(dir).delivered);
-	if (result) return { spec, dir, state: result.status, durationMs: result.durationMs, delivered, result };
-	// A runner that has not started yet still counts as running; a vanished one is lost.
-	const state = !existsSync(jobPaths(dir).runner) || isRunnerAlive(dir) ? "running" : "lost";
-	return { spec, dir, state, durationMs: Date.now() - Date.parse(spec.createdAt), delivered, result };
+	const finished = (result: JobResult): JobSummary => ({ spec, dir, state: result.status, durationMs: result.durationMs, delivered, result });
+	const result = readJobResult(dir);
+	if (result) return finished(result);
+	// A runner that has not started yet still counts as running.
+	if (!existsSync(jobPaths(dir).runner) || isRunnerAlive(dir)) {
+		return { spec, dir, state: "running", durationMs: Date.now() - Date.parse(spec.createdAt), delivered, result: null };
+	}
+	// The runner writes its result before it exits, so read it again once the runner is gone:
+	// it may have finished between the first read and the liveness check. Only then is it lost.
+	const late = readJobResult(dir);
+	if (late) return finished(late);
+	return { spec, dir, state: "lost", durationMs: Date.now() - Date.parse(spec.createdAt), delivered, result: null };
 }
 
 export function listJobs(jobsDir: string): JobSummary[] {
