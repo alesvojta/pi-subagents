@@ -22,7 +22,7 @@ Source layout:
 - `src/session/` owns JSONL session helpers and trimmed fork-session logic.
 - `src/tools/` owns Pi tool/command implementations and tool policy.
 - `src/rex/` owns Rex CLI access: identity, blocks, placement, events. No barrel; import the file directly.
-- `src/jobs/` owns Rex background shell jobs: the on-disk job contract, the in-pane runner, and launch/watch/delivery. Their tool and command live in `src/tools/job-tools.ts`.
+- `src/jobs/` owns Rex background shell jobs: the on-disk job contract, the in-block runner, and launch/watch/delivery. Their tool and command live in `src/tools/job-tools.ts`.
 - `src/artifact-storage.ts` owns artifact storage roots/paths. `src/launch/prompt-artifacts.ts` owns writing launch prompt/task artifact files. Do not blur these names.
 - `src/types.ts` holds shared runtime types only; do not turn it into a junk drawer.
 
