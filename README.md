@@ -1122,7 +1122,7 @@ Live test knobs:
 - `PI_SUBAGENT_LIVE_MODEL`: the model for live tests
 - `PI_SUBAGENT_KEEP_E2E_TMP`: keep the temporary directories of live tests
 - `PI_SUBAGENT_ALLOW_VERIFIED_E2E`: opt-in for the llm-as-a-verifier live test
-- `PI_SUBAGENT_LIVE_VERIFIER_MODEL`: the verifier model for the llm-as-a-verifier live test (`provider/model` on a backend with logprobs, see [Which backends work](#which-backends-work)). Its API key is resolved as for any verifier; see [The verifier model](#the-verifier-model)
+- `PI_SUBAGENT_LIVE_VERIFIER_MODEL`: the verifier model for the llm-as-a-verifier live test (`provider/model` on a backend with logprobs, see [Which backends work](#which-backends-work)). Its API key is resolved as for any verifier; see [The verifier model](#the-verifier-model). When it is set, `npm test` also sends one live capability probe to this model; when it is unset, that test is skipped
 - `PI_SUBAGENT_PROVIDER_RECOVERY_DELAYS_MS`: override the provider-error recovery backoff windows (comma-separated ms, e.g. `10000,11000,12000`) so a live Pi process can exercise the wait → nudge → kill path without waiting the full 30/60/90s. Values below 10000ms are clamped so recovery does not race Pi's own default auto-retry backoff. Defaults to the production `30000,60000,90000`.
 
 ## Credits

@@ -2,6 +2,7 @@ import { existsSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, it } from "node:test";
 import { getPackagedCriteriaDir } from "../../src/vf/criteria.ts";
+import { resolveVerifierModel } from "../../src/vf/verifier-profile.ts";
 import { candidateWorktreeBranchName } from "../../src/vf/worktrees.ts";
 import { retryVerifiedRunVerification, waitForVerifiedRunResult } from "../../src/vf/run/client.ts";
 import { acquireVerifiedRunDeliveryLease, verifiedRunFilePaths } from "../../src/vf/run/types.ts";
@@ -23,8 +24,9 @@ import {
  *
  * Bridge-level tests drive the REAL runner.py inside the managed venv with
  * the mock backend (no live API key). Supervisor-level tests run the REAL
- * detached supervisor over REAL git worktrees. The real-DeepSeek canary runs
- * only when DEEPSEEK_API_KEY is present.
+ * detached supervisor over REAL git worktrees. The live canary runs only when
+ * PI_SUBAGENT_LIVE_VERIFIER_MODEL names a verifier model (provider/model from
+ * your Pi config, on a backend with logprobs).
  */
 
 const RUN_TIMEOUT = 120_000;
@@ -103,9 +105,12 @@ describe("verifier capability probe (bridge)", () => {
 		);
 	});
 
-	const maybeLiveIt = process.env.DEEPSEEK_API_KEY ? it : it.skip;
-	maybeLiveIt("probes the real DeepSeek backend: A-T coverage + canary pass (live)", async () => {
-		const probe = await runVerifierProbe({ model: "deepseek-v4-flash", criteriaPath, env: {} });
+	const liveVerifierModel = process.env.PI_SUBAGENT_LIVE_VERIFIER_MODEL?.trim();
+	const maybeLiveIt = liveVerifierModel ? it : it.skip;
+	maybeLiveIt("probes the real verifier backend: A-T coverage + canary pass (live)", async () => {
+		// Resolved like a launch resolves llm-as-a-verifier-model: model id, :thinking, URL and key.
+		const verifier = resolveVerifierModel({ override: liveVerifierModel, baseCwd: process.cwd() });
+		const probe = await runVerifierProbe({ model: verifier.model, thinking: verifier.thinking, criteriaPath, env: verifier.env });
 		assert.ok(probe.coverage.scoreA.length >= 3, `score_A covers ${probe.coverage.scoreA.length} A-T letters`);
 		assert.ok(probe.coverage.scoreB.length >= 3);
 		assert.ok(probe.canary.goodScore > probe.canary.badScore, "obviously-good outranks obviously-bad");
