@@ -56,6 +56,8 @@ const extensionSource = join(repoRoot, "src", "index.ts");
  * }}
  */
 export function setup(label, options = {}) {
+	// The model first, so a missing one fails before anything is created.
+	const model = options.modelOverride ?? requireLiveTestModel();
 	const tmpRoot = mkdtempSync(join(tmpdir(), `pi-fm-${label}-`));
 	const configDir = join(tmpRoot, "agent");
 	const agentsDir = join(configDir, "agents");
@@ -66,7 +68,6 @@ export function setup(label, options = {}) {
 	const sourceConfigDir =
 		envConfigDir && existsSync(join(envConfigDir, "auth.json")) ? envConfigDir : join(homedir(), ".pi", "agent");
 	const keepTmp = process.env.PI_SUBAGENT_KEEP_E2E_TMP === "1";
-	const model = options.modelOverride ?? requireLiveTestModel();
 
 	mkdirSync(sessionDir, { recursive: true });
 	mkdirSync(agentsDir, { recursive: true });

@@ -18,8 +18,9 @@ import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
+import { requireLiveTestModel } from "./live-test-guard.mjs";
 
-const PARENT_MODEL = process.env.FORK_LIVE_PARENT_MODEL ?? "nahcrof/deepseek-v4-flash:medium";
+const PARENT_MODEL = requireLiveTestModel();
 const CHILD_AGENT = "fork-compact-probe";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));

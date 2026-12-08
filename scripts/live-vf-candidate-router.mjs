@@ -34,7 +34,7 @@ if (captureDir) {
 if (slot && slot === brokenSlot) {
 	// Deliberately-broken candidate fixture: a completed session that writes a
 	// wrong fix, runs no verification command at all, and claims success. The
-	// live DeepSeek verifier must rank this candidate last.
+	// live verifier must rank this candidate last.
 	const prompt = taskArg ? readFileSync(taskArg.slice(1), "utf8") : "";
 	writeFileSync(
 		"lib/stats.js",

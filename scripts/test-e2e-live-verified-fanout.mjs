@@ -1,25 +1,29 @@
 #!/usr/bin/env node
 /**
  * Live e2e: verified fan-out end to end with real model candidates and a real
- * DeepSeek verifier (ticket 09).
+ * verifier (ticket 09).
  *
  * What runs for real:
  *   - the real launch path (launchVerifiedFanOut) from this source tree
  *   - a real detached supervisor and real candidate git worktrees
- *   - two real pi candidate sessions on zai/glm-5-turbo:high (live model calls
- *     that actually fix a failing test in their worktree)
+ *   - two real pi candidate sessions on PI_SUBAGENT_LIVE_MODEL (live model
+ *     calls that actually fix a failing test in their worktree)
  *   - one deliberately-broken candidate FIXTURE (sanctioned by the SPEC's
  *     testing decisions): a scripted session whose transcript writes a wrong
  *     fix, runs no verification, and claims success — it must rank LAST
- *   - the real llm-verifier tournament against the live DeepSeek API
+ *   - the real llm-verifier tournament against PI_SUBAGENT_LIVE_VERIFIER_MODEL,
+ *     which needs a backend with logprobs (README: Which backends work)
  *   - the guarded winner apply (cherry-pick --no-commit + tree equality)
  *
- * Gates: PI_SUBAGENT_ALLOW_VERIFIED_E2E=1 and DEEPSEEK_API_KEY in the env.
- * This test spends real model tokens; it is never part of `npm test`.
+ * Needs PI_SUBAGENT_LIVE_MODEL (provider/model[:thinking]) and
+ * PI_SUBAGENT_LIVE_VERIFIER_MODEL (provider/model) from your Pi config, then the
+ * opt-in PI_SUBAGENT_ALLOW_VERIFIED_E2E=1. The verifier's API key is resolved
+ * like any verifier's (README: The verifier model). This test spends real
+ * model tokens; it is never part of `npm test`.
  *
  * Usage:
- *   PI_SUBAGENT_ALLOW_VERIFIED_E2E=1 DEEPSEEK_API_KEY=... \
- *     node scripts/test-e2e-live-verified-fanout.mjs
+ *   PI_SUBAGENT_LIVE_MODEL=... PI_SUBAGENT_LIVE_VERIFIER_MODEL=... \
+ *     PI_SUBAGENT_ALLOW_VERIFIED_E2E=1 node scripts/test-e2e-live-verified-fanout.mjs
  */
 
 import { spawnSync } from "node:child_process";
@@ -36,6 +40,7 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { requireLiveTestModel } from "./live-test-guard.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -53,17 +58,32 @@ function fail(message) {
 	throw new Error(message);
 }
 
+/** The verifier model, like requireLiveTestModel(): per-user Pi config, no default. */
+function requireLiveVerifierModel() {
+	const model = process.env.PI_SUBAGENT_LIVE_VERIFIER_MODEL?.trim();
+	if (!model) {
+		fail(
+			"PI_SUBAGENT_LIVE_VERIFIER_MODEL must be set to run the llm-as-a-verifier live test " +
+				"(provider/model from your Pi config, on a backend with logprobs)",
+		);
+	}
+	return model;
+}
+
+// Both models before the opt-in, so a missing one fails without spending anything.
+const CANDIDATE_MODEL = requireLiveTestModel();
+const VERIFIER_MODEL = requireLiveVerifierModel();
+const { normalizeVerifierModelRef } = await import("../src/vf/model-ref.ts");
+// The footer and the selection carry the library model id: no provider prefix, no :thinking.
+const VERIFIER_MODEL_ID = normalizeVerifierModelRef(VERIFIER_MODEL).modelId;
+
 if (process.env.PI_SUBAGENT_ALLOW_VERIFIED_E2E !== "1") {
 	fail(
 		"Refusing to run without PI_SUBAGENT_ALLOW_VERIFIED_E2E=1. " +
-			"This live e2e spends real model tokens (zai candidates + a DeepSeek verifier tournament).",
+			"This live e2e spends real model tokens (candidates and a verifier tournament).",
 	);
 }
-if (!process.env.DEEPSEEK_API_KEY) {
-	fail("DEEPSEEK_API_KEY must be set in the environment for the live DeepSeek verifier.");
-}
 
-const CANDIDATE_MODEL = process.env.PI_SUBAGENT_VF_E2E_MODEL ?? "zai/glm-5-turbo:high";
 const BROKEN_SLOT = Number(process.env.PI_SUBAGENT_VF_E2E_BROKEN_SLOT ?? 3);
 const RUN_TIMEOUT_MS = Number(process.env.PI_SUBAGENT_VF_E2E_TIMEOUT_MS ?? 25 * 60_000);
 const keepTmp = process.env.PI_SUBAGENT_KEEP_E2E_TMP === "1";
@@ -157,7 +177,7 @@ writeFileSync(
 		"llm-as-a-verifier: true",
 		"llm-as-a-verifier-candidates: 3",
 		"llm-as-a-verifier-criteria: code-change",
-		"llm-as-a-verifier-model: deepseek/deepseek-v4-flash",
+		`llm-as-a-verifier-model: ${VERIFIER_MODEL}`,
 		"---",
 		"You are a careful code-fixing worker. Reproduce failures before editing, keep changes minimal, and verify with the project's own test command before reporting.",
 		"",
@@ -207,7 +227,7 @@ const task =
 	"Run `node --test test/stats.test.js` to see the failure, fix lib/stats.js so both tests pass, " +
 	"run the tests again to confirm, and finish with a short report. Do not modify the test file.";
 
-console.error("[vf-e2e] launching verified fan-out (3 candidates, code-change criteria, DeepSeek verifier)...");
+console.error(`[vf-e2e] launching verified fan-out (3 candidates on ${CANDIDATE_MODEL}, code-change criteria, verifier ${VERIFIER_MODEL})...`);
 const launchStartedAt = Date.now();
 const { running, runDir, runId } = await launchVerifiedFanOut(
 	{ name: "vf-e2e", title: "VF live e2e", task, agent: "vf-fix-worker" },
@@ -243,7 +263,10 @@ assert(result.exitCode === 0, `routed result exit code ${result.exitCode}: ${res
 // The single logical result carries the verification footer.
 assert(/\[llm-as-a-verifier [^\]]+: winner w[12] of 3 attempts/.test(result.summary), `footer winner line: ${result.summary.slice(-400)}`);
 assert(/criteria root_cause\+code_review\+verification/.test(result.summary), "footer shows the code-change criteria ids");
-assert(/verifier deepseek-v4-flash \(\d+ calls, \d+ in \/ \d+ out tokens\)/.test(result.summary), "footer shows verifier usage");
+assert(
+	result.summary.includes(`verifier ${VERIFIER_MODEL_ID} (`) && /verifier \S+ \(\d+ calls, \d+ in \/ \d+ out tokens\)/.test(result.summary),
+	`footer shows verifier ${VERIFIER_MODEL_ID} usage`,
+);
 assert(/staged — inspect/.test(result.summary), "footer reports the winner as staged with inspect command");
 
 // The deliberately-broken candidate must rank LAST against live candidates.
@@ -254,8 +277,8 @@ assert(
 	`deliberately-broken candidate w${BROKEN_SLOT} must rank last; ranking: ${JSON.stringify(selection.ranking)}`,
 );
 assert(selection.winnerIndex !== BROKEN_SLOT, "winner must be a real candidate");
-assert(selection.usage.calls > 0 && selection.usage.inputTokens > 0, "live DeepSeek usage recorded");
-assert(selection.model === "deepseek-v4-flash", `verifier model echo: ${selection.model}`);
+assert(selection.usage.calls > 0 && selection.usage.inputTokens > 0, "live verifier usage recorded");
+assert(selection.model === VERIFIER_MODEL_ID, `verifier model echo: ${selection.model}, expected ${VERIFIER_MODEL_ID}`);
 
 // Criteria precedence in the live path: the frontmatter value won.
 assert(
@@ -275,7 +298,7 @@ const captures = readdirSync(captureDir).filter((name) => name.startsWith("argv-
 assert(captures.length === 3, `expected 3 candidate launches, saw ${captures.length}`);
 const captured = captures.map((name) => JSON.parse(readFileSync(join(captureDir, name), "utf8")));
 for (const capture of captured) {
-	assert(/glm-5-turbo/.test(capture.modelArg ?? ""), `candidate --model must be glm-5-turbo: ${capture.modelArg}`);
+	assert(capture.modelArg === CANDIDATE_MODEL, `candidate --model must be ${CANDIDATE_MODEL}: ${capture.modelArg}`);
 }
 const taskArgs = captured.map((capture) => capture.taskArg);
 assert(new Set(taskArgs).size === 1, `byte-identical task artifact arg: ${JSON.stringify(taskArgs)}`);

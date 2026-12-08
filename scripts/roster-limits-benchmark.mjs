@@ -7,7 +7,7 @@
  * mustMatch / mustNotMatch regexes over the final assistant text.
  *
  * Usage:
- *   PI_SUBAGENT_LIVE_MODEL=zai/glm-5-turbo \
+ *   PI_SUBAGENT_LIVE_MODEL=provider/model \
  *     node scripts/roster-limits-benchmark.mjs <probes.json> <results.json>
  *
  * Probes file shape:
