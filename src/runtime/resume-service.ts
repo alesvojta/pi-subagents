@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadAgentDefaults as loadAgentDefaultsFromDefinitions } from "../agents/definitions.ts";
-import { assertModelAllowed, buildModelRef, splitModelRef } from "../agents/model-refs.ts";
+import { assertModelAllowed, buildModelRef } from "../agents/model-refs.ts";
 import { getArtifactStorageRoot } from "../artifact-storage.ts";
 import { buildAppendSystemInheritancePlan } from "../launch/append-system.ts";
 import { openChildBlock } from "../launch/child-block.ts";
@@ -19,6 +19,7 @@ import {
 	getPersistedSessionParityArgs,
 	normalizeModelRef,
 	resolveAvailableModelRef,
+	splitModelRefThinking,
 } from "../launch/prep.ts";
 import { writeResumeTaskArtifact } from "../launch/prompt-artifacts.ts";
 import {
@@ -96,16 +97,6 @@ export interface ResumeSessionInput {
 	parentSessionId?: string;
 }
 
-function splitResumeModelRef(
-	model: string,
-	fallbackThinking: string | undefined,
-): { model: string; thinking: string | undefined; explicitThinking: boolean } {
-	const split = splitModelRef(model);
-	return split.thinking === undefined
-		? { model, thinking: fallbackThinking, explicitThinking: false }
-		: { model: split.model, thinking: split.thinking, explicitThinking: true };
-}
-
 export function resolveResumeLaunchMetadataForInvocation(
 	launchMetadata: PersistedSubagentLaunchMetadata | undefined,
 	requestedModel: string | undefined,
@@ -124,7 +115,7 @@ export function resolveResumeLaunchMetadataForInvocation(
 	if (!baseModel) {
 		throw new Error("Cannot apply thinking override without a persisted model.");
 	}
-	const requested = splitResumeModelRef(baseModel, requestedThinking ?? launchMetadata.thinking);
+	const requested = splitModelRefThinking(baseModel, requestedThinking ?? launchMetadata.thinking);
 	const explicitThinking = requested.explicitThinking || requestedThinking != null;
 	const resolved = resolveAvailableModelRef(
 		requested.model,

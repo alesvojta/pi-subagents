@@ -351,7 +351,7 @@ describe("child launch plan", () => {
 						],
 					},
 				}),
-			/does not support thinking level 'ultra'.*Supported levels: off, minimal, low, medium, high, max/,
+			/Unknown model override 'zai-messages\/glm-5\.2:ultra'/,
 		);
 	});
 
@@ -530,5 +530,69 @@ describe("child launch plan", () => {
 		});
 
 		assert.equal(plan.effectiveModelRef, "zai-messages/glm-5-turbo:off");
+	});
+
+	describe("model ids that end in a non-thinking suffix", () => {
+		const cwd = createTestDir();
+		const base = {
+			parentCwd: cwd,
+			parentSessionDir: join(cwd, "parent-sessions"),
+			parentModelRef: "x/parent",
+			parentThinking: "medium",
+			modelRegistry: {
+				getAvailable: () => [
+					{ provider: "x", id: "y:free", reasoning: true },
+					{ provider: "x", id: "parent", reasoning: true },
+				],
+			},
+		};
+		const params = { name: "free", task: "say hi", title: "Free", agent: "free" };
+
+		it("keeps :free in the agent model and takes thinking from frontmatter", async () => {
+			const plan = await buildChildLaunchPlan({ ...base, params, agentDefs: { model: "x/y:free", thinking: "low" } });
+			assert.equal(plan.effectiveModel, "x/y:free");
+			assert.equal(plan.effectiveThinking, "low");
+			assert.equal(plan.effectiveModelRef, "x/y:free:low");
+		});
+
+		it("lets a thinking suffix after :free win over frontmatter thinking", async () => {
+			const plan = await buildChildLaunchPlan({ ...base, params, agentDefs: { model: "x/y:free:high", thinking: "low" } });
+			assert.equal(plan.effectiveModel, "x/y:free");
+			assert.equal(plan.effectiveThinking, "high");
+			assert.equal(plan.effectiveModelRef, "x/y:free:high");
+		});
+
+		it("accepts a launch model override that ends in :free", async () => {
+			const plan = await buildChildLaunchPlan({ ...base, params: { ...params, model: "x/y:free" }, agentDefs: null });
+			assert.equal(plan.effectiveModel, "x/y:free");
+			assert.equal(plan.effectiveThinking, "medium");
+			assert.equal(plan.effectiveModelRef, "x/y:free:medium");
+
+			const withThinking = await buildChildLaunchPlan({
+				...base,
+				params: { ...params, model: "x/y:free:high" },
+				agentDefs: null,
+			});
+			assert.equal(withThinking.effectiveModelRef, "x/y:free:high");
+		});
+
+		it("checks allowed-models entries that end in :free", async () => {
+			const plan = await buildChildLaunchPlan({
+				...base,
+				params: { ...params, model: "x/y:free", thinking: "low" },
+				agentDefs: { model: "x/parent", allowedModels: "x/y:free" },
+			});
+			assert.equal(plan.effectiveModelRef, "x/y:free:low");
+
+			await assert.rejects(
+				() =>
+					buildChildLaunchPlan({
+						...base,
+						params: { ...params, model: "x/y:free:high" },
+						agentDefs: { model: "x/parent", allowedModels: "x/y:free:low" },
+					}),
+				/Model 'x\/y:free:high' is not allowed for agent 'free'/,
+			);
+		});
 	});
 });

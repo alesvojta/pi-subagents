@@ -332,4 +332,50 @@ describe("resume model launch configuration", () => {
 			/Unknown model override 'missing-model'/,
 		);
 	});
+
+	it("keeps :free in model ids on resume and checks allowed-models against it", () => {
+		const base = {
+			version: 2 as const,
+			timestamp: "2026-12-09T00:00:00.000Z",
+			name: "free",
+			mode: "background" as const,
+			sessionMode: "lineage-only" as const,
+			parentClosePolicy: "terminate" as const,
+			async: true,
+			model: "x/y:free",
+			thinking: "low",
+			modelRef: "x/y:free:low",
+			definitionModel: "x/y:free",
+			definitionThinking: "low",
+			allowedModels: "x/z:free",
+			allowModelOverride: true,
+			denyTools: [],
+			noContextFiles: false,
+			noSession: false,
+			agentConfigDir: "/tmp",
+			cwd: "/tmp",
+			boundarySystemPrompt: true,
+		};
+		const registry = {
+			getAvailable: () => [
+				{ provider: "x", id: "y:free", reasoning: true },
+				{ provider: "x", id: "z:free", reasoning: true },
+			],
+		};
+
+		const defaultAllowed = resolveResumeLaunchMetadataForInvocationForTest(base, "x/y:free", registry);
+		assert.equal(defaultAllowed?.model, "x/y:free");
+		assert.equal(defaultAllowed?.thinking, "low");
+		assert.equal(defaultAllowed?.modelRef, "x/y:free:low");
+
+		const otherFree = resolveResumeLaunchMetadataForInvocationForTest(base, "x/z:free", registry, "high");
+		assert.equal(otherFree?.model, "x/z:free");
+		assert.equal(otherFree?.thinking, "high");
+		assert.equal(otherFree?.modelRef, "x/z:free:high");
+
+		assert.throws(
+			() => resolveResumeLaunchMetadataForInvocationForTest(base, "x/y:free:high", registry),
+			/Model 'x\/y:free:high' is not allowed for agent 'free'/,
+		);
+	});
 });

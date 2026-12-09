@@ -60,6 +60,7 @@ import "./launch/skill-visibility.test.ts";
 import "./launch/resume-model-config.test.ts";
 import "./launch/env-frontmatter.test.ts";
 import "./agents/definitions-agent-list.test.ts";
+import "./agents/model-refs.test.ts";
 import "./agents/agent-list-runtime-contract.test.ts";
 import "./agents/spawn-fields.test.ts";
 import "./agents/timeout-fields.test.ts";

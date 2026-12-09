@@ -1,3 +1,5 @@
+import { parseArgs } from "@earendil-works/pi-coding-agent";
+
 export function parseAllowedModels(raw: string | undefined): string[] {
 	if (!raw?.trim()) return [];
 	return raw
@@ -6,14 +8,28 @@ export function parseAllowedModels(raw: string | undefined): string[] {
 		.filter(Boolean);
 }
 
-/** Split Pi's provider/model[:thinking] syntax without duplicating Pi's level list. */
+/**
+ * Whether `value` is a Pi thinking level. Pi keeps its level list private, so
+ * ask its public CLI parser, which accepts `--thinking` only for a valid level.
+ */
+function isPiThinkingLevel(value: string): boolean {
+	return parseArgs(["--thinking", value]).thinking !== undefined;
+}
+
+/**
+ * Split Pi's provider/model[:thinking] syntax. Model ids may contain colons
+ * (OpenRouter's `:free`), so only a valid Pi thinking level after the last
+ * colon is a thinking suffix; any other suffix belongs to the model id.
+ */
 export function splitModelRef(ref: string): {
 	model: string;
 	thinking?: string;
 } {
 	const idx = ref.lastIndexOf(":");
 	if (idx === -1) return { model: ref };
-	return { model: ref.slice(0, idx), thinking: ref.slice(idx + 1) };
+	const suffix = ref.slice(idx + 1);
+	if (!isPiThinkingLevel(suffix)) return { model: ref };
+	return { model: ref.slice(0, idx), thinking: suffix };
 }
 
 /**
