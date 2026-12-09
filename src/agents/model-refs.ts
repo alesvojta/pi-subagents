@@ -12,7 +12,7 @@ export function parseAllowedModels(raw: string | undefined): string[] {
  * Whether `value` is a Pi thinking level. Pi keeps its level list private, so
  * ask its public CLI parser, which accepts `--thinking` only for a valid level.
  */
-function isPiThinkingLevel(value: string): boolean {
+export function isPiThinkingLevel(value: string): boolean {
 	return parseArgs(["--thinking", value]).thinking !== undefined;
 }
 

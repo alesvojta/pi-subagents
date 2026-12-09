@@ -107,6 +107,33 @@ describe("verifier model ref normalization", () => {
 		assert.throws(() => normalizeVerifierModelRef("a/b/c"), /must be provider\/model/);
 		assert.throws(() => normalizeVerifierModelRef("nonsense/"), /empty provider or model id/);
 	});
+
+	it("keeps a suffix that is not a thinking level, such as OpenRouter's :free, in the model id", () => {
+		assert.deepEqual(normalizeVerifierModelRef("x/y:free"), {
+			provider: "x",
+			modelId: "y:free",
+			thinking: null,
+			normalizedRef: "x/y:free",
+		});
+		assert.deepEqual(normalizeVerifierModelRef("x/y:free:high"), {
+			provider: "x",
+			modelId: "y:free",
+			thinking: "high",
+			normalizedRef: "x/y:free:high",
+		});
+		assert.equal(normalizeVerifierModelRef("x/y:none").thinking, "off");
+		assert.equal(normalizeVerifierModelRef("x/y").thinking, null);
+	});
+
+	it("still rejects Pi thinking levels the verifier library does not know", () => {
+		for (const level of ["minimal", "medium", "xhigh"]) {
+			assert.throws(
+				() => normalizeVerifierModelRef(`x/y:${level}`),
+				/invalid :thinking suffix\. Use one of off, low, high, max\./,
+				level,
+			);
+		}
+	});
 });
 
 describe("verifier model selection (deterministic doors)", () => {

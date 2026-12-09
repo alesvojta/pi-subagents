@@ -6,6 +6,8 @@
  * reads agent config dirs and would cycle back into definitions).
  */
 
+import { isPiThinkingLevel } from "../agents/model-refs.ts";
+
 /** Reasoning efforts the library's `DEEPSEEK_EFFORT` setting understands. */
 export const LIBRARY_REASONING_EFFORTS = ["off", "low", "high", "max"] as const;
 export type LibraryReasoningEffort = (typeof LIBRARY_REASONING_EFFORTS)[number];
@@ -51,13 +53,16 @@ export function normalizeVerifierModelRef(ref: string): NormalizedVerifierModelR
 	if (colon !== -1) {
 		const suffix = trimmed.slice(colon + 1).trim();
 		const effort = EFFORT_ALIASES[suffix.toLowerCase()];
-		if (!effort) {
+		if (effort) {
+			thinking = effort;
+			main = trimmed.slice(0, colon).trim();
+		} else if (isPiThinkingLevel(suffix)) {
+			// A Pi thinking level the library cannot run. Any other suffix
+			// (OpenRouter's `:free`) belongs to the model id.
 			throw new VerifierModelError(
 				`Verifier model ref ${JSON.stringify(ref)} has an invalid :thinking suffix. Use one of ${LIBRARY_REASONING_EFFORTS.join(", ")}.`,
 			);
 		}
-		thinking = effort;
-		main = trimmed.slice(0, colon).trim();
 	}
 	let provider: string | null = null;
 	let modelId = main;
