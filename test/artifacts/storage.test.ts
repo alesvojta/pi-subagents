@@ -20,6 +20,7 @@ import {
 	resolveArtifactProjectRoot,
 	resolveSessionArtifactPath,
 	rmSync,
+	tmpdir,
 	writeFileSync,
 } from "../support/index.ts";
 
@@ -108,6 +109,14 @@ describe("artifact storage", () => {
 
 		assert.equal(getArtifactProjectName(nested), "real-project");
 		assert.equal(getProjectArtifactsDir(nested), join(explicitRoot, "real-project", "artifacts"));
+	});
+});
+
+describe("test-suite artifact storage root", () => {
+	it("defaults to a private temp root instead of ~/.pi/history", () => {
+		const root = getArtifactStorageRoot();
+		assert.notEqual(root, join(homedir(), ".pi", "history"));
+		assert.ok(root.startsWith(tmpdir()), root);
 	});
 });
 

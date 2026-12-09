@@ -1,4 +1,6 @@
 import { afterEach, beforeEach } from "node:test";
+// Must run before ORIGINAL_ENV is captured below.
+import "./artifact-root.ts";
 
 export const TRACKED_ENV_KEYS = [
 	"DEEPSEEK_API_KEY",
