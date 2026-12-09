@@ -90,6 +90,7 @@ import { adoptVerifiedRuns } from "./vf/run/adopt.ts";
 import { setRexChildRecordScope } from "./runtime/rex-child-records.ts";
 import { reattachRexChildren } from "./runtime/rex-reattach.ts";
 import { createOrchestratorController } from "./runtime/orchestrator-controller.ts";
+import { isSubagentChildEnvironment } from "./runtime/orchestrator-policy.ts";
 
 export { classifyAssistantMessageForMixedBatch as classifyAssistantMessageForMixedBatchForTest } from "./runtime/batch-classifier.ts";
 export { shouldAwaitSubagentLaunch as shouldAwaitSubagentLaunchForTest } from "./runtime/running-registry.ts";
@@ -146,9 +147,14 @@ export default function subagentsExtension(pi: ExtensionAPI) {
 	// Background jobs do not depend on named agents; they only need Rex.
 	registerJobTools(pi, (name) => !(process.env.PI_DENY_TOOLS ?? "").split(",").map((s) => s.trim()).includes(name));
 	// An invalid agent file is skipped, not fatal: warn once per session start.
+	// Without a UI (pi -p, RPC) the warning goes to stderr, leaving stdout to
+	// the answer or protocol. A background child stays quiet: its parent keeps
+	// the child's stderr to explain a failure, and already warned itself.
 	const warnInvalidAgentDefinitions = (_event: unknown, ctx: ExtensionContext) => {
 		const warning = formatInvalidAgentDefinitionsWarning(getInvalidAgentDefinitions(ctx.cwd));
-		if (warning && ctx.hasUI) ctx.ui.notify(warning, "warning");
+		if (!warning) return;
+		if (ctx.hasUI) ctx.ui.notify(warning, "warning");
+		else if (!isSubagentChildEnvironment()) process.stderr.write(`${warning}\n`);
 	};
 	if (getEffectiveAgentDefinitions().length === 0) {
 		if (getInvalidAgentDefinitions().length > 0) pi.on("session_start", warnInvalidAgentDefinitions);

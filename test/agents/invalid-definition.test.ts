@@ -37,7 +37,10 @@ function writeAgents(setup: { global?: Record<string, string>; project?: Record<
  * Load the extension in `cwd` and start a session; returns the registered tools, the UI notices,
  * and helpers to restart the session and read the roster the next turn would carry.
  */
-function startExtension(cwd: string): {
+function startExtension(
+	cwd: string,
+	options: { hasUI?: boolean } = {},
+): {
 	tools: string[];
 	notices: Array<{ message: string; level: string }>;
 	startSession: (reason: string) => void;
@@ -67,7 +70,7 @@ function startExtension(cwd: string): {
 	const notices: Array<{ message: string; level: string }> = [];
 	const ctx = {
 		cwd,
-		hasUI: true,
+		hasUI: options.hasUI ?? true,
 		ui: { setWidget() {}, notify: (message: string, level: string) => notices.push({ message, level }) },
 		sessionManager: { getHeader: () => ({ id: "parent", type: "session", timestamp: "", cwd }) },
 	};
@@ -152,6 +155,77 @@ describe("invalid agent definitions", () => {
 		const { notices } = startExtension(projectDir);
 
 		assert.deepEqual(notices.filter((notice) => notice.level === "warning"), []);
+	});
+});
+
+/** Run `fn` with process.stderr.write captured; returns what was written. */
+function captureStderr(fn: () => void): string {
+	const chunks: string[] = [];
+	const original = process.stderr.write;
+	process.stderr.write = ((chunk: string | Uint8Array) => {
+		chunks.push(String(chunk));
+		return true;
+	}) as typeof process.stderr.write;
+	try {
+		fn();
+	} finally {
+		process.stderr.write = original;
+	}
+	return chunks.join("");
+}
+
+describe("invalid-agent warning without a UI", () => {
+	afterEach(() => resetSubagentStateForTest());
+
+	it("writes the warning to stderr once, ending in a newline, instead of a UI notice", () => {
+		const { projectDir } = writeAgents({
+			project: { good: "name: good\ndescription: Good agent.", broken: `name: broken\n${BROKEN_FIELD}` },
+		});
+
+		let notices: Array<{ message: string; level: string }> = [];
+		const stderr = captureStderr(() => {
+			notices = startExtension(projectDir, { hasUI: false }).notices;
+		});
+
+		assert.match(stderr, /^\[pi-subagents\] Skipped 1 invalid agent definition;/);
+		assert.match(stderr, /- broken: on-timeout must be .* in .*broken\.md\.\n$/);
+		assert.equal(stderr.match(/Skipped/g)?.length, 1, stderr);
+		assert.deepEqual(notices, []);
+	});
+
+	it("writes nothing to stderr when every agent definition is valid", () => {
+		const { projectDir } = writeAgents({ project: { good: "name: good\ndescription: Good agent." } });
+
+		const stderr = captureStderr(() => startExtension(projectDir, { hasUI: false }));
+
+		assert.equal(stderr, "");
+	});
+
+	it("keeps a background child's stderr free of the warning, since its parent shows that stderr on failure", () => {
+		const { projectDir } = writeAgents({
+			project: { good: "name: good\ndescription: Good agent.", broken: `name: broken\n${BROKEN_FIELD}` },
+		});
+		process.env.PI_SUBAGENT_SESSION = join(projectDir, "child.jsonl");
+		process.env.PI_SUBAGENT_NAME = "worker";
+
+		const stderr = captureStderr(() => startExtension(projectDir, { hasUI: false }));
+
+		assert.equal(stderr, "");
+	});
+
+	it("keeps the UI notice, not stderr, for an interactive child with a UI", () => {
+		const { projectDir } = writeAgents({
+			project: { good: "name: good\ndescription: Good agent.", broken: `name: broken\n${BROKEN_FIELD}` },
+		});
+		process.env.PI_SUBAGENT_NAME = "worker";
+
+		let notices: Array<{ message: string; level: string }> = [];
+		const stderr = captureStderr(() => {
+			notices = startExtension(projectDir).notices;
+		});
+
+		assert.equal(stderr, "");
+		assert.equal(notices.filter((notice) => notice.level === "warning").length, 1, JSON.stringify(notices));
 	});
 });
 
