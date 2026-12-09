@@ -33,8 +33,16 @@ function writeAgents(setup: { global?: Record<string, string>; project?: Record<
 	return { configDir, projectDir };
 }
 
-/** Load the extension in `cwd` and start a session; returns the registered tools and the UI notices. */
-function startExtension(cwd: string): { tools: string[]; notices: Array<{ message: string; level: string }> } {
+/**
+ * Load the extension in `cwd` and start a session; returns the registered tools, the UI notices,
+ * and helpers to restart the session and read the roster the next turn would carry.
+ */
+function startExtension(cwd: string): {
+	tools: string[];
+	notices: Array<{ message: string; level: string }>;
+	startSession: (reason: string) => void;
+	nextRoster: () => string | undefined;
+} {
 	const tools: string[] = [];
 	const handlers = new Map<string, Array<(event: unknown, ctx: unknown) => unknown>>();
 	const prevCwd = process.cwd();
@@ -63,10 +71,22 @@ function startExtension(cwd: string): { tools: string[]; notices: Array<{ messag
 		ui: { setWidget() {}, notify: (message: string, level: string) => notices.push({ message, level }) },
 		sessionManager: { getHeader: () => ({ id: "parent", type: "session", timestamp: "", cwd }) },
 	};
-	for (const handler of handlers.get("session_start") ?? []) {
-		handler({ type: "session_start", reason: "startup" }, ctx);
-	}
-	return { tools, notices };
+	const startSession = (reason: string) => {
+		for (const handler of handlers.get("session_start") ?? []) {
+			handler({ type: "session_start", reason }, ctx);
+		}
+	};
+	const nextRoster = () => {
+		for (const handler of handlers.get("before_agent_start") ?? []) {
+			const result = handler({ type: "before_agent_start", prompt: "", systemPrompt: "" }, ctx) as
+				| { message?: { customType?: string; content?: string } }
+				| undefined;
+			if (result?.message?.customType === "subagent_roster") return result.message.content;
+		}
+		return undefined;
+	};
+	startSession("startup");
+	return { tools, notices, startSession, nextRoster };
 }
 
 describe("invalid agent definitions", () => {
@@ -132,5 +152,79 @@ describe("invalid agent definitions", () => {
 		const { notices } = startExtension(projectDir);
 
 		assert.deepEqual(notices.filter((notice) => notice.level === "warning"), []);
+	});
+});
+
+describe("invalid agents in the roster", () => {
+	afterEach(() => resetSubagentStateForTest());
+
+	it("lists an invalid agent with its error apart from the launchable agents", () => {
+		const { projectDir } = writeAgents({
+			project: { good: "name: good\ndescription: Good agent.", broken: `name: broken\n${BROKEN_FIELD}` },
+		});
+
+		const roster = startExtension(projectDir).nextRoster() ?? "";
+
+		const launchable = roster.slice(roster.indexOf("<subagent-roster>"), roster.indexOf("</subagent-roster>"));
+		assert.match(launchable, /`good`: Good agent\./);
+		assert.doesNotMatch(launchable, /broken/);
+		const invalid = roster.slice(roster.indexOf("<invalid-agents>"), roster.indexOf("</invalid-agents>"));
+		assert.match(invalid, /`broken`: on-timeout must be "report" or "block-resume" \(got "sometimes"\) in .*broken\.md/);
+		assert.match(roster, /names an agent listed in <invalid-agents>, say its definition is invalid/);
+	});
+
+	it("renders no invalid-agents section when every definition is valid", () => {
+		const { projectDir } = writeAgents({ project: { good: "name: good\ndescription: Good agent." } });
+
+		const roster = startExtension(projectDir).nextRoster() ?? "";
+
+		assert.match(roster, /`good`: Good agent\./);
+		assert.doesNotMatch(roster, /invalid-agents/);
+	});
+
+	it("refreshes the roster on reload when a file turns invalid and again when it is fixed", () => {
+		// `helper` has no description, so it is never launchable: only the invalid section changes.
+		const { projectDir } = writeAgents({
+			project: { good: "name: good\ndescription: Good agent.", helper: "name: helper" },
+		});
+		const helperFile = join(projectDir, ".pi", "agents", "helper.md");
+		const session = startExtension(projectDir);
+		assert.ok(session.nextRoster());
+
+		writeFileSync(helperFile, `---\nname: helper\n${BROKEN_FIELD}\n---\n\nBody.`);
+		session.startSession("reload");
+		assert.match(session.nextRoster() ?? "", /`helper`: on-timeout must be/);
+
+		writeFileSync(helperFile, "---\nname: helper\n---\n\nBody.");
+		session.startSession("reload");
+		const fixed = session.nextRoster();
+		assert.ok(fixed, "a fixed file refreshes the roster");
+		assert.doesNotMatch(fixed, /invalid-agents/);
+	});
+
+	it("keeps invalid agents out of a child's roster, since their visible-to cannot be read", () => {
+		const { projectDir } = writeAgents({
+			project: {
+				good: "name: good\ndescription: Good agent.\nvisible-to: all",
+				broken: `name: broken\n${BROKEN_FIELD}`,
+			},
+		});
+		process.env.PI_SUBAGENT_AGENT = "planner";
+
+		const roster = startExtension(projectDir).nextRoster() ?? "";
+
+		assert.match(roster, /`good`: Good agent\./);
+		assert.doesNotMatch(roster, /broken|invalid-agents/);
+	});
+
+	it("sends the invalid agents even when no valid agent has a description to list", () => {
+		const { projectDir } = writeAgents({
+			project: { helper: "name: helper", broken: `name: broken\n${BROKEN_FIELD}` },
+		});
+
+		const roster = startExtension(projectDir).nextRoster() ?? "";
+
+		assert.match(roster, /No agents are spawnable in this session\./);
+		assert.match(roster, /`broken`: on-timeout must be/);
 	});
 });

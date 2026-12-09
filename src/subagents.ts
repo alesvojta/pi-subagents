@@ -1,9 +1,10 @@
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { readFileSync } from "node:fs";
-import type { AgentListEntry } from "./agents/agent-list.ts";
+import type { AgentListEntry, InvalidAgentListEntry } from "./agents/agent-list.ts";
 import {
 	getAgentListEntries as getAgentListEntriesFromDefinitions,
 	getAgentListSignature,
+	getInvalidAgentListEntries,
 	renderAgentListReminder,
 } from "./agents/agent-list.ts";
 import type { AgentDefaults } from "./agents/definitions.ts";
@@ -107,12 +108,16 @@ export function loadAgentDefaults(
 	return loadAgentDefaultsFromDefinitions(agentName, cwdHint, baseCwd, resolveSubagentCwd);
 }
 
-function getAgentListEntries(baseCwd = process.cwd()): AgentListEntry[] {
+function getAgentListEntries(baseCwd = process.cwd()): {
+	entries: AgentListEntry[];
+	invalid: InvalidAgentListEntry[];
+} {
 	const parentEnv = parseSpawnEnv(process.env);
-	return getAgentListEntriesFromDefinitions(baseCwd, resolveTaskSessionMode, {
-		parentAgent: parentEnv.parentAgent,
-		parentSpawnable: parentEnv.parentSpawnable,
-	});
+	const options = { parentAgent: parentEnv.parentAgent, parentSpawnable: parentEnv.parentSpawnable };
+	return {
+		entries: getAgentListEntriesFromDefinitions(baseCwd, resolveTaskSessionMode, options),
+		invalid: getInvalidAgentListEntries(baseCwd, options),
+	};
 }
 
 function resolveEffectiveSessionMode(
@@ -239,14 +244,14 @@ export default function subagentsExtension(pi: ExtensionAPI) {
 			lastAmbientRosterSignature = null;
 		}
 
-		const entries = getAgentListEntries(ctx.cwd);
-		const signature = getAgentListSignature(entries);
+		const { entries, invalid } = getAgentListEntries(ctx.cwd);
+		const signature = getAgentListSignature(entries, invalid);
 		// A headless parent awaits every launch, so the roster must not promise
 		// a later report the model would otherwise plan around.
-		const rosterOptions = { awaitAllLaunches: isHeadlessLaunchSession(ctx.hasUI) };
+		const rosterOptions = { awaitAllLaunches: isHeadlessLaunchSession(ctx.hasUI), invalid };
 		if (entries.length === 0) {
 			const hasDescribedAgents = getEffectiveAgentDefinitions(ctx.cwd).some((agent) => agent.description?.trim());
-			if (!hasDescribedAgents && lastAmbientRosterSignature === null) {
+			if (!hasDescribedAgents && invalid.length === 0 && lastAmbientRosterSignature === null) {
 				pendingAmbientRoster = null;
 				return;
 			}

@@ -1,5 +1,5 @@
 import type { ResolvedAgentDefinition } from "./definitions.ts";
-import { getEffectiveAgentDefinitions } from "./definitions.ts";
+import { getEffectiveAgentDefinitions, getInvalidAgentDefinitions } from "./definitions.ts";
 import { buildModelRef, parseAllowedModels } from "./model-refs.ts";
 import { formatTimeoutSeconds } from "../runtime/timeout-budget.ts";
 import { resolveVerifierCandidateCount } from "../vf/criteria.ts";
@@ -90,6 +90,25 @@ export function getAgentListEntries(
 		}));
 }
 
+/** An agent file that failed validation: named in the roster so the model can report why it cannot run. */
+export interface InvalidAgentListEntry {
+	name: string;
+	/** The definition error, including the file path. */
+	error: string;
+}
+
+/**
+ * Invalid agent files for the roster. Only the root parent sees them: a broken
+ * file's `visible-to` cannot be read, so children never learn of it.
+ */
+export function getInvalidAgentListEntries(
+	baseCwd: string,
+	options: AgentListOptions = { parentAgent: null, parentSpawnable: true },
+): InvalidAgentListEntry[] {
+	if (options.parentAgent !== null) return [];
+	return getInvalidAgentDefinitions(baseCwd).map((agent) => ({ name: agent.name, error: agent.message }));
+}
+
 /** Controls how launch timing is described in the agent roster. */
 export interface AgentListRenderOptions {
 	/**
@@ -97,6 +116,8 @@ export interface AgentListRenderOptions {
 	 * later regardless of its own `async` setting.
 	 */
 	awaitAllLaunches?: boolean;
+	/** Agent files that failed validation; rendered apart from the launchable agents. */
+	invalid?: InvalidAgentListEntry[];
 }
 
 function getToolReturn(entry: AgentListEntry, awaitAllLaunches: boolean): "wait_here" | "later_message" {
@@ -246,7 +267,21 @@ function renderOptionalRule(enabled: boolean, rule: string): string[] {
 	return enabled ? [rule] : [];
 }
 
-function renderAgentListRules(flags: AgentListReminderFlags, awaitAllLaunches: boolean): string[] {
+function renderInvalidAgents(invalid: InvalidAgentListEntry[]): string[] {
+	if (invalid.length === 0) return [];
+	return [
+		"<invalid-agents>",
+		"These agent files failed validation and cannot be launched until the user fixes them:",
+		...invalid.map((agent) => `- \`${agent.name}\`: ${agent.error}`),
+		"</invalid-agents>",
+	];
+}
+
+function renderAgentListRules(
+	flags: AgentListReminderFlags,
+	awaitAllLaunches: boolean,
+	hasInvalidAgents: boolean,
+): string[] {
 	return [
 		"- Agent names are exact values for subagent.agent or children[].agent.",
 		...renderToolReturnRules(awaitAllLaunches),
@@ -280,12 +315,17 @@ function renderAgentListRules(flags: AgentListReminderFlags, awaitAllLaunches: b
 			flags.hasVerifiedFanOut,
 			"- `llm-as-a-verifier: true` means one launch runs several independent attempts of the task and an LLM verifier picks the best one; you receive exactly one result. Wait for that result before you launch this agent again. It needs a clean Git tree — the launch fails immediately otherwise.",
 		),
+		...renderOptionalRule(
+			hasInvalidAgents,
+			"- If the user names an agent listed in <invalid-agents>, say its definition is invalid, quote its error, and stop; do not launch any other agent.",
+		),
 		"- If the user names an agent that is not listed, say it was not found and stop; do not suggest a different listed agent.",
 	];
 }
 
 export function renderAgentListReminder(entries: AgentListEntry[], options: AgentListRenderOptions = {}): string {
 	const awaitAllLaunches = options.awaitAllLaunches === true;
+	const invalid = options.invalid ?? [];
 	const flags = getAgentListReminderFlags(entries);
 	const agentLines = renderAgentListEntries(entries, awaitAllLaunches);
 	const body = [
@@ -293,37 +333,38 @@ export function renderAgentListReminder(entries: AgentListEntry[], options: Agen
 		"<subagent-roster>",
 		agentLines.join("\n\n"),
 		"</subagent-roster>",
+		...renderInvalidAgents(invalid),
 		"<subagent-rules>",
-		...renderAgentListRules(flags, awaitAllLaunches),
+		...renderAgentListRules(flags, awaitAllLaunches, invalid.length > 0),
 		"</subagent-rules>",
 	].join("\n");
 	return `<system-reminder>\n${body}\n</system-reminder>`;
 }
 
-export function getAgentListSignature(entries: AgentListEntry[]): string {
-	return JSON.stringify(
-		entries.map((entry) => ({
-			name: entry.name,
-			source: entry.source,
-			mode: entry.mode,
-			sessionMode: entry.sessionMode,
-			async: entry.async,
-			autoExit: entry.autoExit,
-			description: entry.description,
-			model: entry.model,
-			thinking: entry.thinking,
-			allowedModels: entry.allowedModels,
-			allowModelOverride: entry.allowModelOverride,
-			spawning: entry.spawning,
-			spawnDepth: entry.spawnDepth,
-			spawnWidth: entry.spawnWidth,
-			timeout: entry.timeout,
-			idleTimeout: entry.idleTimeout,
-			llmAsVerifier: entry.llmAsVerifier,
-			llmAsVerifierCandidates: entry.llmAsVerifierCandidates,
-			contextWarn: entry.contextWarnThreshold !== undefined ? getContextWarnPercent(entry) ?? null : undefined,
-			reportContextUsage: entry.reportContextUsage,
-			visibleTo: entry.visibleTo,
-		})),
-	);
+export function getAgentListSignature(entries: AgentListEntry[], invalid: InvalidAgentListEntry[] = []): string {
+	const launchable = entries.map((entry) => ({
+		name: entry.name,
+		source: entry.source,
+		mode: entry.mode,
+		sessionMode: entry.sessionMode,
+		async: entry.async,
+		autoExit: entry.autoExit,
+		description: entry.description,
+		model: entry.model,
+		thinking: entry.thinking,
+		allowedModels: entry.allowedModels,
+		allowModelOverride: entry.allowModelOverride,
+		spawning: entry.spawning,
+		spawnDepth: entry.spawnDepth,
+		spawnWidth: entry.spawnWidth,
+		timeout: entry.timeout,
+		idleTimeout: entry.idleTimeout,
+		llmAsVerifier: entry.llmAsVerifier,
+		llmAsVerifierCandidates: entry.llmAsVerifierCandidates,
+		contextWarn: entry.contextWarnThreshold !== undefined ? getContextWarnPercent(entry) ?? null : undefined,
+		reportContextUsage: entry.reportContextUsage,
+		visibleTo: entry.visibleTo,
+	}));
+	// Without invalid agents the signature keeps its earlier shape, so an upgrade does not resend the roster.
+	return JSON.stringify(invalid.length > 0 ? { launchable, invalid } : launchable);
 }
