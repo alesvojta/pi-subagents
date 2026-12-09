@@ -67,17 +67,14 @@ export function normalizeVerifierModelRef(ref: string): NormalizedVerifierModelR
 	let provider: string | null = null;
 	let modelId = main;
 	if (main.includes("/")) {
+		// Like Pi, the provider ends at the first "/"; the model id keeps the
+		// rest, because ids such as OpenRouter's `vendor/model` contain slashes.
 		const parts = main.split("/").map((part) => part.trim());
-		if (parts.length !== 2) {
-			throw new VerifierModelError(
-				`Verifier model ref ${JSON.stringify(ref)} must be provider/model or model (got ${parts.length} "/"-separated parts).`,
-			);
-		}
-		if (!parts[0] || !parts[1]) {
+		if (parts.some((part) => !part)) {
 			throw new VerifierModelError(`Verifier model ref ${JSON.stringify(ref)} has an empty provider or model id.`);
 		}
 		provider = parts[0];
-		modelId = parts[1];
+		modelId = parts.slice(1).join("/");
 	}
 	if (!modelId) throw new VerifierModelError(`Verifier model ref ${JSON.stringify(ref)} has an empty model id.`);
 	const normalizedRef = `${provider ? `${provider}/` : ""}${modelId}${thinking ? `:${thinking}` : ""}`;

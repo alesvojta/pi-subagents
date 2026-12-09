@@ -69,7 +69,7 @@ describe("llm-as-a-verifier field split (candidates/model/criteria)", () => {
 			"deepseek/deepseek-v4-flash:high",
 		);
 		assert.equal(loadDefinition("llm-as-a-verifier-model: deepseek-v4-flash")?.llmAsVerifierModel, "deepseek-v4-flash");
-		for (const bad of ["deepseek/deepseek-v4-flash/extra", "deepseek/", "/model", "provider/model:medium", ""]) {
+		for (const bad of ["deepseek//deepseek-v4-flash", "deepseek/", "/model", "provider/model:medium", ""]) {
 			assert.throws(() => loadDefinition(`llm-as-a-verifier-model: ${bad}`), /llm-as-a-verifier-model/);
 		}
 	});
@@ -77,6 +77,13 @@ describe("llm-as-a-verifier field split (candidates/model/criteria)", () => {
 	it("loads a verifier model whose id ends in OpenRouter's :free", () => {
 		assert.equal(loadDefinition("llm-as-a-verifier-model: x/y:free")?.llmAsVerifierModel, "x/y:free");
 		assert.equal(loadDefinition("llm-as-a-verifier-model: x/y:free:high")?.llmAsVerifierModel, "x/y:free:high");
+	});
+
+	it("loads a verifier model whose id contains a slash, as on OpenRouter", () => {
+		assert.equal(
+			loadDefinition("llm-as-a-verifier-model: openrouter/nvidia/x:free")?.llmAsVerifierModel,
+			"openrouter/nvidia/x:free",
+		);
 	});
 
 	it("stores the criteria value verbatim and rejects an empty one", () => {

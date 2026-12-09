@@ -104,8 +104,33 @@ describe("verifier model ref normalization", () => {
 	it("keeps the shared grammar strict", () => {
 		assert.equal(normalizeVerifierModelRef("deepseek/m").normalizedRef, "deepseek/m");
 		assert.equal(normalizeVerifierModelRef("deepseek/m:high").modelId, "m");
-		assert.throws(() => normalizeVerifierModelRef("a/b/c"), /must be provider\/model/);
 		assert.throws(() => normalizeVerifierModelRef("nonsense/"), /empty provider or model id/);
+	});
+
+	it("splits the provider at the first slash, so a model id may contain slashes as on OpenRouter", () => {
+		assert.deepEqual(normalizeVerifierModelRef("openrouter/nvidia/x:free"), {
+			provider: "openrouter",
+			modelId: "nvidia/x:free",
+			thinking: null,
+			normalizedRef: "openrouter/nvidia/x:free",
+		});
+		assert.deepEqual(normalizeVerifierModelRef("openrouter/nvidia/x:free:high"), {
+			provider: "openrouter",
+			modelId: "nvidia/x:free",
+			thinking: "high",
+			normalizedRef: "openrouter/nvidia/x:free:high",
+		});
+		assert.equal(normalizeVerifierModelRef("a/b").modelId, "b");
+		assert.deepEqual(
+			{ ...normalizeVerifierModelRef("b") },
+			{ provider: null, modelId: "b", thinking: null, normalizedRef: "b" },
+		);
+	});
+
+	it("rejects an empty provider or an empty part of the model id", () => {
+		for (const ref of ["/m", "p/", "p//m", "p/m/", "/a/b"]) {
+			assert.throws(() => normalizeVerifierModelRef(ref), /empty provider or model id/, ref);
+		}
 	});
 
 	it("keeps a suffix that is not a thinking level, such as OpenRouter's :free, in the model id", () => {
@@ -297,6 +322,27 @@ describe("verifier model selection (deterministic doors)", () => {
 			() => resolveVerifierModel({ override: "opencode/missing", baseCwd: roots.baseCwd, env: EMPTY_ENV }),
 			/no usable endpoint/,
 		);
+	});
+
+	it("finds the stored endpoint of a model id that contains a slash, as on OpenRouter", () => {
+		const roots = withProfileDirs({
+			modelsStore: {
+				openrouter: {
+					models: [
+						{ id: "nvidia/x", baseUrl: "https://paid.example/v1" },
+						{ id: "nvidia/x:free", baseUrl: "https://free.example/v1" },
+					],
+				},
+			},
+		});
+		const resolved = resolveVerifierModel({
+			override: "openrouter/nvidia/x:free:high",
+			baseCwd: roots.baseCwd,
+			env: EMPTY_ENV,
+		});
+		assert.equal(resolved.model, "nvidia/x:free");
+		assert.equal(resolved.thinking, "high");
+		assert.equal(resolved.env.OPENAI_BASE_URL, "https://free.example/v1");
 	});
 
 	it("an unknown provider uses the exported generic door; nothing exported fails closed", () => {
