@@ -46,7 +46,8 @@ const SUBAGENT_TITLE_DESCRIPTION =
 const SUBAGENT_MODEL_DESCRIPTION =
 	"Model routing/cost control only. Omit unless the user named a concrete model for this launch. " +
 	"Do not infer a model from quality, depth, urgency, safety, or cost language. " +
-	"Never invent or upgrade models. Format: provider/model; put provider/model:thinking suffix in `thinking`.";
+	"Never invent or upgrade models. Format: provider/model. Keep any colon that is part of the model id " +
+	"(for example OpenRouter's `:free`); put the thinking level in `thinking`.";
 
 const SUBAGENT_THINKING_DESCRIPTION =
 	"Child runtime thinking level only. Omit unless the user named a concrete thinking level for this launch. " +

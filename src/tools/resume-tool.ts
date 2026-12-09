@@ -93,7 +93,8 @@ export function registerSubagentResumeTool(
 					description:
 						"Model routing/cost control only. Omit to keep the original launch model. " +
 						"Set only when the user named a concrete model for this resume; do not infer it from quality, depth, urgency, safety, or cost language. " +
-						"Format: provider/model[:thinking]. Ignored when allow-model-override: false.",
+						"Format: provider/model[:thinking]. Keep any colon that is part of the model id (for example OpenRouter's `:free`). " +
+						"Ignored when allow-model-override: false.",
 				}),
 			),
 			thinking: Type.Optional(
