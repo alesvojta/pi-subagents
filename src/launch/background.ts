@@ -33,6 +33,7 @@ import {
 } from "./prep.ts";
 import { writeTaskArtifact } from "./prompt-artifacts.ts";
 import { expandSubagentTask } from "./task-expansion.ts";
+import { traceSubagentLaunch } from "./trace.ts";
 
 export interface BackgroundLaunchRuntime {
 	getContextWindow(modelRef: string | undefined): number | undefined;
@@ -146,6 +147,13 @@ export async function launchBackgroundSubagent(
 		envVars[PI_SUBAGENT_TIMEOUT_STARTED_AT] = String(startTime);
 	}
 	clearSubagentExitSidecar(prepared.subagentSessionFile);
+	traceSubagentLaunch("background.spawn", {
+		id,
+		name: params.name,
+		sessionFile: prepared.subagentSessionFile,
+		piArgs: plan.args,
+		command: invocation.command,
+	});
 	const child = spawn(invocation.command, invocation.args, {
 		cwd: launch.forcedCwd ?? prepared.runtimePaths.effectiveCwd ?? ctx.cwd,
 		detached: true,

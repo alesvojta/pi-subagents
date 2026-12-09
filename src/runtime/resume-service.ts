@@ -28,6 +28,7 @@ import {
 	resolveResumeLaunchMetadata,
 } from "../launch/resume.ts";
 import { expandSubagentTask } from "../launch/task-expansion.ts";
+import { traceSubagentLaunch } from "../launch/trace.ts";
 import { resolveSubagentCwd } from "../launch/runtime-paths.ts";
 import { assertInteractiveChildInRex, requireInsideRex } from "../rex/identity.ts";
 import { clearSubagentExitSidecar } from "../session/exit-sidecar.ts";
@@ -438,11 +439,9 @@ async function resumeSubagentSessionWithoutWidth(
 	};
 
 	if (metadata.mode === "background") {
-		const invocation = getPiInvocation([
-			...buildResumePiArgs(sessionFile, "background"),
-			...extensionArgs,
-			...parityArgs,
-		]);
+		const piArgs = [...buildResumePiArgs(sessionFile, "background"), ...extensionArgs, ...parityArgs];
+		const invocation = getPiInvocation(piArgs);
+		traceSubagentLaunch("resume.spawn", { id, name, sessionFile, piArgs, command: invocation.command });
 		const child = spawn(invocation.command, invocation.args, {
 			...(resumeCwd ? { cwd: resumeCwd } : {}),
 			detached: true,
@@ -476,7 +475,7 @@ async function resumeSubagentSessionWithoutWidth(
 			const taskPath = writeResumeTaskArtifact(name, expandedTask, sessionFile, resumeCwd ?? process.cwd());
 			piArgs.push(`@${taskPath}`);
 		}
-		const { block, disposeCapsule } = openChildBlock({
+		const { block, capsulePath, disposeCapsule } = openChildBlock({
 			title: blockTitle,
 			piArgs,
 			cwd: resumeCwd ?? process.cwd(),
@@ -488,6 +487,7 @@ async function resumeSubagentSessionWithoutWidth(
 				mismatchError: "Cannot resume Rex child in a different Rex session",
 			},
 		});
+		traceSubagentLaunch("resume.send", { id, name, blockId: block.blockId, sessionFile, piArgs, capsulePath });
 		running.disposeLaunchCapsule = disposeCapsule;
 		running.block = block;
 	}

@@ -16,6 +16,7 @@ import {
 } from "../launch/prep.ts";
 import { writeResumeTaskArtifact } from "../launch/prompt-artifacts.ts";
 import { buildResumePiArgs, getResumeCwd } from "../launch/resume.ts";
+import { traceSubagentLaunch } from "../launch/trace.ts";
 import { getSkillVisibilitySpec, PI_SUBAGENT_SKILL_VISIBILITY } from "../launch/skill-visibility.ts";
 import { closeBlock } from "../rex/blocks.ts";
 import { assertInteractiveChildInRex, requireInsideRex } from "../rex/identity.ts";
@@ -140,11 +141,16 @@ export async function restartSubagentForTimeoutWrapUp(
 	running.timeoutKillFailed = undefined;
 
 	if (running.mode === "background") {
-		const invocation = getPiInvocation([
-			...buildResumePiArgs(running.sessionFile, "background"),
-			...launch.args,
-		]);
+		const piArgs = [...buildResumePiArgs(running.sessionFile, "background"), ...launch.args];
+		const invocation = getPiInvocation(piArgs);
 		throwIfAborted(signal);
+		traceSubagentLaunch("wrapUp.spawn", {
+			id: running.id,
+			name: running.name,
+			sessionFile: running.sessionFile,
+			piArgs,
+			command: invocation.command,
+		});
 		const child = spawn(invocation.command, invocation.args, {
 			...(launch.cwd ? { cwd: launch.cwd } : {}),
 			detached: true,
@@ -194,6 +200,14 @@ export async function restartSubagentForTimeoutWrapUp(
 				sessionId: metadata.rexSessionId,
 				mismatchError: "Cannot restart Rex child in a different Rex session",
 			},
+		});
+		traceSubagentLaunch("wrapUp.send", {
+			id: running.id,
+			name: running.name,
+			blockId: opened.block.blockId,
+			sessionFile: running.sessionFile,
+			piArgs,
+			capsulePath: opened.capsulePath,
 		});
 		running.disposeLaunchCapsule = opened.disposeCapsule;
 		running.block = opened.block;
