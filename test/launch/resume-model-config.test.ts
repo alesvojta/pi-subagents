@@ -383,4 +383,135 @@ describe("resume model launch configuration", () => {
 			/Thinking level 'free' is not a Pi thinking level, but model 'x\/z:free' exists/,
 		);
 	});
+
+	describe("thinking-only resume", () => {
+		const base = {
+			version: 2 as const,
+			timestamp: "2026-12-09T00:00:00.000Z",
+			name: "scout",
+			mode: "interactive" as const,
+			sessionMode: "lineage-only" as const,
+			parentClosePolicy: "terminate" as const,
+			async: false,
+			allowModelOverride: true,
+			denyTools: [],
+			noContextFiles: false,
+			noSession: false,
+			agentConfigDir: "/tmp",
+			cwd: "/tmp",
+			boundarySystemPrompt: true,
+		};
+		const registry = {
+			getAvailable: () => [
+				{ provider: "p", id: "m", reasoning: true },
+				{ provider: "x", id: "y:free", reasoning: true },
+				{ provider: "q", id: "plain", reasoning: true, thinkingLevelMap: { high: null } },
+			],
+		};
+
+		it("applies the requested thinking to the persisted model instead of its stored suffix", async () => {
+			const resumed = resolveResumeLaunchMetadataForInvocationForTest(
+				{ ...base, model: "p/m", thinking: "low", modelRef: "p/m:low" },
+				undefined,
+				registry,
+				"high",
+			);
+			assert.equal(resumed?.model, "p/m");
+			assert.equal(resumed?.thinking, "high");
+			assert.equal(resumed?.modelRef, "p/m:high");
+			assert.equal(resumed?.modelSource, "resume-override");
+			assert.equal(resumed?.requestedThinkingOverride, "high");
+			assert.deepEqual(await getPersistedSessionParityArgsForTest(resumed), ["--model", "p/m:high", "--no-approve"]);
+		});
+
+		it("keeps a non-thinking suffix such as :free in the persisted model", async () => {
+			const resumed = resolveResumeLaunchMetadataForInvocationForTest(
+				{ ...base, model: "x/y:free", thinking: "low", modelRef: "x/y:free:low" },
+				undefined,
+				registry,
+				"high",
+			);
+			assert.equal(resumed?.model, "x/y:free");
+			assert.equal(resumed?.thinking, "high");
+			assert.equal(resumed?.modelRef, "x/y:free:high");
+			assert.deepEqual(await getPersistedSessionParityArgsForTest(resumed), [
+				"--model",
+				"x/y:free:high",
+				"--no-approve",
+			]);
+		});
+
+		it("falls back to the stored modelRef without its suffix when the model is not persisted", () => {
+			const resumed = resolveResumeLaunchMetadataForInvocationForTest(
+				{ ...base, modelRef: "p/m:low" },
+				undefined,
+				registry,
+				"high",
+			);
+			assert.equal(resumed?.modelRef, "p/m:high");
+		});
+
+		it("keeps a suffix in a requested model ahead of the requested thinking", () => {
+			const resumed = resolveResumeLaunchMetadataForInvocationForTest(
+				{ ...base, model: "p/m", thinking: "low", modelRef: "p/m:low" },
+				"p/m:medium",
+				registry,
+				"high",
+			);
+			assert.equal(resumed?.thinking, "medium");
+			assert.equal(resumed?.modelRef, "p/m:medium");
+		});
+
+		it("checks allowed-models against the resulting thinking level", () => {
+			const pinned = {
+				...base,
+				model: "p/m",
+				thinking: "low",
+				modelRef: "p/m:low",
+				definitionModel: "p/m",
+				definitionThinking: "low",
+				allowedModels: "p/m:low",
+			};
+			assert.throws(
+				() => resolveResumeLaunchMetadataForInvocationForTest(pinned, undefined, registry, "high"),
+				/Model 'p\/m:high' is not allowed for agent 'scout'/,
+			);
+			assert.equal(
+				resolveResumeLaunchMetadataForInvocationForTest(pinned, undefined, registry, "low")?.modelRef,
+				"p/m:low",
+			);
+
+			const anyLevelDefault = resolveResumeLaunchMetadataForInvocationForTest(
+				{ ...pinned, definitionThinking: undefined, allowedModels: "x/y:free" },
+				undefined,
+				registry,
+				"high",
+			);
+			assert.equal(anyLevelDefault?.modelRef, "p/m:high");
+		});
+
+		it("rejects a thinking level the persisted model does not support, as launch does", () => {
+			assert.throws(
+				() =>
+					resolveResumeLaunchMetadataForInvocationForTest(
+						{ ...base, model: "q/plain", thinking: "low", modelRef: "q/plain:low" },
+						undefined,
+						registry,
+						"high",
+					),
+				/Model 'q\/plain' does not support thinking level 'high'/,
+			);
+		});
+
+		it("still ignores the requested thinking when the agent opts out of overrides", () => {
+			const resumed = resolveResumeLaunchMetadataForInvocationForTest(
+				{ ...base, model: "p/m", thinking: "low", modelRef: "p/m:low", allowModelOverride: false },
+				undefined,
+				registry,
+				"high",
+			);
+			assert.equal(resumed?.modelRef, "p/m:low");
+			assert.equal(resumed?.ignoredThinkingOverride, "high");
+		});
+	});
 });

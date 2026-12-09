@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadAgentDefaults as loadAgentDefaultsFromDefinitions } from "../agents/definitions.ts";
-import { assertModelAllowed, buildModelRef } from "../agents/model-refs.ts";
+import { assertModelAllowed, buildModelRef, splitModelRef } from "../agents/model-refs.ts";
 import { getArtifactStorageRoot } from "../artifact-storage.ts";
 import { buildAppendSystemInheritancePlan } from "../launch/append-system.ts";
 import { openChildBlock } from "../launch/child-block.ts";
@@ -111,7 +111,11 @@ export function resolveResumeLaunchMetadataForInvocation(
 			...(requestedThinking ? { ignoredThinkingOverride: requestedThinking } : {}),
 		};
 	}
-	const baseModel = requestedModel ?? launchMetadata.modelRef ?? launchMetadata.model;
+	// A thinking-only resume keeps the persisted model but not its stored
+	// thinking suffix, so the requested level applies. A suffix in a requested
+	// model still wins over requested thinking, as on launch.
+	const persistedModel = launchMetadata.model ?? launchMetadata.modelRef;
+	const baseModel = requestedModel ?? (persistedModel ? splitModelRef(persistedModel).model : undefined);
 	if (!baseModel) {
 		throw new Error("Cannot apply thinking override without a persisted model.");
 	}
