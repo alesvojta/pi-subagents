@@ -377,5 +377,10 @@ describe("resume model launch configuration", () => {
 			() => resolveResumeLaunchMetadataForInvocationForTest(base, "x/y:free:high", registry),
 			/Model 'x\/y:free:high' is not allowed for agent 'free'/,
 		);
+
+		assert.throws(
+			() => resolveResumeLaunchMetadataForInvocationForTest(base, "x/z", registry, "free"),
+			/Thinking level 'free' is not a Pi thinking level, but model 'x\/z:free' exists/,
+		);
 	});
 });

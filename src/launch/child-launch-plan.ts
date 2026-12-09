@@ -2,7 +2,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { getSupportedThinkingLevels } from "@earendil-works/pi-ai";
 import type { AgentDefaults } from "../agents/definitions.ts";
-import { assertModelAllowed, splitModelRef } from "../agents/model-refs.ts";
+import { assertModelAllowed, invalidThinkingLevelMessage, splitModelRef } from "../agents/model-refs.ts";
 import { buildSubagentSessionTitle } from "../agents/titles.ts";
 import { generateSubagentSessionFile, type ResumeMode } from "../session/session-files.ts";
 import { addToolModeDeniedNames, resolveDenyTools } from "../tools/policy.ts";
@@ -100,6 +100,31 @@ export function normalizeModelRef(
 	};
 }
 
+/**
+ * Reject an explicit thinking value that is not a Pi thinking level. When the
+ * value completes a known model id (`x/y` + `free` → `x/y:free`), the caller
+ * most likely split the model id, so point it back to the whole id.
+ */
+function assertThinkingLevel(
+	model: string,
+	thinking: string,
+	available: ReturnType<ModelRegistryLike["getAvailable"]>,
+): void {
+	const invalid = invalidThinkingLevelMessage(thinking);
+	if (!invalid) return;
+	const joined = `${model}:${thinking}`;
+	const match = available.find((candidate) =>
+		joined.includes("/") ? `${candidate.provider}/${candidate.id}` === joined : candidate.id === joined,
+	);
+	if (match) {
+		throw new Error(
+			`Thinking level '${thinking}' is not a Pi thinking level, but model '${joined}' exists. ` +
+				`Pass '${joined}' as model and put only a thinking level in thinking, or leave thinking unset.`,
+		);
+	}
+	throw new Error(invalid);
+}
+
 export function resolveAvailableModelRef(
 	model: string | undefined,
 	thinking: string | undefined,
@@ -110,6 +135,7 @@ export function resolveAvailableModelRef(
 	if (!model || !modelRegistry) return { model, thinking };
 	const available = modelRegistry.getAvailable();
 	if (available.length === 0) return { model, thinking };
+	if (thinking && explicitThinking) assertThinkingLevel(model, thinking, available);
 	const [parentProvider] = parentModelRef?.split("/") ?? [];
 	let resolved = model;
 	let provider: string | undefined;

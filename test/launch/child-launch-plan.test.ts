@@ -594,5 +594,36 @@ describe("child launch plan", () => {
 				/Model 'x\/y:free:high' is not allowed for agent 'free'/,
 			);
 		});
+
+		it("points a thinking value that completes a model id back to the model", async () => {
+			const hint = /Thinking level 'free' is not a Pi thinking level, but model 'x\/y:free' exists\. Pass 'x\/y:free' as model/;
+			await assert.rejects(
+				() => buildChildLaunchPlan({ ...base, params: { ...params, model: "x/y", thinking: "free" }, agentDefs: null }),
+				hint,
+			);
+			await assert.rejects(
+				() =>
+					buildChildLaunchPlan({
+						...base,
+						modelRegistry: {
+							getAvailable: () => [
+								{ provider: "x", id: "y", reasoning: true },
+								{ provider: "x", id: "y:free", reasoning: true },
+							],
+						},
+						params: { ...params, model: "x/y", thinking: "free" },
+						agentDefs: null,
+					}),
+				hint,
+			);
+		});
+
+		it("rejects a thinking value that is not a Pi thinking level with Pi's level list", async () => {
+			await assert.rejects(
+				() =>
+					buildChildLaunchPlan({ ...base, params: { ...params, model: "x/y:free", thinking: "ultra" }, agentDefs: null }),
+				/Invalid thinking level "ultra"\. Valid values: off, minimal, low, medium, high, xhigh, max/,
+			);
+		});
 	});
 });

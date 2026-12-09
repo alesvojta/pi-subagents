@@ -17,6 +17,16 @@ function isPiThinkingLevel(value: string): boolean {
 }
 
 /**
+ * Pi's own message for a value that is not a thinking level (it lists the
+ * valid levels), or undefined when `value` is a valid level.
+ */
+export function invalidThinkingLevelMessage(value: string): string | undefined {
+	const parsed = parseArgs(["--thinking", value]);
+	if (parsed.thinking !== undefined) return undefined;
+	return parsed.diagnostics[0]?.message ?? `Invalid thinking level "${value}".`;
+}
+
+/**
  * Split Pi's provider/model[:thinking] syntax. Model ids may contain colons
  * (OpenRouter's `:free`), so only a valid Pi thinking level after the last
  * colon is a thinking suffix; any other suffix belongs to the model id.
