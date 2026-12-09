@@ -355,12 +355,25 @@ function parseVisibleTo(raw: string | undefined): string[] {
 
 export type ResolveAgentCwd = (cwdHint: string | null, baseCwd: string) => string;
 
-export function getEffectiveAgentDefinitions(
-	baseCwd = process.cwd(),
-	options: { includeDisabled?: boolean } = {},
-): ResolvedAgentDefinition[] {
+/** An agent file whose frontmatter failed validation; it is skipped, not loaded. */
+export interface InvalidAgentDefinition {
+	name: string;
+	path: string;
+	message: string;
+}
+
+/**
+ * Read the global and project agent dirs. A project agent replaces a global
+ * one of the same name. An invalid file keeps its name, so it never lets a
+ * same-named agent from another dir stand in for it.
+ */
+function readAgentDefinitions(
+	baseCwd: string,
+	includeDisabled: boolean,
+): { agents: Map<string, ResolvedAgentDefinition>; invalid: Map<string, InvalidAgentDefinition> } {
 	const configDir = getAgentConfigDir();
 	const agents = new Map<string, ResolvedAgentDefinition>();
+	const invalid = new Map<string, InvalidAgentDefinition>();
 	const dirs = [
 		{
 			path: join(configDir, "agents"),
@@ -378,12 +391,48 @@ export function getEffectiveAgentDefinitions(
 		for (const file of readdirSync(dir)
 			.filter((entry) => entry.endsWith(".md"))
 			.sort((a, b) => a.localeCompare(b))) {
-			const definition = parseAgentDefinition(join(dir, file), source, cwdBase, options.includeDisabled === true);
+			const path = join(dir, file);
+			let definition: ResolvedAgentDefinition | null;
+			try {
+				definition = parseAgentDefinition(path, source, cwdBase, includeDisabled);
+			} catch (error) {
+				const name = readAgentFileName(path);
+				agents.delete(name);
+				invalid.set(name, { name, path, message: error instanceof Error ? error.message : String(error) });
+				continue;
+			}
 			if (!definition) continue;
+			invalid.delete(definition.name);
 			agents.set(definition.name, definition);
 		}
 	}
+	return { agents, invalid };
+}
+
+/** The agent name of a file whose frontmatter did not parse: its `name:` line, else the file name. */
+function readAgentFileName(path: string): string {
+	const frontmatter = readFileSync(path, "utf8").match(/^---\n([\s\S]*?)\n---/)?.[1] ?? "";
+	return frontmatter.match(/^name:[ \t]*(.+)$/m)?.[1].trim() || basename(path, ".md");
+}
+
+export function getEffectiveAgentDefinitions(
+	baseCwd = process.cwd(),
+	options: { includeDisabled?: boolean } = {},
+): ResolvedAgentDefinition[] {
+	const { agents } = readAgentDefinitions(baseCwd, options.includeDisabled === true);
 	return [...agents.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Enabled agent files that failed validation and were skipped. */
+export function getInvalidAgentDefinitions(baseCwd = process.cwd()): InvalidAgentDefinition[] {
+	return [...readAgentDefinitions(baseCwd, false).invalid.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** The startup warning for skipped agent files, or undefined when there are none. */
+export function formatInvalidAgentDefinitionsWarning(invalid: InvalidAgentDefinition[]): string | undefined {
+	if (invalid.length === 0) return undefined;
+	const lines = invalid.map((agent) => `- ${agent.name}: ${agent.message}`);
+	return `[pi-subagents] Skipped ${invalid.length} invalid agent definition${invalid.length === 1 ? "" : "s"}; fix the file to use the agent:\n${lines.join("\n")}`;
 }
 
 /**
@@ -414,5 +463,9 @@ export function loadAgentDefaults(
 	resolveAgentCwd: ResolveAgentCwd,
 ): AgentDefaults | null {
 	const resolvedBaseCwd = resolveAgentCwd(cwdHint ?? null, baseCwd);
-	return getEffectiveAgentDefinitions(resolvedBaseCwd).find((agent) => agent.name === agentName) ?? null;
+	const { agents, invalid } = readAgentDefinitions(resolvedBaseCwd, false);
+	// The named agent's own definition error, not a misleading "not found".
+	const failed = invalid.get(agentName);
+	if (failed) throw new Error(failed.message);
+	return agents.get(agentName) ?? null;
 }

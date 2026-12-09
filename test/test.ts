@@ -109,5 +109,6 @@ import "./runtime/child-exit.test.ts";
 import "./agents/roster-filtering.test.ts";
 import "./agents/roster-limit-fields.test.ts";
 import "./agents/registration-gating.test.ts";
+import "./agents/invalid-definition.test.ts";
 
 import "./runtime/outstanding-work.test.ts";

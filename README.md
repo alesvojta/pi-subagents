@@ -225,6 +225,8 @@ Agents live here:
 
 Project agents override global agents with the same name.
 
+An agent file with an invalid frontmatter value is skipped, and the other agents still load. Pi shows a warning at startup that names the file and the error. The skipped agent keeps its name: a global agent with the same name does not take its place, and launching or resuming it fails with the same error until you fix the file.
+
 A minimal agent:
 
 ```md

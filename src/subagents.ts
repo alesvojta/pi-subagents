@@ -8,7 +8,9 @@ import {
 } from "./agents/agent-list.ts";
 import type { AgentDefaults } from "./agents/definitions.ts";
 import {
+	formatInvalidAgentDefinitionsWarning,
 	getEffectiveAgentDefinitions,
+	getInvalidAgentDefinitions,
 	loadAgentDefaults as loadAgentDefaultsFromDefinitions,
 } from "./agents/definitions.ts";
 import {
@@ -138,7 +140,16 @@ export default function subagentsExtension(pi: ExtensionAPI) {
 	// creating an agent file and starting a session restores the full tool set.
 	// Background jobs do not depend on named agents; they only need Rex.
 	registerJobTools(pi, (name) => !(process.env.PI_DENY_TOOLS ?? "").split(",").map((s) => s.trim()).includes(name));
-	if (getEffectiveAgentDefinitions().length === 0) return;
+	// An invalid agent file is skipped, not fatal: warn once per session start.
+	const warnInvalidAgentDefinitions = (_event: unknown, ctx: ExtensionContext) => {
+		const warning = formatInvalidAgentDefinitionsWarning(getInvalidAgentDefinitions(ctx.cwd));
+		if (warning && ctx.hasUI) ctx.ui.notify(warning, "warning");
+	};
+	if (getEffectiveAgentDefinitions().length === 0) {
+		if (getInvalidAgentDefinitions().length > 0) pi.on("session_start", warnInvalidAgentDefinitions);
+		return;
+	}
+	pi.on("session_start", warnInvalidAgentDefinitions);
 
 	publishRunningSubagentCount(() => runningSubagents.size);
 
