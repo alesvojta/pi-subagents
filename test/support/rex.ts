@@ -75,6 +75,11 @@ if (op === 'block' && args[2] === 'inspect') {
  if (state.probeError) { console.error('Error: server disconnected'); process.exit(1); }
  if (state.closedBlocks?.includes(block)) { console.error('Error: block target "' + block + '" not found'); process.exit(3); }
  json({ last_exit: state.lastExit?.[block] ?? null });
+} else if (op === 'block' && args[2] === 'call' && args[5] === 'ports') {
+ const block = args[4];
+ if (state.closedBlocks?.includes(block)) { console.error('Error: block target "' + block + '" not found'); process.exit(3); }
+ if (state.portsUnsupported) { console.error('Error: unknown method ports'); process.exit(1); }
+ json(state.ports?.[block] ?? { status: 'ok', ports: [], processes: [] });
 } else if (op === 'events') {
  // Streams only lines appended to events.jsonl after it subscribed, like Rex.
  if (state.sessionGone) { console.error('Error: subscribing to events: session target "' + args[3] + '" not found'); process.exit(3); }

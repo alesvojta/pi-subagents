@@ -76,6 +76,46 @@ describe("background job control", () => {
 		assert.equal(formatJobList(listJobs(join(createTestDir(), "none"))), "No background jobs in this session.");
 	});
 
+	it("lists the TCP ports a running job's block listens on, and none once Rex cannot say", () => {
+		const f = useFakeRex();
+		const { job, jobsDir } = launchInSession("npm run dev");
+		f.updateState(() => ({
+			ports: {
+				[job.blockId]: {
+					status: "ok",
+					ports: [
+						{ port: 5173, address: "::1", protocol: "tcp", pid: 41 },
+						{ port: 5173, address: "::1", protocol: "tcp", pid: 41 },
+						{ port: 3000, address: "0.0.0.0", protocol: "tcp", pid: 42 },
+						{ port: 9229, address: "127.0.0.1", protocol: "tcp", pid: 99 },
+					],
+					processes: [{ pid: 41, name: "node" }, { pid: 42, name: "python3" }],
+				},
+			},
+		}));
+
+		const [running] = listJobs(jobsDir);
+		assert.deepEqual(running.ports, [
+			{ address: "0.0.0.0", port: 3000, process: "python3" },
+			{ address: "::1", port: 5173, process: "node" },
+			{ address: "127.0.0.1", port: 9229 },
+		]);
+		assert.match(formatJobList([running]), /\n {2}\$ npm run dev\n {2}listening: \*:3000 \(python3\), \[::1\]:5173 \(node\), 127\.0\.0\.1:9229$/);
+
+		f.updateState(() => ({ portsUnsupported: true }));
+		assert.equal(listJobs(jobsDir)[0].ports, undefined);
+		f.updateState(() => ({ portsUnsupported: false, closedBlocks: [job.blockId] }));
+		assert.equal(listJobs(jobsDir)[0].ports, undefined);
+
+		// A finished job is never asked about; its block may hold a shell that serves something else.
+		f.updateState(() => ({ closedBlocks: [] }));
+		writeResult(job.dir, job.spec.id);
+		const asked = f.calls().filter((call) => call[5] === "ports").length;
+		assert.equal(listJobs(jobsDir)[0].ports, undefined);
+		assert.equal(f.calls().filter((call) => call[5] === "ports").length, asked);
+		assert.doesNotMatch(formatJobList(listJobs(jobsDir)), /listening/);
+	});
+
 	it("never reports a job as lost while its runner writes the result and exits", async () => {
 		// The runner writes result.json and exits right away. A read of the result
 		// before that and a liveness check after it saw "lost" in about half of these jobs.

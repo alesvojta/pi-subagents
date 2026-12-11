@@ -44,6 +44,41 @@ export function tailLines(text: string, lines: number): string {
 	return split.slice(-lines).join("\n");
 }
 
+/** A TCP port a program in a block listens on, as Rex's terminal `ports` method reports it. */
+export interface BlockPort {
+	address: string;
+	port: number;
+	/** Name of the process that holds the port, when Rex could look at it. */
+	process?: string;
+}
+
+/**
+ * TCP ports that programs in an owned block listen on, lowest first. Null when Rex
+ * cannot say: the block is gone, Rex is unreachable, or the server is too old.
+ * Rex may need a moment to see a port a program just opened.
+ */
+export function readBlockPorts(owned: OwnedBlock): BlockPort[] | null {
+	try {
+		const target = followOwnedBlock(owned);
+		const reply = JSON.parse(execFileSync("rex", scopedArgs(target, ["block", "call", "-b", target.blockId, "ports"]),
+			{ ...OPTIONS, timeout: 5000, stdio: "pipe" }));
+		if (!Array.isArray(reply?.ports)) return null;
+		const names = new Map<number, string>();
+		for (const proc of Array.isArray(reply.processes) ? reply.processes : []) {
+			if (typeof proc?.pid === "number" && typeof proc?.name === "string") names.set(proc.pid, proc.name);
+		}
+		const ports = new Map<string, BlockPort>();
+		for (const entry of reply.ports) {
+			if (typeof entry?.port !== "number" || typeof entry?.address !== "string") continue;
+			const name = names.get(entry.pid);
+			ports.set(`${entry.address}:${entry.port}`, { address: entry.address, port: entry.port, ...(name ? { process: name } : {}) });
+		}
+		return [...ports.values()].sort((a, b) => a.port - b.port || a.address.localeCompare(b.address));
+	} catch {
+		return null;
+	}
+}
+
 export function closeBlock(owned: OwnedBlock): void {
 	const target = followOwnedBlock(owned);
 	execFileSync("rex", scopedArgs(target, ["block", "close", target.blockId]), OPTIONS);

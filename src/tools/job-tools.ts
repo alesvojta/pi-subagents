@@ -34,7 +34,8 @@ const JOB_RUN_DESCRIPTION =
 	"Run a long shell command (full test suite, build, dev server, migration) as a background job in its own Rex block. " +
 	"Not for quick commands such as git, ls, grep, cat, or a single test; run those with the plain shell tool. " +
 	"Returns immediately; when the command ends, its status, exit code, last output lines, and full log path arrive automatically as a message. Do not poll.";
-const JOB_LIST_DESCRIPTION = "List this session's background jobs with their state, command, and run time.";
+const JOB_LIST_DESCRIPTION =
+	"List this session's background jobs with their state, command, and run time, and the TCP ports each running job listens on (for example a dev server's URL).";
 const JOB_LOG_DESCRIPTION =
 	"Read part of a background job's output log, running or finished: the last lines (default) or a 1-based line range. " +
 	"Not for waiting on a job; its result arrives automatically.";
@@ -172,7 +173,9 @@ export function registerJobTools(pi: ExtensionAPI, shouldRegister: (name: string
 			execute: async (_toolCallId, _params, _signal, _onUpdate, ctx) => {
 				try {
 					const jobs = listJobs(sessionJobsDir(ctx));
-					return textResult(formatJobList(jobs), { jobs: jobs.map((job) => ({ id: job.spec.id, state: job.state })) });
+					return textResult(formatJobList(jobs), {
+						jobs: jobs.map((job) => ({ id: job.spec.id, state: job.state, ...(job.ports ? { ports: job.ports } : {}) })),
+					});
 				} catch (error) {
 					return errorResult("Failed to list background jobs", error);
 				}

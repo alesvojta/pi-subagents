@@ -3,7 +3,7 @@ import { closeSync, createReadStream, existsSync, openSync, readdirSync, readSyn
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { stripVTControlCharacters } from "node:util";
-import { closeBlock, focusBlock } from "../rex/blocks.ts";
+import { type BlockPort, closeBlock, focusBlock, readBlockPorts } from "../rex/blocks.ts";
 import { BlockGoneError } from "../rex/events.ts";
 import {
 	isJobId,
@@ -32,6 +32,8 @@ export interface JobSummary {
 	durationMs: number;
 	delivered: boolean;
 	result: JobResult | null;
+	/** TCP ports a running job's block listens on; only `listJobs` asks Rex for them. */
+	ports?: BlockPort[];
 }
 
 const JOB_LOG_DEFAULT_LINES = 100;
@@ -87,7 +89,10 @@ export function listJobs(jobsDir: string): JobSummary[] {
 		const dir = findJobDir(jobsDir, id);
 		if (!dir) continue;
 		try {
-			jobs.push(summarizeJob(dir));
+			const summary = summarizeJob(dir);
+			const launched = summary.state === "running" ? loadLaunchedJob(dir) : null;
+			const ports = launched ? readBlockPorts(launched.target) : null;
+			jobs.push(ports?.length ? { ...summary, ports } : summary);
 		} catch {
 			// A half-written job directory is not a job yet.
 		}
@@ -103,6 +108,12 @@ function formatDuration(ms: number): string {
 	return `${Math.floor(minutes / 60)}h${String(minutes % 60).padStart(2, "0")}m`;
 }
 
+/** `127.0.0.1:5173`, `[::1]:5173`, or `*:5173` for every address. */
+function formatPort({ address, port, process }: BlockPort): string {
+	const host = address === "0.0.0.0" || address === "::" ? "*" : address.includes(":") ? `[${address}]` : address;
+	return `${host}:${port}${process ? ` (${process})` : ""}`;
+}
+
 export function formatJobList(jobs: JobSummary[]): string {
 	if (jobs.length === 0) return "No background jobs in this session.";
 	return jobs
@@ -110,7 +121,8 @@ export function formatJobList(jobs: JobSummary[]): string {
 			const exit = job.result?.exitCode != null ? ` exit ${job.result.exitCode}` : "";
 			const command = job.spec.command.split("\n")[0];
 			const shown = command.length > 80 ? `${command.slice(0, 79)}…` : command;
-			return `${job.spec.id}  ${job.state}${exit}  ${formatDuration(job.durationMs)}  ${job.spec.name}\n  $ ${shown}`;
+			const ports = job.ports?.length ? `\n  listening: ${job.ports.map(formatPort).join(", ")}` : "";
+			return `${job.spec.id}  ${job.state}${exit}  ${formatDuration(job.durationMs)}  ${job.spec.name}\n  $ ${shown}${ports}`;
 		})
 		.join("\n");
 }
