@@ -24,7 +24,7 @@ import { dirname, join } from "node:path";
  * an O_EXCL claim file.
  */
 
-export const MANIFEST_VERSION = 1;
+const MANIFEST_VERSION = 1;
 
 export type SupervisorRunState = "running" | "completed" | "failed" | "cancelled";
 
@@ -32,7 +32,7 @@ export function isTerminalState(state: SupervisorRunState): boolean {
 	return state === "completed" || state === "failed" || state === "cancelled";
 }
 
-export interface SupervisorLease {
+interface SupervisorLease {
 	pid: number;
 	leaseId: string;
 	/** Runtime label the supervisor was spawned with (node/bun/...). */
@@ -42,13 +42,13 @@ export interface SupervisorLease {
 }
 
 /** Tracked body process so a replacement supervisor can clean up a stale one. */
-export interface SupervisorBodyProcess {
+interface SupervisorBodyProcess {
 	pid: number;
 	pgid: number;
 	startedAt: string;
 }
 
-export interface ProcessRunRequest {
+interface ProcessRunRequest {
 	kind: "process";
 	command: string;
 	args: string[];
@@ -93,7 +93,7 @@ export interface DeliveryClaim {
 	digest: string;
 }
 
-export class ManifestError extends Error {
+class ManifestError extends Error {
 	constructor(message: string) {
 		super(message);
 		this.name = "ManifestError";
@@ -207,7 +207,7 @@ export function updateManifest(
 	return manifest;
 }
 
-export function digestResult(result: SupervisorRunResult | null): string {
+function digestResult(result: SupervisorRunResult | null): string {
 	return createHash("sha256").update(JSON.stringify(result ?? null)).digest("hex");
 }
 

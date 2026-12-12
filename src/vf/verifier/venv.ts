@@ -50,7 +50,7 @@ interface Marker {
 	createdAt: string;
 }
 
-export function getVerifierVenvRoot(): string {
+function getVerifierVenvRoot(): string {
 	if (process.env.PI_SUBAGENT_LLM_VERIFIER_VENV?.trim()) {
 		return process.env.PI_SUBAGENT_LLM_VERIFIER_VENV.trim();
 	}

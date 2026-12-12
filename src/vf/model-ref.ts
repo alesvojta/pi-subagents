@@ -9,10 +9,10 @@
 import { isPiThinkingLevel } from "../agents/model-refs.ts";
 
 /** Reasoning efforts the library's `DEEPSEEK_EFFORT` setting understands. */
-export const LIBRARY_REASONING_EFFORTS = ["off", "low", "high", "max"] as const;
+const LIBRARY_REASONING_EFFORTS = ["off", "low", "high", "max"] as const;
 export type LibraryReasoningEffort = (typeof LIBRARY_REASONING_EFFORTS)[number];
 
-export const EFFORT_ALIASES: Record<string, LibraryReasoningEffort> = {
+const EFFORT_ALIASES: Record<string, LibraryReasoningEffort> = {
 	off: "off",
 	disabled: "off",
 	none: "off",

@@ -41,7 +41,7 @@ export interface JobLaunchRequest {
 }
 
 /** A model-started job that ends sooner than this gets a hint to run such commands directly. */
-export const SHORT_JOB_MS = 5000;
+const SHORT_JOB_MS = 5000;
 
 const RESULT_WAIT_MS = 3000;
 const RETRY_MS = 1000;

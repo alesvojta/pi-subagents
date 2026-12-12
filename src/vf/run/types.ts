@@ -276,38 +276,6 @@ export function writeVerifiedRunManifest(runDir: string, manifest: VerifiedRunMa
 	atomicWriteFileSync(paths.manifest, `${JSON.stringify(next, null, "\t")}\n`);
 }
 
-/**
- * Claim the terminal result for delivery exactly once (O_EXCL). A parent
- * that quits before delivering leaves the claim absent, so the reattaching
- * parent claims and delivers instead; a claim that exists was honored by
- * exactly one parent session.
- */
-export function claimVerifiedRunDelivery(runDir: string): { claimed: boolean; claimedByPid: number } {
-	const paths = verifiedRunFilePaths(runDir);
-	if (existsSync(paths.deliveryClaim)) {
-		try {
-			const prior = JSON.parse(readFileSync(paths.deliveryClaim, "utf8")) as { pid?: number };
-			return { claimed: false, claimedByPid: prior.pid ?? -1 };
-		} catch {
-			return { claimed: false, claimedByPid: -1 };
-		}
-	}
-	const claim = {
-		claimedAt: new Date().toISOString(),
-		pid: process.pid,
-		digest: createHash("sha256")
-			.update(JSON.stringify(readVerifiedRunManifest(runDir).result ?? null))
-			.digest("hex"),
-	};
-	try {
-		writeFileSync(paths.deliveryClaim, `${JSON.stringify(claim, null, "\t")}\n`, { flag: "wx" });
-	} catch (error) {
-		if ((error as NodeJS.ErrnoException).code === "EEXIST") return { claimed: false, claimedByPid: -1 };
-		throw error;
-	}
-	return { claimed: true, claimedByPid: process.pid };
-}
-
 export function isVerifiedRunDelivered(runDir: string): boolean {
 	// Only a receipt proves delivery; a bare legacy claim does not.
 	return readVerifiedRunDeliveryReceipt(runDir) !== null;

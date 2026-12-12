@@ -26,7 +26,8 @@ import {
  * candidate spawning, settling, and selection all continue under the
  * supervisor when the parent quits, reloads, or is replaced. A parent
  * re-attaches with `attachVerifiedRun` / `waitForVerifiedRunResult` and
- * claims the result exactly once with `claimVerifiedRunDelivery`.
+ * delivers the result exactly once under `acquireVerifiedRunDeliveryLease`
+ * and `writeVerifiedRunDeliveryReceipt`.
  */
 
 function getVerifiedSupervisorEntry(): string {

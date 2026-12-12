@@ -15,7 +15,7 @@ interface SessionEntryView {
 }
 
 /** The agent name a child launch exported, preferring the definition name over the instance handle. */
-export function resolveChildAgentName(env: Readonly<Record<string, string | undefined>>): string | null {
+function resolveChildAgentName(env: Readonly<Record<string, string | undefined>>): string | null {
 	return env.PI_SUBAGENT_AGENT?.trim() || env.PI_SUBAGENT_NAME?.trim() || null;
 }
 

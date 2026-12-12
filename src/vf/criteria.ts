@@ -31,7 +31,7 @@ export function getPackagedCriteriaDir(): string {
 }
 
 /** Criteria-file locations a bare name is tried in, project first. */
-export function getVerifierCriteriaDirs(baseCwd: string): { project: string; global: string } {
+function getVerifierCriteriaDirs(baseCwd: string): { project: string; global: string } {
 	return {
 		project: join(baseCwd, ".pi", "agents", "criteria"),
 		global: join(getAgentConfigDir(), "agents", "criteria"),

@@ -33,7 +33,7 @@ export function verifierBridgeBaseEnv(base: NodeJS.ProcessEnv = process.env): No
  */
 
 /** Exit codes the runner contract defines (see runner.py). */
-export const RUNNER_EXIT_CODES = {
+const RUNNER_EXIT_CODES = {
 	ok: 0,
 	malformed: 2,
 	credentials: 3,
@@ -120,7 +120,7 @@ export interface VerifierSelectRequest {
 	mockVerifier?: MockVerifierConfig | null;
 }
 
-export interface VerifierUsage {
+interface VerifierUsage {
 	calls: number;
 	input_tokens: number;
 	cached_input_tokens: number;
