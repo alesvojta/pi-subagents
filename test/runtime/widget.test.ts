@@ -91,6 +91,29 @@ describe("widget manager direct module tests", () => {
 		assert.doesNotMatch(lines, /\[detached\]/);
 	});
 
+	it("formats header elapsed time past one minute as minutes and seconds", () => {
+		const running: RunningSubagent = {
+			id: "child-1",
+			name: "Research",
+			agent: "researcher",
+			task: "Inspect the auth module.",
+			mode: "background",
+			executionState: "running",
+			deliveryState: "detached",
+			parentClosePolicy: "terminate",
+			blocking: false,
+			async: true,
+			startTime: Date.now() - 61_500,
+			sessionFile: "/tmp/child-1.jsonl",
+			messageCount: 1,
+		};
+
+		const widget = new SubagentWidgetManager(() => [running]);
+		const lines = widget.renderForTest(120).join("\n");
+
+		assert.match(lines, /^● Agents · 1 running · 1m 1s$/m);
+	});
+
 	it("renders widget lines without exceeding the terminal width", () => {
 		const running: RunningSubagent = {
 			id: "child-1",

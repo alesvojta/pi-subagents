@@ -4,7 +4,7 @@ import { formatContextExitNotice, formatFinalContextUsage, formatSessionRef } fr
 import { hasRealSubagentOutput } from "./state.ts";
 import type { WaitRuntime } from "./wait.ts";
 import { formatTimeoutOutcome, formatTimeoutWrapUpOutcome, getTimeoutResultDetails } from "./timeout-budget.ts";
-import { formatElapsed } from "./wiring.ts";
+import { formatElapsed } from "./elapsed-format.ts";
 
 function getSubagentWaitPingResult(running: RunningSubagent, result: SubagentResult, deliveryState: DeliveryState) {
 	return {

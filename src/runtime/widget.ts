@@ -2,6 +2,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { truncateToWidth } from "@earendil-works/pi-tui";
 import { getSubagentActivityStartIndex } from "../session/session-files.ts";
+import { formatLiveElapsedSince } from "./elapsed-format.ts";
 import { readVerifiedRunDisplay, type VerifiedCandidateDisplay } from "../vf/widget.ts";
 import type {
 	RunningSubagent,
@@ -39,10 +40,6 @@ function formatCompactCount(count: number): string {
 		return `${(count / 1_000).toFixed(1).replace(/\.0$/, "")}K`;
 	}
 	return `${count}`;
-}
-
-function formatElapsedMs(startTime: number): string {
-	return `${((Date.now() - startTime) / 1000).toFixed(1)}s`;
 }
 
 function firstNonEmptyLine(text: string, maxLen = 60): string {
@@ -398,7 +395,7 @@ export class SubagentWidgetManager {
 				theme.fg("accent", "●") +
 					" " +
 					theme.fg("accent", "Agents") +
-					theme.fg("dim", ` · ${agents.length} running · ${formatElapsedMs(oldestStartTime)}`),
+					theme.fg("dim", ` · ${agents.length} running · ${formatLiveElapsedSince(oldestStartTime)}`),
 			);
 
 			for (let i = 0; i < visibleAgents.length; i++) {

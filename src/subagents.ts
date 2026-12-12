@@ -30,8 +30,8 @@ export { resolveSubagentConfigDir } from "./launch/runtime-paths.ts";
 export { buildSkillLaunchPlan as buildSkillLaunchPlanForTest } from "./launch/skills.ts";
 
 import { isInsideRex } from "./rex/identity.ts";
+import { formatElapsed } from "./runtime/elapsed-format.ts";
 import {
-	formatElapsed,
 	getLaunchedSubagentResult,
 	getWatcherSignal,
 	launchBackgroundSubagent,

@@ -1,6 +1,7 @@
 import type { AgentToolResult, ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { keyHint } from "@earendil-works/pi-coding-agent";
 import { Box, Text } from "@earendil-works/pi-tui";
+import { formatElapsed as formatElapsedDefault } from "../runtime/elapsed-format.ts";
 import { formatFinalContextUsage } from "../runtime/final-context-usage.ts";
 import type { SubagentPingMessageDetails, SubagentResultMessageDetails } from "../types.ts";
 
@@ -36,12 +37,6 @@ type SubagentBatchDetails = {
 type SubagentBatchArgs = {
 	children?: BatchChildArgs[];
 };
-
-function formatElapsedDefault(seconds: number): string {
-	const s = Math.round(seconds);
-	const m = Math.floor(s / 60);
-	return m > 0 ? `${m}m ${s % 60}s` : `${s}s`;
-}
 
 function expandHint(): string {
 	try {

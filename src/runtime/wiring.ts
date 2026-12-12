@@ -9,6 +9,7 @@ import type { SubagentLaunchContext } from "../launch/prep.ts";
 import { cleanupNoSessionSessionFile } from "../launch/prep.ts";
 import { disposeSubagentLaunchCapsule } from "../launch/env-capsule.ts";
 import { closeBlock } from "../rex/blocks.ts";
+import { formatElapsed } from "./elapsed-format.ts";
 import type {
 	CompletedSubagentResult,
 	RunningSubagent,
@@ -56,12 +57,6 @@ export {
 	runningSubagents,
 	widgetManager,
 } from "./state.ts";
-
-export function formatElapsed(seconds: number): string {
-	const s = Math.round(seconds);
-	const m = Math.floor(s / 60);
-	return m > 0 ? `${m}m ${s % 60}s` : `${s}s`;
-}
 
 function updateWidget() {
 	widgetManager.update();

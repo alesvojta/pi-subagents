@@ -15,7 +15,8 @@ import type {
 	SessionUsage,
 } from "../../types.ts";
 import { canFocusSubagent } from "../subagent-focus.ts";
-import { compactCount, firstLine, formatElapsed, formatElapsedSeconds } from "./render-helpers.ts";
+import { formatLiveElapsed, formatLiveElapsedSince } from "../../runtime/elapsed-format.ts";
+import { compactCount, firstLine } from "./render-helpers.ts";
 import type { DetailSection, OverlayContext, OverlayItem } from "./render-types.ts";
 
 // ─── Section building ───────────────────────────────────────────────────────
@@ -191,7 +192,7 @@ function buildRuntimeSection(isRunning: boolean, r: RunningSubagent | CompletedS
 	const completed = r as CompletedSubagentResult;
 
 	if (isRunning && running.startTime) {
-		fields.push({ label: "elapsed", value: formatElapsed(running.startTime) });
+		fields.push({ label: "elapsed", value: formatLiveElapsedSince(running.startTime) });
 	} else if (completed.elapsed != null) {
 		fields.push({ label: "elapsed", value: `${completed.elapsed}s` });
 	}
@@ -435,7 +436,7 @@ export function buildRunningItems(ctx: OverlayContext): OverlayItem[] {
 		} else if ((a.contextTokens ?? 0) > 0) {
 			stats.push(`${compactCount(a.contextTokens ?? 0)} tokens`);
 		}
-		stats.push(formatElapsed(a.startTime));
+		stats.push(formatLiveElapsedSince(a.startTime));
 
 		items.push({
 			id: a.id,
@@ -508,7 +509,7 @@ export async function buildCompletedItems(ctx: OverlayContext): Promise<OverlayI
 			modelRef: meta?.modelRef,
 			status: r.status === "completed" ? undefined : visual.label,
 			statusColor: r.status === "completed" ? undefined : visual.color,
-			stats: [formatElapsedSeconds(r.elapsed), ...compactStats(sessionStats, r.outputTokens)],
+			stats: [formatLiveElapsed(r.elapsed), ...compactStats(sessionStats, r.outputTokens)],
 			activity: summary,
 			detailSections: sections,
 			canKill: false,
@@ -558,7 +559,7 @@ export async function buildCompletedItems(ctx: OverlayContext): Promise<OverlayI
 					status: recovered.status === "completed" ? undefined : visual.label,
 					statusColor: recovered.status === "completed" ? undefined : visual.color,
 					stats: [
-						...(recovered.elapsed != null ? [formatElapsedSeconds(recovered.elapsed)] : []),
+						...(recovered.elapsed != null ? [formatLiveElapsed(recovered.elapsed)] : []),
 						...compactStats(sessionStats),
 					],
 					activity: summary,
