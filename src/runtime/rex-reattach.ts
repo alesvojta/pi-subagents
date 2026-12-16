@@ -38,9 +38,10 @@ export function reattachRexChildren(
 			mode: "interactive",
 			executionState: "running",
 			deliveryState: "unawaited",
-			// Nobody awaits a reattached child; its result steers in like an async one.
+			// Nobody awaits a reattached child; its result steers in like an async
+			// one, and a one-way child stays one-way.
 			blocking: false,
-			async: true,
+			launch: record.child.launch === "one-way" ? "one-way" : "async",
 			modelContextWindow: runtime.getContextWindow(record.child.modelRef),
 			rexRecordFile: path,
 		};

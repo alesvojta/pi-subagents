@@ -14,7 +14,7 @@ import {
 } from "../support/index.ts";
 import "../support/ambient-spawn-grant.ts";
 
-function writeAsyncChildSession(dir: string): string {
+function writeAsyncChildSession(dir: string, overrides: Partial<PersistedSubagentLaunchMetadata> = {}): string {
 	const sessionFile = join(dir, "async-child.jsonl");
 	writeFileSync(
 		sessionFile,
@@ -34,13 +34,14 @@ function writeAsyncChildSession(dir: string): string {
 		sessionMode: "lineage-only",
 		autoExit: true,
 		parentClosePolicy: "terminate",
-		async: true,
+		launch: "async",
 		denyTools: [],
 		noContextFiles: false,
 		noSession: false,
 		agentConfigDir: dir,
 		cwd: dir,
 		boundarySystemPrompt: false,
+		...overrides,
 	} as PersistedSubagentLaunchMetadata);
 	return sessionFile;
 }
@@ -102,7 +103,7 @@ describe("subagent_resume from a headless parent", () => {
 
 			assert.equal(awaited.length, 1, "a headless parent must wait for the resumed child");
 			assert.equal(awaited[0].blocking, true);
-			assert.equal(awaited[0].async, false);
+			assert.equal(awaited[0].launch, "blocking");
 			assert.deepEqual(getSubagentBatchStopMetadataForTest(), {});
 			assert.equal(result.details.status, "completed");
 			assert.equal(result.terminate, undefined);
@@ -124,6 +125,27 @@ describe("subagent_resume from a headless parent", () => {
 			assert.equal(awaited.length, 0);
 			assert.equal(result.details.status, "started");
 			assert.equal(result.terminate, true);
+		});
+	});
+
+	it("resumes a one-way child without ending the parent turn", async () => {
+		const dir = createTestDir();
+		const bin = writeExecutable(dir, "quiet-pi", "#!/usr/bin/env bash\nexit 0\n");
+		await withFakePi(bin, async () => {
+			const sessionFile = writeAsyncChildSession(dir, { launch: "one-way" });
+			const { tool, awaited } = registerResumeTool();
+
+			const result = (await tool.execute("call-1", { sessionFile }, undefined, undefined, { hasUI: true, sessionManager: { getSessionId: () => "parent-session" } })) as {
+				content: Array<{ text: string }>;
+				details: { status?: string; launch?: string };
+				terminate?: true;
+			};
+
+			assert.equal(awaited.length, 0);
+			assert.equal(result.details.status, "started");
+			assert.equal(result.details.launch, "one-way");
+			assert.equal(result.terminate, undefined);
+			assert.match(result.content[0].text, /No result will reach this chat/);
 		});
 	});
 });

@@ -46,7 +46,7 @@ function forceSynchronousResumeIfNeeded(running: RunningSubagent, hasUI: boolean
 	// turn for a later steer, so an unawaited resume would end the turn and
 	// leave the resumed child reporting to a parent that has already exited.
 	if (!shouldForceSynchronousLaunch(hasUI)) return;
-	running.async = false;
+	if (running.launch !== "one-way") running.launch = "blocking";
 	running.blocking = true;
 	markSubagentBatchBlocking();
 }
@@ -180,12 +180,16 @@ export function registerSubagentResumeTool(
 				return runtime.getLaunchedSubagentResult(running, signal);
 			}
 
-			requestSubagentBatchStop();
+			const oneWay = running.launch === "one-way";
+			// A one-way child reports to nobody, so there is nothing to stop for.
+			if (!oneWay) requestSubagentBatchStop();
 			return {
 				content: [
 					{
 						type: "text" as const,
-						text: `Session "${running.name}" resumed.`,
+						text: oneWay
+							? `Session "${running.name}" resumed one-way. No result will reach this chat.`
+							: `Session "${running.name}" resumed.`,
 					},
 				],
 				details: {
@@ -194,7 +198,7 @@ export function registerSubagentResumeTool(
 					sessionFile: running.sessionFile,
 					status: "started" as const,
 					deliveryState: "unawaited" as const,
-					async: running.async,
+					launch: running.launch ?? "async",
 				},
 				...getSubagentBatchStopMetadata(),
 			};

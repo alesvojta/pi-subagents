@@ -62,7 +62,7 @@ function rexChild(patch: Partial<RunningSubagent> = {}): RunningSubagent {
 		executionState: "running",
 		deliveryState: "unawaited",
 		parentClosePolicy: "terminate",
-		async: true,
+		launch: "async",
 		autoExit: true,
 		startTime: Date.now(),
 		sessionFile,

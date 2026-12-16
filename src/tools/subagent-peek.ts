@@ -125,13 +125,31 @@ export function resetPeekHistory(): void {
 	lastPeeks.clear();
 }
 
-/** A peek for the model: like peekSubagent, but a repeated peek is answered as polling. */
+/** A one-way child the model asked about, found among running and finished children. */
+function findOneWaySubagent(ref: string): { id: string; name: string } | undefined {
+	const query = ref.trim();
+	const target = findRunningSubagent(query).running ?? findTrackedSubagent(query).cached;
+	return target?.launch === "one-way" ? target : undefined;
+}
+
+/**
+ * A peek for the model: like peekSubagent, but a repeated peek is answered as
+ * polling, and a one-way child is not shown at all, since its result never
+ * reaches the model. The user's `/subagents peek` still shows it.
+ */
 export async function peekSubagentForTool(
 	ref: string,
 	lines?: number,
 	readScreen: ScreenReader = readScreenTail,
 	now: () => number = Date.now,
 ): Promise<{ text: string; polling: boolean }> {
+	const oneWay = findOneWaySubagent(ref);
+	if (oneWay) {
+		return {
+			text: `The ${label(oneWay)} was launched one-way; its result never reaches this chat. Continue your own work.`,
+			polling: false,
+		};
+	}
 	const reading = await readPeek(ref, lines, readScreen);
 	if (!reading.running) return { text: reading.text, polling: false };
 	const { id, name, body } = reading.running;

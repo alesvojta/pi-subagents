@@ -47,8 +47,8 @@ describe("agent-list runtime contract", () => {
 
 	it("describes explicit async contracts separately from the await-all session override", () => {
 		const { baseCwd, agentsDir } = createAgentRoot();
-		writeAgent(agentsDir, "sync-worker", "async: false");
-		writeAgent(agentsDir, "async-worker", "async: true");
+		writeAgent(agentsDir, "sync-worker", "launch: blocking");
+		writeAgent(agentsDir, "async-worker", "launch: async");
 		writeAgent(agentsDir, "default-worker", "");
 
 		withAgentRoot(agentsDir, () => {

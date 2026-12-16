@@ -35,6 +35,10 @@ _Avoid_: sync launch, waiting launch
 A launch where the parent gets a "started" answer and the child's result arrives later.
 _Avoid_: detached launch
 
+**One-way launch**:
+A launch where the child's result never reaches the parent. Only the user is told if the child fails or hits a time limit.
+_Avoid_: detached launch, fire-and-forget launch, silent launch
+
 ## Outcomes
 
 **Result**:

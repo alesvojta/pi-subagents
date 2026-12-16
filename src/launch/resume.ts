@@ -6,7 +6,7 @@ import {
 	type PersistedSubagentLaunchMetadata,
 	readSubagentLaunchMetadata,
 } from "../session/session-files.ts";
-import type { ParentClosePolicy } from "../types.ts";
+import type { LaunchKind, ParentClosePolicy } from "../types.ts";
 
 export type ResumeMode = "interactive" | "background";
 type ResumeModeSource = "explicit" | "metadata" | "fallback";
@@ -18,8 +18,11 @@ export interface ResumeLaunchMetadata {
 	name?: string;
 	autoExit?: boolean;
 	parentClosePolicy?: ParentClosePolicy;
-	blocking?: boolean;
-	async?: boolean;
+	launch?: LaunchKind;
+}
+
+function isLaunchKind(value: unknown): value is LaunchKind {
+	return value === "blocking" || value === "async" || value === "one-way";
 }
 
 function normalizeSessionFilePath(file: string): string {
@@ -61,8 +64,7 @@ function findLaunchMetadataInValue(
 					record.parentClosePolicy === "terminate" || record.parentClosePolicy === "continue"
 						? record.parentClosePolicy
 						: undefined,
-				blocking: typeof record.blocking === "boolean" ? record.blocking : undefined,
-				async: typeof record.async === "boolean" ? record.async : undefined,
+				launch: isLaunchKind(record.launch) ? record.launch : undefined,
 			};
 		}
 		for (const child of Object.values(record)) {
@@ -92,8 +94,7 @@ export function resolveResumeLaunchMetadata(sessionFile: string, explicitMode?: 
 			name: launchMetadata.name,
 			autoExit: launchMetadata.autoExit,
 			parentClosePolicy: launchMetadata.parentClosePolicy,
-			blocking: launchMetadata.blocking,
-			async: launchMetadata.async,
+			launch: isLaunchKind(launchMetadata.launch) ? launchMetadata.launch : undefined,
 		};
 	}
 	try {

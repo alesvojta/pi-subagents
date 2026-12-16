@@ -51,7 +51,7 @@ export function buildCompletedSubagentResult(
 		status: getSubagentCompletionStatus(result, running),
 		deliveryState: running.deliveryState,
 		parentClosePolicy: running.parentClosePolicy,
-		async: running.async !== false,
+		launch: running.launch ?? "async",
 		autoExit: running.autoExit,
 		reportContextUsage: running.reportContextUsage,
 		deliveredTo: null,

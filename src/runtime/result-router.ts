@@ -1,5 +1,6 @@
 import { outstandingWork } from "./outstanding-work.ts";
 import type { CompletedSubagentResult, RunningSubagent, SubagentPingMessageDetails, SubagentResult } from "../types.ts";
+import { noticeOneWayOutcome } from "./one-way-notice.ts";
 import { formatContextExitNotice, formatFinalContextUsage, formatSessionRef } from "./final-context-usage.ts";
 import { claimRexChildDelivery } from "./rex-child-records.ts";
 import { releaseSpawnWidthSlot } from "./spawn-width.ts";
@@ -48,6 +49,9 @@ export function routeSubagentOutcome(options: RouteSubagentOutcomeOptions): Rout
 		updateWidget();
 		return { kind: "completion", completed: buildCompletedSubagentResult(running, result) };
 	}
+	if (running.launch === "one-way" && !running.resultOwner) {
+		return { kind: "completion", completed: settleOneWayOutcome(running, result, formatElapsed, updateWidget) };
+	}
 	if (result.ping) {
 		runningSubagents.delete(running.id);
 		updateWidget();
@@ -71,6 +75,25 @@ export function routeSubagentOutcome(options: RouteSubagentOutcomeOptions): Rout
 		kind: "completion",
 		completed: deliverCompletedSubagentResult(pi, completed, formatElapsed),
 	};
+}
+
+/**
+ * A one-way child reports to nobody: keep its result for the `/subagents`
+ * overlay, and show only a failure to the user. A headless parent that waits
+ * owns the result through the wait path instead and gets only a status.
+ */
+function settleOneWayOutcome(
+	running: RunningSubagent,
+	result: SubagentResult,
+	formatElapsed: (elapsed: number) => string,
+	updateWidget: () => void,
+): CompletedSubagentResult {
+	const completed = cacheCompletedSubagentResult(running, result);
+	releaseSpawnWidthSlot(running);
+	runningSubagents.delete(running.id);
+	updateWidget();
+	noticeOneWayOutcome(completed, formatElapsed);
+	return completed;
 }
 
 export function deliverCompletedSubagentResult(
@@ -128,8 +151,7 @@ function getCompletedResultDetails(completed: CompletedSubagentResult): Record<s
 		status: completed.status,
 		deliveryState: completed.deliveryState,
 		parentClosePolicy: completed.parentClosePolicy,
-		blocking: completed.blocking,
-		async: completed.async,
+		launch: completed.launch,
 		exitCode: completed.exitCode,
 		elapsed: completed.elapsed,
 		outputTokens: completed.outputTokens,
@@ -169,8 +191,7 @@ function deliverSubagentPing(
 				mode: running.mode,
 				deliveryState: running.deliveryState,
 				parentClosePolicy: running.parentClosePolicy,
-				blocking: running.blocking,
-				async: running.async ?? !running.blocking,
+				launch: running.launch ?? "async",
 				elapsed: result.elapsed,
 				outputTokens: result.outputTokens,
 				sessionFile: result.sessionFile,

@@ -264,7 +264,7 @@ describe("agent launch configuration", () => {
 				mode: "interactive",
 				sessionMode: "lineage-only",
 				parentClosePolicy: "terminate",
-				async: true,
+				launch: "async" as const,
 				trustProject: false,
 				denyTools: [],
 				noContextFiles: false,
@@ -292,7 +292,7 @@ describe("agent launch configuration", () => {
 			mode: "background" as const,
 			sessionMode: "lineage-only" as const,
 			parentClosePolicy: "terminate" as const,
-			async: true,
+			launch: "async" as const,
 			trustProject: false,
 			tools: "exec_command",
 			denyTools: [],
@@ -503,7 +503,7 @@ describe("agent launch configuration", () => {
 		mkdirSync(agentsDir, { recursive: true });
 		writeFileSync(
 			join(agentsDir, "tester.md"),
-			`---\nname: tester\nsystem-prompt: append\ncwd: ./roles/tester\nmode: background\nasync: false\n---\n\nYou are the tester.`,
+			`---\nname: tester\nsystem-prompt: append\ncwd: ./roles/tester\nmode: background\nlaunch: blocking\n---\n\nYou are the tester.`,
 		);
 		process.env.PI_CODING_AGENT_DIR = configDir;
 
@@ -512,7 +512,7 @@ describe("agent launch configuration", () => {
 		assert.equal(defs?.cwd, "./roles/tester");
 		assert.equal(defs?.cwdBase, configDir);
 		assert.equal(defs?.mode, "background");
-		assert.equal(defs?.async, false);
+		assert.equal(defs?.launch, "blocking");
 		assert.equal(resolveSubagentBlockingForTest({}, defs), true);
 	});
 
@@ -707,8 +707,7 @@ describe("agent launch configuration", () => {
 			mode: "background" as const,
 			sessionMode: "fork" as const,
 			parentClosePolicy: "terminate" as const,
-			blocking: false,
-			async: true,
+			launch: "async" as const,
 			denyTools: [],
 			noContextFiles: false,
 			noSession: false,
@@ -758,8 +757,7 @@ describe("agent launch configuration", () => {
 			name: "Worker",
 			autoExit: true,
 			parentClosePolicy: "continue",
-			blocking: undefined,
-			async: undefined,
+			launch: undefined,
 		});
 		// Persisted metadata wins over an explicit resume mode argument; an
 		// explicit mode is only consulted when metadata cannot be inferred.
@@ -770,8 +768,7 @@ describe("agent launch configuration", () => {
 			name: "Worker",
 			autoExit: true,
 			parentClosePolicy: "continue",
-			blocking: undefined,
-			async: undefined,
+			launch: undefined,
 		});
 	});
 
@@ -786,7 +783,7 @@ describe("agent launch configuration", () => {
 			sessionMode: "fork",
 			autoExit: true,
 			parentClosePolicy: "terminate",
-			async: false,
+			launch: "blocking" as const,
 			denyTools: [],
 			noContextFiles: false,
 			noSession: false,
@@ -802,8 +799,7 @@ describe("agent launch configuration", () => {
 			name: "interactive-child",
 			autoExit: true,
 			parentClosePolicy: "terminate",
-			blocking: undefined,
-			async: false,
+			launch: "blocking" as const,
 		});
 		// The regression: an explicit background mode must not flip an interactive
 		// child to background when persisted metadata is present.
@@ -814,8 +810,7 @@ describe("agent launch configuration", () => {
 			name: "interactive-child",
 			autoExit: true,
 			parentClosePolicy: "terminate",
-			blocking: undefined,
-			async: false,
+			launch: "blocking" as const,
 		});
 	});
 
@@ -839,8 +834,7 @@ describe("agent launch configuration", () => {
 			sessionMode: "fork",
 			autoExit: true,
 			parentClosePolicy: "continue",
-			blocking: false,
-			async: true,
+			launch: "async" as const,
 			denyTools: [],
 			noContextFiles: false,
 			noSession: false,
@@ -856,8 +850,7 @@ describe("agent launch configuration", () => {
 			name: "direct-child",
 			autoExit: true,
 			parentClosePolicy: "continue",
-			blocking: false,
-			async: true,
+			launch: "async" as const,
 		});
 	});
 
@@ -871,8 +864,7 @@ describe("agent launch configuration", () => {
 			mode: "background",
 			sessionMode: "standalone",
 			parentClosePolicy: "continue",
-			blocking: false,
-			async: true,
+			launch: "async" as const,
 			modelRef: "nahcrof/kimi-k2.6-precision",
 			denyTools: [],
 			noContextFiles: false,

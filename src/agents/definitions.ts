@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
+import type { LaunchKind } from "../types.ts";
 import { normalizeVerifierModelRef } from "../vf/model-ref.ts";
 
 export interface AgentDefaults {
@@ -26,7 +27,8 @@ export interface AgentDefaults {
 	body?: string;
 	mode?: "interactive" | "background";
 	sessionMode?: "standalone" | "lineage-only" | "fork";
-	async?: boolean;
+	/** How the child's result reaches the parent. Unset means `async`. */
+	launch?: LaunchKind;
 	noContextFiles?: boolean;
 	inheritAppendSystem?: boolean;
 	noSession?: boolean;
@@ -119,7 +121,6 @@ function parseAgentDefinition(
 	const allowModelOverrideRaw = get("allow-model-override");
 	const modeRaw = get("mode");
 	const sessionModeRaw = get("session-mode");
-	const asyncRaw = get("async");
 	const noContextFilesRaw = get("no-context-files");
 	const inheritAppendSystemRaw = get("inherit-append-system");
 	const noSessionRaw = get("no-session");
@@ -166,6 +167,13 @@ function parseAgentDefinition(
 	const idleTimeout = parsePositiveInteger("idle-timeout", idleTimeoutRaw, hasKey("idle-timeout"));
 	const onTimeout = parseOnTimeout(onTimeoutRaw, hasKey("on-timeout"), path);
 	const visibleTo = parseVisibleTo(get("visible-to"));
+	const launch = parseLaunch(get("launch"), hasKey("launch"), path, {
+		hasAsync: hasKey("async"),
+		hasDetached: hasKey("detached"),
+		mode: modeRaw,
+		autoExit: autoExitRaw,
+		llmAsVerifier,
+	});
 	return {
 		name: get("name") ?? basename(path, ".md"),
 		description: get("description"),
@@ -195,7 +203,7 @@ function parseAgentDefinition(
 			sessionModeRaw === "standalone" || sessionModeRaw === "lineage-only" || sessionModeRaw === "fork"
 				? sessionModeRaw
 				: undefined,
-		async: asyncRaw != null ? asyncRaw === "true" : undefined,
+		...(launch !== undefined ? { launch } : {}),
 		noContextFiles: noContextFilesRaw != null ? noContextFilesRaw === "true" : undefined,
 		inheritAppendSystem: inheritAppendSystemRaw === "true",
 		noSession: noSessionRaw != null ? noSessionRaw === "true" : undefined,
@@ -266,6 +274,41 @@ function parseOnTimeout(
 	if (!present) return undefined;
 	if (raw === "report" || raw === "block-resume") return raw;
 	throw new Error(`on-timeout must be "report" or "block-resume" (got ${JSON.stringify(raw ?? "")}) in ${path}.`);
+}
+
+/**
+ * Resolve `launch`, rejecting the keys it replaced and one-way definitions
+ * whose contract needs the result.
+ *
+ * A one-way child reports to nobody, so it must close itself: an interactive
+ * child that waits for an operator would sit in its block unnoticed. A
+ * verified fan-out exists to hand a result back, so combining it with one-way
+ * is a contradiction, not a preference.
+ */
+function parseLaunch(
+	raw: string | undefined,
+	present: boolean,
+	path: string,
+	context: { hasAsync: boolean; hasDetached: boolean; mode?: string; autoExit?: string; llmAsVerifier?: boolean },
+): LaunchKind | undefined {
+	if (context.hasAsync) {
+		throw new Error(`async was replaced by launch (blocking, async, or one-way) in ${path}.`);
+	}
+	if (context.hasDetached) {
+		throw new Error(`detached was replaced by launch: one-way in ${path}.`);
+	}
+	if (!present) return undefined;
+	if (raw !== "blocking" && raw !== "async" && raw !== "one-way") {
+		throw new Error(`launch must be "blocking", "async", or "one-way" (got ${JSON.stringify(raw ?? "")}) in ${path}.`);
+	}
+	if (raw !== "one-way") return raw;
+	if (context.llmAsVerifier === true) {
+		throw new Error(`launch: one-way cannot be combined with llm-as-a-verifier in ${path}.`);
+	}
+	if (context.mode !== "background" && context.autoExit !== "true") {
+		throw new Error(`launch: one-way needs mode: background or auto-exit: true in ${path}.`);
+	}
+	return raw;
 }
 
 /**

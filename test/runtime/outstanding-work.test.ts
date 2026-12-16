@@ -12,7 +12,7 @@ import type { RunningSubagent } from "../../src/types.ts";
 
 function child(id: string): RunningSubagent {
 	return { id, name: id, task: "test", mode: "background", executionState: "running",
-		deliveryState: "unawaited", parentClosePolicy: "terminate", async: true, sessionFile: "child.jsonl", startTime: Date.now() };
+		deliveryState: "unawaited", parentClosePolicy: "terminate", launch: "async" as const, sessionFile: "child.jsonl", startTime: Date.now() };
 }
 
 async function harness() {
@@ -66,7 +66,7 @@ for (const outcome of ["completed", "cancelled", "ping", "watcher-error"] as con
 test("awaited children and manual-close children count, foreign adopted observations do not", async () => {
 	const h = await harness();
 	try {
-		const sync = { ...child("sync"), blocking: true, async: false, deliveryState: "awaited" as const, allowSteerDelivery: false };
+		const sync = { ...child("sync"), blocking: true, launch: "blocking" as const, deliveryState: "awaited" as const, allowSteerDelivery: false };
 		const manual = { ...child("manual"), mode: "interactive" as const, autoExit: false };
 		runningSubagents.set(sync.id, sync);
 		runningSubagents.set(manual.id, manual);
@@ -107,7 +107,7 @@ test("a report parked for the operator's next prompt releases its lease on the s
 	}
 });
 
-test("session stop detaches reporting before registry cleanup or late watcher outcomes", async () => {
+test("session stop marks reporting unawaited before registry cleanup or late watcher outcomes", async () => {
 	const h = await harness();
 	const running = child("late");
 	runningSubagents.set(running.id, running);

@@ -128,7 +128,7 @@ describe("ambient agents and runtime paths", () => {
 		const defs = {
 			path: "/tmp/reviewer.md",
 			mode: "interactive" as const,
-			async: true,
+			launch: "async" as const,
 			cwd: "./agents/reviewer",
 		};
 
@@ -153,7 +153,7 @@ describe("ambient agents and runtime paths", () => {
 		const defs = {
 			path: "/tmp/reviewer.md",
 			mode: "background" as const,
-			async: true,
+			launch: "async" as const,
 		};
 
 		assert.equal(
@@ -166,7 +166,7 @@ describe("ambient agents and runtime paths", () => {
 		const defs = {
 			path: "/tmp/reviewer.md",
 			mode: "interactive" as const,
-			async: true,
+			launch: "async" as const,
 			sessionMode: "lineage-only" as const,
 		};
 
@@ -185,25 +185,25 @@ describe("ambient agents and runtime paths", () => {
 	});
 
 	it("ignores launch-time async/blocking; only agent frontmatter async controls sync policy", () => {
-		assert.equal(resolveSubagentBlockingForTest({ async: false }, { async: true }), false);
-		assert.equal(resolveSubagentBlockingForTest({ async: true }, { async: false }), true);
-		assert.equal(resolveSubagentBlockingForTest({ async: false }, null), false);
-		assert.equal(resolveSubagentBlockingForTest({}, { async: false }), true);
-		assert.equal(resolveSubagentBlockingForTest({}, { async: true }), false);
+		assert.equal(resolveSubagentBlockingForTest({ launch: "blocking" as const }, { launch: "async" as const }), false);
+		assert.equal(resolveSubagentBlockingForTest({ launch: "async" as const }, { launch: "blocking" as const }), true);
+		assert.equal(resolveSubagentBlockingForTest({ launch: "blocking" as const }, null), false);
+		assert.equal(resolveSubagentBlockingForTest({}, { launch: "blocking" as const }), true);
+		assert.equal(resolveSubagentBlockingForTest({}, { launch: "async" as const }), false);
 		assert.equal(resolveSubagentBlockingForTest({}, null), false);
-		assert.equal(resolveSubagentBlockingForTest({ blocking: true }, { async: true }), false);
-		assert.equal(resolveSubagentBlockingForTest({ blocking: false }, { async: false }), true);
+		assert.equal(resolveSubagentBlockingForTest({ blocking: true }, { launch: "async" as const }), false);
+		assert.equal(resolveSubagentBlockingForTest({ blocking: false }, { launch: "blocking" as const }), true);
 		assert.equal(resolveSubagentBlockingForTest({ blocking: true }, {}), false);
 
 		const blockingOverride = getSubagentAgentOverrideErrorForTest(
-			{ agent: "reviewer", async: false },
+			{ agent: "reviewer", launch: "blocking" as const },
 			{ path: "/tmp/reviewer.md", mode: "interactive" },
 		);
 		assert.equal(blockingOverride, null);
 
 		const harmlessAsync = getSubagentAgentOverrideErrorForTest(
-			{ agent: "reviewer", async: true },
-			{ path: "/tmp/reviewer.md", mode: "interactive", async: true },
+			{ agent: "reviewer", launch: "async" as const },
+			{ path: "/tmp/reviewer.md", mode: "interactive", launch: "async" as const },
 		);
 		assert.equal(harmlessAsync, null);
 	});
@@ -216,7 +216,7 @@ describe("ambient agents and runtime paths", () => {
 		process.env.PI_CODING_AGENT_DIR = configDir;
 		writeFileSync(
 			join(agentsDir, "reviewer.md"),
-			`---\nname: reviewer\nmode: interactive\nasync: true\n---\n\nReviewer body.`,
+			`---\nname: reviewer\nmode: interactive\nlaunch: async\n---\n\nReviewer body.`,
 		);
 
 		const tools = new Map<string, any>();

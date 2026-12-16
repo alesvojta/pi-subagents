@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { SessionManager } from "@earendil-works/pi-coding-agent";
 import type { AgentDefaults } from "../agents/definitions.ts";
 import type { RexPlacementPolicy } from "../rex/placement.ts";
-import type { ParentClosePolicy, SubagentParamsInput } from "../types.ts";
+import type { LaunchKind, ParentClosePolicy, SubagentParamsInput } from "../types.ts";
 import { getEntries } from "./session.ts";
 
 export type SubagentSessionMode = "standalone" | "lineage-only" | "fork";
@@ -33,9 +33,8 @@ export interface PersistedSubagentLaunchMetadata {
 	sessionMode: SubagentSessionMode;
 	autoExit?: boolean;
 	parentClosePolicy: ParentClosePolicy;
-	/** @deprecated compat — stop writing. Readers treat `blocking: true` as `async: false`. */
-	blocking?: boolean;
-	async: boolean;
+	/** A resume keeps the launch kind, so a one-way child stays one-way. */
+	launch: LaunchKind;
 	model?: string;
 	thinking?: string;
 	modelRef?: string;

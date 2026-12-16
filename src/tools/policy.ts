@@ -37,6 +37,9 @@ export function resolveDenyTools(agentDefs: AgentDefaults | null): Set<string> {
 		for (const t of SPAWNING_TOOL_NAMES) denied.add(t);
 	}
 
+	// A one-way child reports to nobody, so a question it asks is never read.
+	if (agentDefs.launch === "one-way") denied.add(CALLER_PING_TOOL_NAME);
+
 	// deny-tools: explicit list
 	if (agentDefs.denyTools) {
 		for (const t of agentDefs.denyTools
@@ -157,7 +160,8 @@ export function applySynchronousLaunchPolicy(
 	forceSynchronousLaunch: boolean,
 ): true | undefined {
 	if (forceSynchronousLaunch) {
-		params.async = false;
+		// A one-way child stays one-way; the headless parent only keeps its process alive.
+		if (params.launch !== "one-way") params.launch = "blocking";
 		params.blocking = true;
 		markSubagentBatchBlocking();
 	}

@@ -16,6 +16,7 @@ import { PI_SUBAGENT_TIMEOUT_STARTED_AT } from "../tools/timeout-reminders.ts";
 import {
 	resolveSubagentNoContextFiles,
 	resolveSubagentParentClosePolicy,
+	resolveSubagentLaunch,
 	resolveSubagentReportContextUsage,
 	resolveSubagentTimeoutState,
 } from "./policy.ts";
@@ -186,7 +187,7 @@ export async function launchInteractiveSubagent(
 		deliveryState: "unawaited",
 		parentClosePolicy: resolveSubagentParentClosePolicy(prepared.agentDefs),
 		blocking: params.blocking ?? false,
-		async: params.async ?? !(params.blocking ?? false),
+		launch: params.launch ?? resolveSubagentLaunch(prepared.agentDefs),
 		autoExit: prepared.agentDefs?.autoExit ?? false,
 		noSession,
 		reportContextUsage: resolveSubagentReportContextUsage(prepared.agentDefs),

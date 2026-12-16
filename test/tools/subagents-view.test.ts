@@ -305,7 +305,7 @@ describe("subagents-view overlay", () => {
 						mode: "background",
 						sessionMode: "lineage-only",
 						parentClosePolicy: "terminate",
-						async: false,
+						launch: "blocking",
 						model: "zai-messages/glm-5.1",
 						modelRef: "zai-messages/glm-5.1",
 						definitionModel: "openai-rift/gpt-5.4-mini",

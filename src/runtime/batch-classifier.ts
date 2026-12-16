@@ -42,8 +42,6 @@ function getToolCalls(message: AssistantMessageLike): ToolCallLike[] {
 type SubagentChildLike = {
 	agent?: unknown;
 	cwd?: unknown;
-	async?: unknown;
-	blocking?: unknown;
 };
 
 /**
@@ -66,6 +64,9 @@ function isAsyncSubagentChildLaunch(child: SubagentChildLike, loadAgentDefaults:
 	// Unknown/missing agent: not a valid launch; existing tool_call validation
 	// will report the error. Don't classify it as a launch for our purposes.
 	if (!agentDefs) return false;
+	// A one-way child's result never enters this chat, so it cannot race the
+	// parent's own tools and must not turn the batch into a barrier.
+	if (agentDefs.launch === "one-way") return false;
 	return !resolveSubagentBlocking(child as Partial<SubagentParamsInput>, agentDefs);
 }
 
@@ -82,9 +83,8 @@ function isAsyncSubagentLaunch(call: ToolCallLike, loadAgentDefaults: AgentDefau
 		return false;
 	}
 	if (call.name === SUBAGENT_RESUME_TOOL_NAME) {
-		const input = call.arguments as { async?: unknown };
-		// Resume defaults to async unless the model passed async: false.
-		return input?.async !== false;
+		// The resume tool takes no launch kind; a resume reports back like an async launch.
+		return true;
 	}
 	return false;
 }

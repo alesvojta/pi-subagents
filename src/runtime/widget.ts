@@ -183,7 +183,7 @@ export class SubagentWidgetManager {
 				deliveryState: "unawaited",
 				parentClosePolicy: "continue",
 				blocking: false,
-				async: true,
+				launch: "async",
 				startTime: agent.startTime,
 				sessionFile: candidate.sessionFile,
 				modelContextWindow: agent.modelContextWindow,

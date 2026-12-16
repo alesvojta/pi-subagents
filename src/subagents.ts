@@ -23,6 +23,7 @@ import {
 import { resolveSubagentCwd } from "./launch/runtime-paths.ts";
 import { getNoSessionSeedMode } from "./launch/seed-child-session.ts";
 import { initializeSpawnWidthForSession } from "./runtime/spawn-width.ts";
+import { setOneWayNoticeSink } from "./runtime/one-way-notice.ts";
 import { publishRunningSubagentCount } from "./runtime/nested-lifecycle.ts";
 import { parseSpawnEnv } from "./spawn/policy.ts";
 
@@ -190,6 +191,7 @@ export default function subagentsExtension(pi: ExtensionAPI) {
 		resetPeekHistory();
 		applySubagentLineage(ctx);
 		attachWidgetContext(ctx);
+		setOneWayNoticeSink(ctx.hasUI ? (message, level) => ctx.ui.notify(message, level) : undefined);
 		orchestrator.handleSessionStart(ctx);
 		// Verified fan-outs outlive their parent session: deliver finished
 		// results exactly once to their authorized recipient and re-watch live
@@ -349,7 +351,8 @@ export default function subagentsExtension(pi: ExtensionAPI) {
 		if (!agentError && !agentOverrideError) {
 			if (resolveSubagentBlocking(input, agentDefs)) {
 				markSubagentBatchBlocking();
-			} else {
+			} else if (agentDefs?.launch !== "one-way") {
+				// A one-way child never reports back, so there is nothing to stop for.
 				requestSubagentBatchStop();
 			}
 		}

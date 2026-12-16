@@ -1,6 +1,8 @@
 import type { ChildProcess } from "node:child_process";
 import type { PersistedSubagentLaunchMetadata } from "./session/session-files.ts";
 
+/** How a child's result reaches the parent: as the tool result, later as a message, or never. */
+export type LaunchKind = "blocking" | "async" | "one-way";
 export type DeliveryState = "unawaited" | "awaited";
 export type ParentClosePolicy = "terminate" | "continue";
 type CompletedDelivery = "steer" | "wait";
@@ -34,7 +36,8 @@ export interface SubagentParamsInput {
 	tools?: string;
 	cwd?: string;
 	background?: boolean;
-	async?: boolean;
+	launch?: LaunchKind;
+	/** The parent waits for this launch now: a blocking launch, a mixed-batch barrier, or a headless parent. */
 	blocking?: boolean;
 	/**
 	 * Internal, runtime-only launch override: force the child process cwd
@@ -106,9 +109,7 @@ export interface CompletedSubagentResult extends SubagentResult {
 	status: SubagentCompletionStatus;
 	deliveryState: DeliveryState;
 	parentClosePolicy: ParentClosePolicy;
-	/** @deprecated compat — stop writing. Readers treat blocking: true as async: false. */
-	blocking?: boolean;
-	async: boolean;
+	launch: LaunchKind;
 	autoExit?: boolean;
 	reportContextUsage?: boolean;
 	deliveredTo: CompletedDelivery | null;
@@ -124,8 +125,10 @@ export interface RunningSubagent {
 	executionState: "starting" | "running";
 	deliveryState: DeliveryState;
 	parentClosePolicy: ParentClosePolicy;
+	/** The parent waits for this child now; see SubagentParamsInput.blocking. */
 	blocking?: boolean;
-	async?: boolean;
+	/** Unset means `async`. */
+	launch?: LaunchKind;
 	autoExit?: boolean;
 	noSession?: boolean;
 	reportContextUsage?: boolean;
@@ -205,7 +208,7 @@ export interface StartedSubagentToolDetails {
 	error?: string;
 	deliveryState?: string;
 	parentClosePolicy?: string;
-	async?: boolean;
+	launch?: LaunchKind;
 	autoExit?: boolean;
 }
 
@@ -271,8 +274,7 @@ export interface SubagentPingMessageDetails {
 	mode?: "interactive" | "background";
 	deliveryState?: DeliveryState;
 	parentClosePolicy?: ParentClosePolicy;
-	blocking?: boolean;
-	async?: boolean;
+	launch?: LaunchKind;
 	elapsed?: number;
 	sessionFile?: string;
 	outputTokens?: number;

@@ -12,7 +12,7 @@ function makeRunning(overrides: Partial<RunningSubagent> = {}): RunningSubagent 
 		deliveryState: "unawaited",
 		parentClosePolicy: "terminate",
 		blocking: false,
-		async: true,
+		launch: "async",
 		autoExit: true,
 		sessionFile: "/tmp/test.jsonl",
 		startTime: Date.now(),

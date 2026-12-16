@@ -300,7 +300,7 @@ export async function launchVerifiedFanOut(
 			deliveryState: options.awaited ? "awaited" : "unawaited",
 			parentClosePolicy: "continue",
 			blocking: params.blocking ?? false,
-			async: params.async ?? !(params.blocking ?? false),
+			launch: params.launch ?? "async",
 			autoExit: true,
 			noSession: false,
 			startTime,

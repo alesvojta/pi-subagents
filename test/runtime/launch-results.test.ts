@@ -38,7 +38,7 @@ describe("subagent launch result delivery", () => {
 			deliveryState: "unawaited" as const,
 			parentClosePolicy: "terminate" as const,
 			blocking: false,
-			async: true,
+			launch: "async",
 			startTime: Date.now(),
 			sessionFile: "/tmp/child-terminate.jsonl",
 		};
@@ -59,14 +59,14 @@ describe("subagent launch result delivery", () => {
 			deliveryState: "unawaited" as const,
 			parentClosePolicy: "terminate" as const,
 			blocking: false,
-			async: true,
+			launch: "async",
 			startTime: Date.now(),
 			sessionFile: "/tmp/child-no-terminate-opt-out.jsonl",
 		};
 
 		const result = (await getLaunchedSubagentResultForTest(running as any)) as any;
 		assert.equal((result.details as any).status, "started");
-		assert.equal((result.details as any).async, true);
+		assert.equal((result.details as any).launch, "async");
 		assert.equal(result.terminate, undefined);
 	});
 
@@ -82,7 +82,7 @@ describe("subagent launch result delivery", () => {
 			deliveryState: "unawaited" as const,
 			parentClosePolicy: "terminate" as const,
 			blocking: false,
-			async: true,
+			launch: "async",
 			startTime: Date.now(),
 			sessionFile: "/tmp/child-no-defer-opt-out.jsonl",
 		};
@@ -122,7 +122,7 @@ describe("subagent launch result delivery", () => {
 			deliveryState: "unawaited" as const,
 			parentClosePolicy: "terminate" as const,
 			blocking: false,
-			async: true,
+			launch: "async",
 			startTime: Date.now(),
 			sessionFile: "/tmp/child-deferred-steer.jsonl",
 		};
@@ -167,7 +167,7 @@ describe("subagent launch result delivery", () => {
 			deliveryState: "unawaited" as const,
 			parentClosePolicy: "terminate" as const,
 			blocking: false,
-			async: true,
+			launch: "async",
 			startTime: Date.now(),
 			sessionFile: "/tmp/child-auto-exit-steer.jsonl",
 		};
@@ -208,7 +208,7 @@ describe("subagent launch result delivery", () => {
 			deliveryState: "unawaited" as const,
 			parentClosePolicy: "terminate" as const,
 			blocking: false,
-			async: true,
+			launch: "async",
 			startTime: Date.now(),
 			sessionFile: "/tmp/child-mixed-async-awaited.jsonl",
 			completionPromise: Promise.resolve({
@@ -225,7 +225,7 @@ describe("subagent launch result delivery", () => {
 		const asyncResult = (await getLaunchedSubagentResultForTest(asyncRunning as any)) as any;
 		assert.equal((asyncResult.details as any).status, "completed");
 		assert.equal((asyncResult.details as any).deliveryState, "awaited");
-		assert.equal((asyncResult.details as any).async, true);
+		assert.equal((asyncResult.details as any).launch, "async");
 		assert.equal(asyncResult.terminate, undefined);
 		assert.equal(getCompletedSubagentResultForTest(asyncRunning.id)?.deliveredTo, "wait");
 	});
@@ -241,7 +241,7 @@ describe("subagent launch result delivery", () => {
 			deliveryState: "unawaited" as const,
 			parentClosePolicy: "terminate" as const,
 			blocking: false,
-			async: true,
+			launch: "async",
 			startTime: Date.now(),
 			sessionFile: "/tmp/child-mixed-async-opt-out.jsonl",
 		};
@@ -254,7 +254,7 @@ describe("subagent launch result delivery", () => {
 			deliveryState: "unawaited" as const,
 			parentClosePolicy: "terminate" as const,
 			blocking: true,
-			async: false,
+			launch: "blocking",
 			startTime: Date.now(),
 			sessionFile: "/tmp/child-mixed-sync-opt-out.jsonl",
 			completionPromise: Promise.resolve({
@@ -286,7 +286,7 @@ describe("subagent launch result delivery", () => {
 			deliveryState: "unawaited" as const,
 			parentClosePolicy: "terminate" as const,
 			blocking: true,
-			async: false,
+			launch: "blocking",
 			startTime: Date.now(),
 			sessionFile: "/tmp/child-sync-no-terminate.jsonl",
 			completionPromise: Promise.resolve({
@@ -320,7 +320,7 @@ describe("subagent launch result delivery", () => {
 			deliveryState: "unawaited" as const,
 			parentClosePolicy: "terminate" as const,
 			blocking: true,
-			async: false,
+			launch: "blocking",
 			startTime: Date.now(),
 			sessionFile: "/tmp/child-awaited-after-stop.jsonl",
 			completionPromise: Promise.resolve({
@@ -345,14 +345,14 @@ describe("subagent launch result delivery", () => {
 		// `async: true` agent. The tool_call hook already requested the batch
 		// stop; the launch itself must be awaited and must not end the turn.
 		requestSubagentBatchStopForTest();
-		const launchedParams: Array<{ async?: boolean; blocking?: boolean }> = [];
+		const launchedParams: Array<{ launch?: string; blocking?: boolean }> = [];
 		const tools = new Map<string, any>();
 		const runtime: SubagentToolRuntime = {
-			loadAgentDefaults: () => ({ spawning: false, async: true, mode: "background" }),
+			loadAgentDefaults: () => ({ spawning: false, launch: "async", mode: "background" }),
 			resolveEffectiveSessionMode: () => "lineage-only",
 			resolveTaskSessionMode: () => "lineage-only",
 			launchBackgroundSubagent: async (params) => {
-				launchedParams.push({ async: params.async, blocking: params.blocking });
+				launchedParams.push({ launch: params.launch, blocking: params.blocking });
 				const running: RunningSubagent = {
 					id: "scout-1",
 					name: params.name,
@@ -364,7 +364,7 @@ describe("subagent launch result delivery", () => {
 					deliveryState: "unawaited",
 					parentClosePolicy: "terminate",
 					blocking: params.blocking,
-					async: params.async,
+					launch: params.launch,
 					startTime: Date.now(),
 					sessionFile: "/tmp/scout-1.jsonl",
 				};
@@ -415,7 +415,7 @@ describe("subagent launch result delivery", () => {
 			},
 		);
 
-		assert.deepEqual(launchedParams, [{ async: false, blocking: true }]);
+		assert.deepEqual(launchedParams, [{ launch: "blocking", blocking: true }]);
 		assert.deepEqual(getSubagentBatchStopMetadataForTest(), {});
 		assert.equal((result.details as any).status, "completed");
 		assert.equal((result.details as any).deliveryState, "awaited");

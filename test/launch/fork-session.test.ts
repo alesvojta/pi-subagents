@@ -436,7 +436,7 @@ describe("fork session launch behavior", () => {
 			deliveryState: "unawaited" as const,
 			parentClosePolicy: "terminate" as const,
 			blocking: false,
-			async: true,
+			launch: "async" as const,
 			startTime: Date.now(),
 			sessionFile: "/tmp/child-mix-async-a.jsonl",
 			completionPromise: asyncAPromise,
@@ -450,7 +450,7 @@ describe("fork session launch behavior", () => {
 			deliveryState: "unawaited" as const,
 			parentClosePolicy: "terminate" as const,
 			blocking: false,
-			async: true,
+			launch: "async" as const,
 			startTime: Date.now(),
 			sessionFile: "/tmp/child-mix-async-b.jsonl",
 			completionPromise: asyncBPromise,
@@ -464,7 +464,7 @@ describe("fork session launch behavior", () => {
 			deliveryState: "unawaited" as const,
 			parentClosePolicy: "terminate" as const,
 			blocking: true,
-			async: false,
+			launch: "blocking" as const,
 			startTime: Date.now(),
 			sessionFile: "/tmp/child-mix-blocking.jsonl",
 			completionPromise: blockingPromise,
@@ -511,8 +511,8 @@ describe("fork session launch behavior", () => {
 			assert.equal((result.details as any).deliveryState, "awaited");
 			assert.equal((result as any).terminate, undefined);
 		}
-		assert.equal((launched[0].details as any).async, true);
-		assert.equal((launched[2].details as any).async, true);
+		assert.equal((launched[0].details as any).launch, "async");
+		assert.equal((launched[2].details as any).launch, "async");
 		for (const running of [asyncA, asyncB, blocking]) {
 			assert.equal(getCompletedSubagentResultForTest(running.id)?.deliveredTo, "wait");
 		}

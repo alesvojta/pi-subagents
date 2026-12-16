@@ -62,7 +62,7 @@ async function writeChildSession(dir: string, mode: "background" | "interactive"
 	await writeSubagentLaunchMetadataEntryForTest(sessionFile, {
 		version: 2, timestamp: new Date().toISOString(), name: "resume-child", agent: "scout", mode,
 		sessionMode: "lineage-only", autoExit: true, model: "p/m", modelRef: "p/m:low", allowModelOverride: true,
-		parentClosePolicy: "terminate", async: true, denyTools: [], noContextFiles: false, noSession: false,
+		parentClosePolicy: "terminate", launch: "async", denyTools: [], noContextFiles: false, noSession: false,
 		agentConfigDir: dir, cwd: dir, boundarySystemPrompt: false,
 		...(mode === "interactive" ? { rexSessionId: REX_SESSION } : {}),
 	});
@@ -74,7 +74,7 @@ async function makeWrapUpRunning(dir: string, mode: "background" | "interactive"
 	const sessionFile = await writeChildSession(dir, mode);
 	return {
 		id: "wrap-child", name: "resume-child", task: TASK_TEXT, agent: "scout", mode,
-		executionState: "running", deliveryState: "unawaited", parentClosePolicy: "terminate", async: true,
+		executionState: "running", deliveryState: "unawaited", parentClosePolicy: "terminate", launch: "async",
 		autoExit: true, noSession: false, startTime: Date.now() - 8_000, sessionFile,
 		timeoutBudget: { timeoutSeconds: 10 }, timeoutWarnThreshold: 80,
 		timeoutWrapUp: { kind: "timeout", seconds: 10, threshold: 80 },

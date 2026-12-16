@@ -405,7 +405,7 @@ async function resumeSubagentSessionWithoutWidth(
 	resumeEnvVars.PI_SUBAGENT_PARENT_SESSION = input.parentSessionId?.trim() ?? "";
 	resumeEnvVars.PI_SUBAGENT_PARENT_SESSION_FILE = "";
 
-	const resumedAsync = invocationMetadata?.async ?? metadata.async ?? true;
+	const resumedLaunch = invocationMetadata?.launch ?? metadata.launch ?? "async";
 	resumeEnvVars.PI_SUBAGENT_AUTO_EXIT = resumedAutoExit ? "1" : "";
 	resumeEnvVars.PI_PACKAGE_DIR = "";
 	resumeEnvVars.PI_ARTIFACT_PROJECT_ROOT = getArtifactStorageRoot();
@@ -420,8 +420,8 @@ async function resumeSubagentSessionWithoutWidth(
 		executionState: "running",
 		deliveryState: "unawaited",
 		parentClosePolicy: invocationMetadata?.parentClosePolicy ?? metadata.parentClosePolicy ?? "terminate",
-		async: resumedAsync,
-		blocking: resumedAsync === false,
+		launch: resumedLaunch,
+		blocking: resumedLaunch === "blocking",
 		autoExit: resumedAutoExit,
 		reportContextUsage: invocationMetadata?.reportContextUsage ?? true,
 		...resolveSubagentTimeoutState({

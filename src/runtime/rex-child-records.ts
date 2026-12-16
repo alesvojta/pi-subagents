@@ -32,7 +32,7 @@ const RECORDED_FIELDS = [
 	"agent",
 	"parentClosePolicy",
 	"blocking",
-	"async",
+	"launch",
 	"autoExit",
 	"noSession",
 	"reportContextUsage",

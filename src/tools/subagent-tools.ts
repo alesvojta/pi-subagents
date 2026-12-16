@@ -380,7 +380,7 @@ function getAfterLaunchPrompt(): string {
 }
 
 function getToolWaitSignal(running: RunningSubagent, signal: AbortSignal | undefined): AbortSignal | undefined {
-	return running.async === false ? undefined : signal;
+	return running.launch === "blocking" ? undefined : signal;
 }
 
 export function registerSubagentCoreTools(

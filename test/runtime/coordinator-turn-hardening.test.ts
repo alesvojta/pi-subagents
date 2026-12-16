@@ -43,7 +43,7 @@ function makeRunning(params: SubagentParamsInput, mode: "background" | "interact
 		deliveryState: "unawaited",
 		parentClosePolicy: "terminate",
 		blocking: params.blocking,
-		async: params.async,
+		launch: params.launch,
 		startTime: Date.now(),
 		sessionFile: `/tmp/${mode}-child.jsonl`,
 	};
@@ -136,22 +136,22 @@ describe("coordinator-turn launch hardening", () => {
 			task: "Return the report",
 			title: "Background child",
 			agent: "worker",
-			async: true,
+			launch: "async",
 			blocking: false,
 		};
 		assert.equal(applySynchronousLaunchPolicy(params, { autoExit: false }, true, false), true);
-		assert.deepEqual({ async: params.async, blocking: params.blocking }, { async: true, blocking: false });
+		assert.deepEqual({ launch: params.launch, blocking: params.blocking }, { launch: "async", blocking: false });
 		assert.equal(applySynchronousLaunchPolicy(params, { autoExit: true }, true, false), undefined);
 		assert.equal(applySynchronousLaunchPolicy(params, { autoExit: false }, false, false), undefined);
 		assert.equal(applySynchronousLaunchPolicy(params, { autoExit: false }, false, true), true);
-		assert.deepEqual({ async: params.async, blocking: params.blocking }, { async: false, blocking: true });
+		assert.deepEqual({ launch: params.launch, blocking: params.blocking }, { launch: "blocking", blocking: true });
 	});
 
 	it("selects interactive and headless background launch paths and preserves launch context", async () => {
 		// The startup prompt has ended, so a UI session with an interactive agent
 		// must retain the block path instead of being forced into a background run.
 			markInitialPromptLaunchComplete();
-			const defs: AgentDefaults = { spawning: false, mode: "interactive", async: true };
+			const defs: AgentDefaults = { spawning: false, mode: "interactive", launch: "async" };
 			const records: LaunchRecord[] = [];
 			const watchKinds: Array<"background" | "interactive"> = [];
 			const runtime = makeLaunchRuntime(defs, records, watchKinds);
@@ -213,8 +213,8 @@ describe("coordinator-turn launch hardening", () => {
 
 		assert.equal(headlessRecords[0]?.kind, "background");
 		assert.deepEqual(
-			{ async: headlessRecords[0]?.params.async, blocking: headlessRecords[0]?.params.blocking },
-			{ async: false, blocking: true },
+			{ launch: headlessRecords[0]?.params.launch, blocking: headlessRecords[0]?.params.blocking },
+			{ launch: "blocking", blocking: true },
 		);
 		assert.deepEqual(headlessWatchKinds, ["background"], "headless launches must use the background watcher");
 		assert.equal(headlessRecords[0]?.context.autoExit, undefined, "explicit auto-exit must not receive a second override");
@@ -240,7 +240,7 @@ describe("coordinator-turn launch hardening", () => {
 
 	it("warns when a background launch ignores explicit auto-exit false", async () => {
 		const records: LaunchRecord[] = [];
-		const runtime = makeLaunchRuntime({ spawning: false, mode: "background", autoExit: false, async: true }, records);
+		const runtime = makeLaunchRuntime({ spawning: false, mode: "background", autoExit: false, launch: "async" }, records);
 		const tool = registerCoreTool(runtime);
 
 		const result = (await tool.execute(
@@ -257,7 +257,7 @@ describe("coordinator-turn launch hardening", () => {
 		)) as { content: Array<{ type: string; text: string }> };
 
 		assert.equal(records[0]?.kind, "background");
-		assert.equal(records[0]?.params.async, true);
+		assert.equal(records[0]?.params.launch, "async");
 		assert.equal(records[0]?.context.autoExit, true);
 		assert.match(
 			result.content.find((block) => block.type === "text")?.text ?? "",

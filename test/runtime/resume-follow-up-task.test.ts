@@ -34,7 +34,7 @@ async function resumeRexChild(task: string, extra: Record<string, unknown> = {})
 		timestamp: new Date().toISOString(), cwd: dir })}\n`);
 	await writeSubagentLaunchMetadataEntryForTest(sessionFile, {
 		version: 2, timestamp: new Date().toISOString(), name: "resume-child", agent: "scout", mode: "interactive",
-		sessionMode: "fork", autoExit: true, parentClosePolicy: "terminate", async: true, denyTools: [],
+		sessionMode: "fork", autoExit: true, parentClosePolicy: "terminate", launch: "async", denyTools: [],
 		noContextFiles: false, noSession: false, agentConfigDir: dir, cwd: dir, boundarySystemPrompt: false,
 		rexSessionId: REX_SESSION, ...extra,
 	});

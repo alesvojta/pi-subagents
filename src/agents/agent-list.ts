@@ -1,3 +1,4 @@
+import type { LaunchKind } from "../types.ts";
 import type { ResolvedAgentDefinition } from "./definitions.ts";
 import { getEffectiveAgentDefinitions, getInvalidAgentDefinitions } from "./definitions.ts";
 import { buildModelRef, parseAllowedModels } from "./model-refs.ts";
@@ -16,7 +17,7 @@ export interface AgentListEntry {
 	source: "project" | "global";
 	mode?: "interactive" | "background";
 	sessionMode: SubagentSessionMode;
-	async?: boolean;
+	launch?: LaunchKind;
 	autoExit?: boolean;
 	description?: string;
 	model?: string;
@@ -67,7 +68,7 @@ export function getAgentListEntries(
 			source: agent.source,
 			mode: agent.mode,
 			sessionMode: resolveSessionMode(agent),
-			async: agent.async,
+			launch: agent.launch,
 			autoExit: agent.autoExit,
 			description: agent.description,
 			model: agent.model,
@@ -113,15 +114,18 @@ export function getInvalidAgentListEntries(
 export interface AgentListRenderOptions {
 	/**
 	 * The session awaits every launch (headless parent), so no helper reports
-	 * later regardless of its own `async` setting.
+	 * later regardless of its own `launch` setting.
 	 */
 	awaitAllLaunches?: boolean;
 	/** Agent files that failed validation; rendered apart from the launchable agents. */
 	invalid?: InvalidAgentListEntry[];
 }
 
-function getToolReturn(entry: AgentListEntry, awaitAllLaunches: boolean): "wait_here" | "later_message" {
-	return awaitAllLaunches || entry.async === false ? "wait_here" : "later_message";
+function getToolReturn(entry: AgentListEntry, awaitAllLaunches: boolean): "wait_here" | "later_message" | "none" {
+	// A headless parent still waits for a one-way child, but the tool result
+	// carries only its status, so the model-facing contract is the same.
+	if (entry.launch === "one-way") return "none";
+	return awaitAllLaunches || entry.launch === "blocking" ? "wait_here" : "later_message";
 }
 
 function getRunsAs(entry: AgentListEntry): "visible_terminal" | "hidden_process" {
@@ -210,6 +214,7 @@ type AgentListReminderFlags = {
 	hasForkedContextWarn: boolean;
 	hasHiddenContextReport: boolean;
 	hasVerifiedFanOut: boolean;
+	hasOneWay: boolean;
 };
 
 function getAgentListReminderFlags(entries: AgentListEntry[]): AgentListReminderFlags {
@@ -225,6 +230,7 @@ function getAgentListReminderFlags(entries: AgentListEntry[]): AgentListReminder
 		),
 		hasHiddenContextReport: entries.some((entry) => entry.reportContextUsage === false),
 		hasVerifiedFanOut: entries.some((entry) => entry.llmAsVerifier === true),
+		hasOneWay: entries.some((entry) => entry.launch === "one-way"),
 	};
 }
 
@@ -285,6 +291,10 @@ function renderAgentListRules(
 	return [
 		"- Agent names are exact values for subagent.agent or children[].agent.",
 		...renderToolReturnRules(awaitAllLaunches),
+		...renderOptionalRule(
+			flags.hasOneWay,
+			"- tool_return=none means the helper's result never reaches this chat. Launch it, then continue your own work; do not wait for it or claim its results. Its effect is whatever it writes, such as files.",
+		),
 		"- runs_as=visible_terminal means a human can watch or type into the helper session. runs_as=hidden_process means no visible terminal is opened.",
 		"- context=fresh_chat_needs_full_brief means write a self-contained task with objective, files, constraints, and expected output.",
 		"- context=copy_of_this_chat means the helper starts from this conversation; give scope, boundary, and expected output without repeating all background.",
@@ -347,7 +357,7 @@ export function getAgentListSignature(entries: AgentListEntry[], invalid: Invali
 		source: entry.source,
 		mode: entry.mode,
 		sessionMode: entry.sessionMode,
-		async: entry.async,
+		launch: entry.launch,
 		autoExit: entry.autoExit,
 		description: entry.description,
 		model: entry.model,

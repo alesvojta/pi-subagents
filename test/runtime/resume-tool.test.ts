@@ -70,7 +70,7 @@ describe("subagent_resume coordinator-only-turn", () => {
 		// wait. shouldAwaitSubagentLaunch is the shared predicate both the
 		// subagent and subagent_resume tools route through.
 		const { shouldAwaitSubagentLaunchForTest, markSubagentBatchBlockingForTest } = await import("../support/index.ts");
-		const asyncRunning = { blocking: false, async: true };
+		const asyncRunning = { blocking: false, launch: "async" as const };
 
 		// Without the blocking flag, an async resume should not await.
 		assert.equal(shouldAwaitSubagentLaunchForTest(asyncRunning), false);
@@ -163,7 +163,7 @@ describe("subagent_resume approval args", () => {
 				sessionMode: "lineage-only",
 				autoExit: true,
 				parentClosePolicy: "terminate",
-				async: true,
+				launch: "async" as const,
 				denyTools: [],
 				noContextFiles: false,
 				noSession: false,
@@ -207,7 +207,7 @@ describe("subagent_resume approval args", () => {
 				sessionMode: "lineage-only",
 				autoExit: true,
 				parentClosePolicy: "terminate",
-				async: true,
+				launch: "async" as const,
 				denyTools: [],
 				noContextFiles: false,
 				noSession: false,
@@ -251,7 +251,7 @@ describe("subagent_resume approval args", () => {
 				sessionMode: "lineage-only",
 				autoExit: true,
 				parentClosePolicy: "terminate",
-				async: true,
+				launch: "async" as const,
 				trustProject: true,
 				denyTools: [],
 				noContextFiles: false,
@@ -297,7 +297,7 @@ describe("subagent_resume approval args", () => {
 				sessionMode: "lineage-only",
 				autoExit: true,
 				parentClosePolicy: "terminate",
-				async: true,
+				launch: "async" as const,
 				trustProject: true,
 				denyTools: [],
 				noContextFiles: false,
@@ -372,7 +372,7 @@ describe("subagent_resume extension parity", () => {
 				sessionMode: "lineage-only",
 				autoExit: true,
 				parentClosePolicy: "terminate",
-				async: true,
+				launch: "async" as const,
 				denyTools: [],
 				noContextFiles: false,
 				noSession: false,
@@ -493,7 +493,7 @@ cat > '${stdinLog}'
 				sessionMode: "lineage-only",
 				autoExit: true,
 				parentClosePolicy: "terminate",
-				async: true,
+				launch: "async" as const,
 				denyTools: [],
 				noContextFiles: false,
 				noSession: false,
@@ -562,7 +562,7 @@ describe("subagent_resume same-session guard", () => {
 			sessionMode: "lineage-only",
 			autoExit: true,
 			parentClosePolicy: "terminate",
-			async: true,
+			launch: "async" as const,
 			model: "zai-messages/glm-5.1",
 			modelRef: "zai-messages/glm-5.1",
 			allowModelOverride: true,
@@ -648,7 +648,7 @@ describe("subagent_resume same-session guard", () => {
 			deliveryState: "unawaited",
 			parentClosePolicy: "terminate",
 			blocking: false,
-			async: true,
+			launch: "async" as const,
 			task: "Do magic",
 		});
 

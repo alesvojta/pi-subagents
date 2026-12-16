@@ -30,7 +30,7 @@ function makeRunning(id: string): RunningSubagent {
 		executionState: "running",
 		deliveryState: "unawaited",
 		parentClosePolicy: "terminate",
-		async: true,
+		launch: "async",
 		startTime: Date.now(),
 		sessionFile: `/tmp/${id}.jsonl`,
 	};

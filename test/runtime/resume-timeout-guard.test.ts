@@ -50,7 +50,7 @@ function writeTimedOutSession(
 		mode: "background",
 		sessionMode: "lineage-only",
 		parentClosePolicy: "terminate",
-		async: true,
+		launch: "async",
 		denyTools: [],
 		noContextFiles: false,
 		noSession: false,

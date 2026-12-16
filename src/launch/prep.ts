@@ -31,6 +31,7 @@ import {
 	resolveSubagentNoContextFiles,
 	resolveSubagentNoSession,
 	resolveSubagentParentClosePolicy,
+	resolveSubagentLaunch,
 	resolveSubagentReportContextUsage,
 	shouldPersistNoSessionForTimeoutWrapUp,
 } from "./policy.ts";
@@ -363,7 +364,7 @@ export function buildPersistedSubagentLaunchMetadata(
 				: {}),
 		parentClosePolicy: resolveSubagentParentClosePolicy(prepared.agentDefs),
 		reportContextUsage: resolveSubagentReportContextUsage(prepared.agentDefs),
-		async: params.async !== false,
+		launch: params.launch ?? resolveSubagentLaunch(prepared.agentDefs),
 		...(prepared.effectiveModel ? { model: prepared.effectiveModel } : {}),
 		...(prepared.effectiveThinking ? { thinking: prepared.effectiveThinking } : {}),
 		...(prepared.effectiveModelRef ? { modelRef: prepared.effectiveModelRef } : {}),

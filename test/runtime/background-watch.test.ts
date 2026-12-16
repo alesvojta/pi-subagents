@@ -16,7 +16,7 @@ function makeRunning(sessionFile: string, childProcess: ChildProcess): RunningSu
 		executionState: "running",
 		deliveryState: "unawaited",
 		parentClosePolicy: "terminate",
-		async: true,
+		launch: "async",
 		startTime: Date.now(),
 		sessionFile,
 		modelContextWindow: 200_000,

@@ -72,13 +72,13 @@ A parent is the Pi session that launches a child. A child is a running instance 
 Two choices shape every launch:
 
 - interactive or background child (`mode`): where the child runs
-- blocking or async launch (`async`): whether the parent waits
+- blocking, async, or one-way launch (`launch`): how the child's result reaches the parent
 
 An interactive child (`mode: interactive`, the default) runs in its own Rex block. Pi opens that block beside the parent or in a separate window; see [Rex blocks and windows](#rex-blocks-and-windows).
 
 A background child (`mode: background`) runs as a `pi -p` process without a block.
 
-An async launch (`async: true`, the default) gives the parent a “started” answer, and the child's result arrives later. A blocking launch (`async: false`) makes the parent wait for the child's result before it continues. See [Launching and waiting](#launching-and-waiting).
+An async launch (`launch: async`, the default) gives the parent a “started” answer, and the child's result arrives later. A blocking launch (`launch: blocking`) makes the parent wait for the child's result before it continues. A one-way launch (`launch: one-way`) gives the parent a “started” answer, and the child's result never reaches the parent. See [Launching and waiting](#launching-and-waiting) and [One-way helpers](#one-way-helpers).
 
 ### Inside and outside Rex
 
@@ -288,7 +288,7 @@ For a fuller example of the intended style, see the [scout agent gist by edxeth]
 | `spawn-depth` | `1` | How many levels of children may run below this child. Each child it launches gets one less. A child left with `0` has no launching tools, so the chain stops. Omit to use the default. |
 | `spawn-width` | omitted | The most children this child may run at the same time. Must be a positive whole number. Omit for no limit (a hard ceiling of 16 always applies). |
 | `visible-to` | `all` | Who may launch this agent: `all` (anyone), `root` (only the top-level session), or a comma-separated list of agent names. |
-| `async` | `true` | `false` makes the launch blocking |
+| `launch` | `async` | How the child's result reaches the parent: `blocking` (the parent waits and gets it as the tool result), `async` (it arrives later as a message), or `one-way` (it never reaches the parent). `one-way` needs `mode: background` or `auto-exit: true` and cannot be combined with `llm-as-a-verifier`. See [One-way helpers](#one-way-helpers). The older keys `async` and `detached` fail to load with a pointer to `launch`. |
 | `mode` | `interactive` | `interactive` child in its own Rex block, or `background` process. Outside Rex, an interactive launch fails with an error; see [Inside and outside Rex](#inside-and-outside-rex) |
 | `parent-close-policy` | `terminate` | What happens to the child when the parent session exits: `terminate` (kill) or `continue` (leave running) |
 
@@ -637,13 +637,13 @@ Async launch:
 
 Blocking launch:
 
-1. the agent has `async: false` in frontmatter
+1. the agent has `launch: blocking` in frontmatter
 2. parent waits
 3. tool result contains the child result
 
 ### Mixed blocking and async batches
 
-When one tool-call batch contains at least one blocking launch, the whole batch becomes a barrier. Pi still launches every child with its own frontmatter, so an `async: true` child keeps async launch metadata for resume, but the parent waits until every child in that batch completes and receives all results as tool results.
+When one tool-call batch contains at least one blocking launch, the whole batch becomes a barrier. Pi still launches every child with its own frontmatter, so a `launch: async` child keeps async launch metadata for resume, but the parent waits until every child in that batch completes and receives all results as tool results.
 
 ```
 subagent(blocking), subagent(async), subagent(async) → all launch
@@ -664,6 +664,40 @@ PI_SUBAGENT_DISABLE_COORDINATOR_ONLY_TURN=1 pi
 ```
 
 That only removes the runtime stop. The parent still owns only work it did not delegate.
+
+### One-way helpers
+
+Some helpers matter only for what they write, not for what they say: a scribe that records what the parent found, a notifier, a cleanup job. Set `launch: one-way` for them:
+
+```md
+---
+name: scribe
+description: At a milestone, writes the verified findings of this session to .scratch/notes/ so later work does not have to rediscover them. Does not investigate or fix anything.
+session-mode: fork
+mode: background
+launch: one-way
+thinking: low
+allow-model-override: false
+tools: read,grep,find,ls,write,edit
+skills: none
+no-session: true
+timeout: 300
+---
+
+You are a scribe. Write down only findings the conversation above backs with evidence (file:line, command output). Mark guesses as unverified.
+```
+
+What changes for a one-way launch:
+
+- The launch returns at once and says that no result will come. The parent turn does not stop for it, and a launch next to other tools in one batch does not make the batch wait.
+- The child's result never enters the parent chat. `subagent_peek` answers only that the child is one-way. The `/subagents` overlay still lists the finished child, and its session file keeps the full transcript unless `no-session: true` deletes it.
+- A success is silent. A failure or a time-limit stop shows a short UI notice, not a chat message. A cancel you made yourself shows nothing.
+- `caller_ping` is removed from the child, because nobody would read the question.
+- The roster shows `tool_return: none` for the agent.
+- A resume keeps the child one-way.
+- A parent without a durable turn (`pi -p`, RPC, a background child) still waits for the child so that its process outlives it, but the tool result holds only a short status, not the result.
+
+`launch: one-way` does not keep the child alive after the parent exits. Set `parent-close-policy: continue` when the child must finish even if you quit the parent.
 
 ## Session modes
 

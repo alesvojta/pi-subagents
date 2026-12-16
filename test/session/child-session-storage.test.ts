@@ -26,7 +26,7 @@ function launchMetadata(cwd: string): PersistedSubagentLaunchMetadata {
 		mode: "background",
 		sessionMode: "fork",
 		parentClosePolicy: "terminate",
-		async: true,
+		launch: "async",
 		model: "provider/model",
 		thinking: "high",
 		modelRef: "provider/model:high",

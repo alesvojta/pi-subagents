@@ -16,11 +16,11 @@ type AssistantMessageLike = {
 };
 
 function asyncAgentDefs(name = "scout"): AgentDefaults {
-	return { name, async: true } as AgentDefaults;
+	return { name, launch: "async" } as AgentDefaults;
 }
 
 function blockingAgentDefs(name = "blocker"): AgentDefaults {
-	return { name, async: false } as AgentDefaults;
+	return { name, launch: "blocking" } as AgentDefaults;
 }
 
 function call(name: string, args: Record<string, unknown> = {}): ToolCallLike {
@@ -87,26 +87,6 @@ describe("classifyAssistantMessageForMixedBatch", () => {
 		classifyAssistantMessageForMixedBatch(msg as never, loaderForAgent(null));
 
 		assert.equal(isSubagentBatchBlocking(), true);
-	});
-
-	it("does not mark a subagent_resume(async:false) + bash batch as blocking", () => {
-		// Defensive coverage: if an async:false flag is ever added to the
-		// subagent_resume schema, the classifier should respect it. Today
-		// the registered schema at src/tools/resume-tool.ts does not expose
-		// async, so the persisted launch-metadata branch via
-		// resume-service.ts is the only practical way to get a sync resume.
-		// This test documents the classifier-level contract regardless.
-		const msg = message(
-			call("subagent_resume", {
-				sessionFile: "/tmp/x.jsonl",
-				async: false,
-			}),
-			call("bash", { command: "ls" }),
-		);
-
-		classifyAssistantMessageForMixedBatch(msg as never, loaderForAgent(null));
-
-		assert.equal(isSubagentBatchBlocking(), false);
 	});
 
 	it("does not mark a multi-async-subagent-only batch as blocking", () => {
@@ -279,10 +259,10 @@ describe("classifyAssistantMessageForMixedBatch", () => {
 	it("preserves async agent identity in launch params even when the barrier fires", async () => {
 		// Mixed-batch barrier flips the await decision, NOT the agent identity
 		// or persisted launch metadata. enforceAgentFrontmatter resolves
-		// async/blocking from frontmatter only; the barrier is a separate flag
+		// launch/blocking from frontmatter only; the barrier is a separate flag
 		// (currentSubagentBatchHasBlocking) checked by shouldAwaitSubagentLaunch
-		// at result-shape time. So launch metadata still records async: true,
-		// and a later subagent_resume reads async: true from that metadata and
+		// at result-shape time. So launch metadata still records launch: "async",
+		// and a later subagent_resume reads launch: "async" from that metadata and
 		// resumes async (subject to its own batch composition at resume time).
 		const { enforceAgentFrontmatterForTest } = await import("../support/index.ts");
 
@@ -291,7 +271,7 @@ describe("classifyAssistantMessageForMixedBatch", () => {
 		classifyAssistantMessageForMixedBatch(msg as never, loaderForAgent(asyncAgentDefs()));
 		assert.equal(isSubagentBatchBlocking(), true);
 
-		// enforceAgentFrontmatter still resolves async: true for an async agent.
+		// enforceAgentFrontmatter still resolves launch: "async" for an async agent.
 		const params = {
 			name: "child-1",
 			task: "do work",
@@ -301,10 +281,10 @@ describe("classifyAssistantMessageForMixedBatch", () => {
 		const effective = enforceAgentFrontmatterForTest(params as never, asyncAgentDefs());
 
 		// The agent identity (what gets persisted in launch metadata via
-		// `params.async ?? !(params.blocking ?? false)`) is async, regardless
+		// `params.launch`) is async, regardless
 		// of the barrier. The barrier only affects whether the parent awaits
 		// at this specific tool-result moment.
-		assert.equal(effective.async, true);
+		assert.equal(effective.launch, "async");
 		assert.equal(effective.blocking, false);
 	});
 });

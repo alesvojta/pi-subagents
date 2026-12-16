@@ -47,7 +47,7 @@ async function resumedChildEnv(parentSessionId: string | undefined): Promise<str
 		sessionMode: "lineage-only",
 		autoExit: true,
 		parentClosePolicy: "terminate",
-		async: true,
+		launch: "async",
 		denyTools: [],
 		noContextFiles: false,
 		noSession: false,

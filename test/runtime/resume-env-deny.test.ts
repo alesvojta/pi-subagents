@@ -48,7 +48,7 @@ async function writeRexChildSession(dir: string, extra: Record<string, unknown> 
 		timestamp: new Date().toISOString(), cwd: dir })}\n`);
 	await writeSubagentLaunchMetadataEntryForTest(sessionFile, {
 		version: 2, timestamp: new Date().toISOString(), name: "resume-child", agent: "scout", mode: "interactive",
-		sessionMode: "fork", parentClosePolicy: "terminate", async: true, denyTools: [], noContextFiles: false,
+		sessionMode: "fork", parentClosePolicy: "terminate", launch: "async", denyTools: [], noContextFiles: false,
 		noSession: false, agentConfigDir: dir, cwd: dir, boundarySystemPrompt: false,
 		rexSessionId: REX_SESSION, ...extra,
 	});
@@ -100,7 +100,7 @@ printenv | sort > '${envLog}'
 				modelRef: "provider/original:low",
 				allowModelOverride: true,
 				parentClosePolicy: "terminate",
-				async: true,
+				launch: "async",
 				denyTools: [],
 				noContextFiles: false,
 				noSession: false,
@@ -191,7 +191,7 @@ printenv | sort > '${envLog}'
 				sessionMode: "lineage-only",
 				autoExit: false,
 				parentClosePolicy: "terminate",
-				async: true,
+				launch: "async",
 				denyTools: [],
 				noContextFiles: false,
 				noSession: false,
@@ -215,7 +215,7 @@ printenv | sort > '${envLog}'
 			);
 
 			assert.equal(running.mode, "background");
-			assert.equal(running.async, true);
+			assert.equal(running.launch, "async");
 			assert.equal(running.autoExit, true);
 			assert.equal(running.launchMetadata?.autoExit, true);
 			assert.equal(await readNonEmptyFileEventually(capturedAutoExit), "1");

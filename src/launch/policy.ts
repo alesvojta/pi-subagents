@@ -4,7 +4,7 @@ import type { AgentDefaults } from "../agents/definitions.ts";
 import { getAgentConfigDir } from "../agents/definitions.ts";
 import { assertInteractiveChildInRex } from "../rex/identity.ts";
 import { parseTimeoutWarnThreshold } from "../tools/timeout-reminders.ts";
-import type { ParentClosePolicy, RunningSubagent, SubagentParamsInput, SubagentTimeoutBudget } from "../types.ts";
+import type { LaunchKind, ParentClosePolicy, RunningSubagent, SubagentParamsInput, SubagentTimeoutBudget } from "../types.ts";
 
 export function getSubagentAgentRequirementError(
 	params: Partial<SubagentParamsInput>,
@@ -48,7 +48,7 @@ export function resolveSubagentBlocking(
 	_params: Partial<SubagentParamsInput>,
 	agentDefs: AgentDefaults | null,
 ): boolean {
-	return agentDefs?.async === false;
+	return agentDefs?.launch === "blocking";
 }
 
 export function shouldUseBackgroundLaunch(
@@ -61,8 +61,8 @@ export function shouldUseBackgroundLaunch(
 	return false;
 }
 
-function resolveSubagentAsync(params: Partial<SubagentParamsInput>, agentDefs: AgentDefaults | null): boolean {
-	return !resolveSubagentBlocking(params, agentDefs);
+export function resolveSubagentLaunch(agentDefs: AgentDefaults | null): LaunchKind {
+	return agentDefs?.launch ?? "async";
 }
 
 export function resolveSubagentNoContextFiles(agentDefs: AgentDefaults | null): boolean {
@@ -178,7 +178,7 @@ export function enforceAgentFrontmatter(
 		agent: params.agent,
 		...(agentDefs?.allowModelOverride !== false && params.model ? { model: params.model } : {}),
 		...(agentDefs?.allowModelOverride !== false && params.thinking ? { thinking: params.thinking } : {}),
-		async: resolveSubagentAsync(params, agentDefs),
+		launch: resolveSubagentLaunch(agentDefs),
 		blocking: resolveSubagentBlocking(params, agentDefs),
 		...(params.forcedCwd ? { forcedCwd: params.forcedCwd } : {}),
 		...(params.launchEnv ? { launchEnv: params.launchEnv } : {}),

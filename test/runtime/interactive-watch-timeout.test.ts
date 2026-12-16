@@ -56,7 +56,7 @@ function makeRunning(sessionFile: string, overrides: Partial<RunningSubagent> = 
 		executionState: "running",
 		deliveryState: "unawaited",
 		parentClosePolicy: "terminate",
-		async: true,
+		launch: "async",
 		startTime: Date.now(),
 		sessionFile,
 		block: interactiveBlock("pi-subagents-nonexistent-block"),

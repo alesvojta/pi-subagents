@@ -33,7 +33,7 @@ const SECTION_FIELDS = [
 	},
 	{
 		title: "Runtime",
-		fields: ["mode", "session-mode", "async", "auto-exit", "parent-close", "no-session", "timeout", "launched"],
+		fields: ["mode", "session-mode", "launch", "auto-exit", "parent-close", "no-session", "timeout", "launched"],
 	},
 	{
 		title: "Model",
@@ -142,8 +142,8 @@ export function buildSections(
 		value: String(meta ? (meta.inheritAppendSystem ?? false) : (defs?.inheritAppendSystem ?? false)),
 	});
 	fields.push({
-		label: "async",
-		value: String(meta ? meta.async : (defs?.async ?? true)),
+		label: "launch",
+		value: meta ? meta.launch : (defs?.launch ?? "async"),
 	});
 	fields.push({
 		label: "auto-exit",
