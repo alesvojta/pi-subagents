@@ -83,7 +83,7 @@ import {
 	registerSubagentCoreTools,
 } from "./tools/subagent-tools.ts";
 import { registerJobTools } from "./tools/job-tools.ts";
-import { registerSubagentPeekTool } from "./tools/subagent-peek.ts";
+import { registerSubagentPeekTool, resetPeekHistory } from "./tools/subagent-peek.ts";
 import { registerSubagentsView } from "./tools/subagents-view.ts";
 import { SUBAGENT_PEEK_TOOL_NAME, SUBAGENT_TOOL_NAME } from "./tools/tool-names.ts";
 import { adoptVerifiedRuns } from "./vf/run/adopt.ts";
@@ -187,6 +187,7 @@ export default function subagentsExtension(pi: ExtensionAPI) {
 		initializeSpawnWidthForSession();
 		latestContext = ctx;
 		resetSubagentBatchStopRequest();
+		resetPeekHistory();
 		applySubagentLineage(ctx);
 		attachWidgetContext(ctx);
 		orchestrator.handleSessionStart(ctx);
@@ -365,6 +366,7 @@ export default function subagentsExtension(pi: ExtensionAPI) {
 
 	pi.on("agent_end", () => {
 		resetSubagentBatchStopRequest();
+		resetPeekHistory();
 		markInitialPromptLaunchComplete();
 	});
 

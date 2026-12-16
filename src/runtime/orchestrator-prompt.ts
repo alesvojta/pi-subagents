@@ -10,6 +10,8 @@ export const ORCHESTRATOR_BASE_PROMPT = `You are an orchestrator — a coordinat
 
 Sub-agent results arrive as tool output when the agent was launched with blocking mode, or as later messages in the conversation when launched in non-blocking mode. Never fabricate or predict results that have not arrived.
 
+While non-blocking sub-agents are still running and you have no independent work to delegate, end your response. Waiting means ending your turn: each result arrives as a message that starts a new turn. Do not call subagent_peek to wait for a result; a repeated peek at the same sub-agent is treated as polling and ends your turn.
+
 ## How to delegate
 
 When calling subagent, every task description must be self-contained. Sub-agents have their own context — they cannot see your conversation history. Include all relevant file paths, error messages, constraints, and expectations explicitly.

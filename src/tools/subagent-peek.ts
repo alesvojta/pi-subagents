@@ -4,7 +4,7 @@ import { Type } from "typebox";
 import { readBlockScreenAsync, tailLines } from "../rex/blocks.ts";
 import type { OwnedBlock } from "../rex/identity.ts";
 import { findRunningSubagent, findTrackedSubagent } from "../runtime/running-registry.ts";
-import { runningSubagents } from "../runtime/state.ts";
+import { getSubagentBatchStopMetadata, requestSubagentBatchStop, runningSubagents } from "../runtime/state.ts";
 import type { RunningSubagent } from "../types.ts";
 import { SUBAGENT_KILL_TOOL_NAME, SUBAGENT_PEEK_TOOL_NAME } from "./tool-names.ts";
 
@@ -12,11 +12,18 @@ import { SUBAGENT_KILL_TOOL_NAME, SUBAGENT_PEEK_TOOL_NAME } from "./tool-names.t
  * Reads the end of a running child's terminal screen for an occasional progress check.
  * Only children this parent launched (its running registry) are reachable, and a Rex
  * child is always read through its saved `block`, never the focused block.
+ *
+ * The tool also catches polling: a second peek at the same child in the same
+ * agent run, with nothing new or within POLL_WINDOW_MS of the previous one,
+ * says so and ends the parent's turn the way an async launch does. The child's
+ * result then starts a new turn. The user command never counts as polling.
  */
 
 const PEEK_DEFAULT_LINES = 40;
 const PEEK_MAX_LINES = 200;
 export const PEEK_MAX_CHARS = 8000;
+const POLL_WINDOW_MS = 60_000;
+const STILL_RUNNING = "The subagent is still running; its result is delivered automatically when it finishes.";
 
 const PEEK_DESCRIPTION =
 	"Read the last lines of a running subagent's terminal screen without waiting for it or interrupting it. " +
@@ -56,12 +63,20 @@ function finishedText(name: string, id: string): string {
 	return `The subagent "${name}" (${id}) has already finished; its result is delivered to this session as a message.`;
 }
 
-function backgroundText(running: RunningSubagent): string {
-	const lines = [`The ${label(running)} runs in the background and has no terminal screen.`];
+/** What a peek found: `body` is the part that changes while the child works; finished or gone children have none. */
+type PeekReading = { text: string; running?: { id: string; name: string; body: string } };
+
+function backgroundReading(running: RunningSubagent): PeekReading {
+	const lines: string[] = [];
 	if (running.activity) lines.push(`Current activity: ${running.activity}`);
 	const latest = running.lastAssistantText?.trim();
 	if (latest) lines.push(`Latest assistant text:\n${latest.length > PEEK_MAX_CHARS ? `…${latest.slice(-(PEEK_MAX_CHARS - 1))}` : latest}`);
-	return lines.join("\n");
+	const body = lines.join("\n");
+	const text =
+		`The ${label(running)} runs in the background and has no terminal screen.\n` +
+		(body ? `${body}\n` : "") +
+		`\n${STILL_RUNNING} Peeking again shows nothing more; end your response unless you have other independent work.`;
+	return { text, running: { id: running.id, name: running.name, body } };
 }
 
 function isBlockGone(error: unknown, blockId: string): boolean {
@@ -70,14 +85,18 @@ function isBlockGone(error: unknown, blockId: string): boolean {
 }
 
 export async function peekSubagent(ref: string, lines?: number, readScreen: ScreenReader = readScreenTail): Promise<string> {
+	return (await readPeek(ref, lines, readScreen)).text;
+}
+
+async function readPeek(ref: string, lines: number | undefined, readScreen: ScreenReader): Promise<PeekReading> {
 	const query = ref.trim();
 	// A resumed child is running again under the ID of its cached completion, so running wins.
 	const live = findRunningSubagent(query);
 	const tracked = live.running ? undefined : findTrackedSubagent(query);
-	if (tracked?.cached) return finishedText(tracked.cached.name, tracked.cached.id);
+	if (tracked?.cached) return { text: finishedText(tracked.cached.name, tracked.cached.id) };
 	const running = live.running;
 	if (!running) throw new Error(live.error ?? `No running subagent matches "${query}".`);
-	if (running.mode === "background" || !running.block) return backgroundText(running);
+	if (running.mode === "background" || !running.block) return backgroundReading(running);
 
 	const count = clampLines(lines);
 	const block = running.block;
@@ -86,16 +105,52 @@ export async function peekSubagent(ref: string, lines?: number, readScreen: Scre
 		// Decoration rows are dropped after the read, so read extra to still return `count` text lines.
 		screen = await readScreen(block, Math.min(PEEK_MAX_LINES * 2, count * 2));
 	} catch (error) {
-		if (!runningSubagents.has(running.id)) return finishedText(running.name, running.id);
-		if (isBlockGone(error, block.blockId)) return `The Rex block of the ${label(running)} is gone.`;
+		if (!runningSubagents.has(running.id)) return { text: finishedText(running.name, running.id) };
+		if (isBlockGone(error, block.blockId)) return { text: `The Rex block of the ${label(running)} is gone.` };
 		throw new Error(`Could not read the screen of the ${label(running)}: ${error instanceof Error ? error.message : String(error)}`);
 	}
 	const text = cleanPeekScreen(screen, count);
 	const shown = text ? text.split("\n").length : 0;
-	return (
-		`Last ${shown} screen ${shown === 1 ? "line" : "lines"} of the ${label(running)}:\n\n${text || "(empty screen)"}\n\n` +
-		"The subagent is still running; its result is delivered automatically when it finishes."
-	);
+	return {
+		text: `Last ${shown} screen ${shown === 1 ? "line" : "lines"} of the ${label(running)}:\n\n${text || "(empty screen)"}\n\n${STILL_RUNNING}`,
+		running: { id: running.id, name: running.name, body: text },
+	};
+}
+
+/** The previous tool peek at each child in the current agent run. */
+const lastPeeks = new Map<string, { body: string; at: number }>();
+
+/** Forget earlier peeks; called when an agent run ends, so the next run starts clean. */
+export function resetPeekHistory(): void {
+	lastPeeks.clear();
+}
+
+/** A peek for the model: like peekSubagent, but a repeated peek is answered as polling. */
+export async function peekSubagentForTool(
+	ref: string,
+	lines?: number,
+	readScreen: ScreenReader = readScreenTail,
+	now: () => number = Date.now,
+): Promise<{ text: string; polling: boolean }> {
+	const reading = await readPeek(ref, lines, readScreen);
+	if (!reading.running) return { text: reading.text, polling: false };
+	const { id, name, body } = reading.running;
+	const at = now();
+	const previous = lastPeeks.get(id);
+	lastPeeks.set(id, { body, at });
+	if (!previous) return { text: reading.text, polling: false };
+	const unchanged = previous.body === body;
+	if (!unchanged && at - previous.at >= POLL_WINDOW_MS) return { text: reading.text, polling: false };
+	const seconds = Math.max(0, Math.round((at - previous.at) / 1000));
+	const head = unchanged
+		? `Nothing changed for the ${label({ id, name })} since your last peek ${seconds}s ago.`
+		: `${reading.text}\n\nYou already peeked at this subagent ${seconds}s ago.`;
+	return {
+		text:
+			`${head}\n\nPeeking again is polling. ${STILL_RUNNING} ` +
+			"Its result arrives as a message that starts a new turn. End your response now and wait for it.",
+		polling: true,
+	};
 }
 
 export function registerSubagentPeekTool(pi: ExtensionAPI): void {
@@ -116,8 +171,14 @@ export function registerSubagentPeekTool(pi: ExtensionAPI): void {
 		}),
 		execute: async (_toolCallId, params) => {
 			try {
-				const text = await peekSubagent(params.id, params.lines);
-				return { content: [{ type: "text" as const, text }], details: {} as Record<string, unknown> };
+				const { text, polling } = await peekSubagentForTool(params.id, params.lines);
+				// Polling ends the turn like an async launch, unless other tools in the batch still need a reply.
+				if (polling) requestSubagentBatchStop();
+				return {
+					content: [{ type: "text" as const, text }],
+					details: (polling ? { polling: true } : {}) as Record<string, unknown>,
+					...(polling ? getSubagentBatchStopMetadata() : {}),
+				};
 			} catch (error) {
 				const message = error instanceof Error ? error.message : String(error);
 				return { content: [{ type: "text" as const, text: message }], details: { error: message }, isError: true };

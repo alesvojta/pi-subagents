@@ -747,7 +747,9 @@ One exception: attempt sessions of an `llm-as-a-verifier` launch are never resum
 
 Peek is meant for an occasional progress check, for example when the user asks how a child is doing. The tool's guidelines tell the model not to call it in a loop and not to redo the child's work because of what it sees: the result is still delivered automatically.
 
-Only children launched by this parent can be read. An interactive child is always read through its saved block ID, never the focused block. A background child has no screen, so the answer says that and adds its current activity and latest assistant text when known. A child that already finished, or whose block is gone, gets a plain answer instead of a transport error. `subagent_peek` is one of the spawning tools: a child without `spawning` does not get it, `PI_DENY_TOOLS` can remove it, and orchestrator mode keeps it.
+Only children launched by this parent can be read. An interactive child is always read through its saved block ID, never the focused block. A background child has no screen, so the answer says that and adds its current activity and latest assistant text when known. The answer for a running child also says that its result arrives automatically. A child that already finished, or whose block is gone, gets a plain answer instead of a transport error. `subagent_peek` is one of the spawning tools: a child without `spawning` does not get it, `PI_DENY_TOOLS` can remove it, and orchestrator mode keeps it.
+
+A peek tells the model how a child is doing; it is not a way to wait for one. When the model peeks at the same running child again in the same agent run and nothing changed, or the previous peek was less than a minute ago, the answer says that this is polling and the turn ends the way it does after an async launch. The child's result then starts a new turn. The turn ends only when every tool in that batch allows it, and `PI_SUBAGENT_DISABLE_COORDINATOR_ONLY_TURN=1` keeps the turn going and leaves only the message. A new agent run starts with a clean history, and `/subagents peek` never counts as polling.
 
 ## Child output
 
