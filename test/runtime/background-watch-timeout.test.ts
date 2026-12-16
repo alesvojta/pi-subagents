@@ -129,7 +129,7 @@ function makeRunning(
 		task: "Loop forever",
 		mode: "background",
 		executionState: "running",
-		deliveryState: "detached",
+		deliveryState: "unawaited",
 		parentClosePolicy: "terminate",
 		async: true,
 		startTime: Date.now(),

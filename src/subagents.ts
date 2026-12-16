@@ -61,7 +61,7 @@ export {
 	getSubagentChildProcessEnvForTest,
 	renderSubagentWidgetForTest,
 	resetSubagentStateForTest,
-	routeDetachedSubagentCompletionForTest,
+	routeUnawaitedSubagentCompletionForTest,
 	setRunningSubagentForTest,
 	shutdownSubagentsForTest,
 	waitForSubagentForTest,

@@ -12,7 +12,7 @@ import type { RunningSubagent } from "../../src/types.ts";
 
 function child(id: string): RunningSubagent {
 	return { id, name: id, task: "test", mode: "background", executionState: "running",
-		deliveryState: "detached", parentClosePolicy: "terminate", async: true, sessionFile: "child.jsonl", startTime: Date.now() };
+		deliveryState: "unawaited", parentClosePolicy: "terminate", async: true, sessionFile: "child.jsonl", startTime: Date.now() };
 }
 
 async function harness() {

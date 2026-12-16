@@ -18,7 +18,7 @@ function runningChild(id: string, name: string, blockId?: string) {
 		task: "Explore",
 		mode: "interactive",
 		executionState: "running",
-		deliveryState: "detached",
+		deliveryState: "unawaited",
 		parentClosePolicy: "terminate",
 		startTime: Date.now(),
 		sessionFile: `/tmp/${id}.jsonl`,

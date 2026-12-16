@@ -18,7 +18,7 @@ function makeRunning(overrides: Partial<RunningSubagent> = {}): RunningSubagent 
 		task: "work",
 		mode: "background",
 		executionState: "running",
-		deliveryState: "detached",
+		deliveryState: "unawaited",
 		parentClosePolicy: "terminate",
 		startTime: 1_000_000,
 		sessionFile: "/tmp/does-not-exist.jsonl",

@@ -75,8 +75,8 @@ That script enforces `src/**` <= 600 LOC and `test/**` <= 1000 LOC and exits non
 
 Unit tests use a fake `rex` CLI. For changes to subagent runtime behavior, also run live repros. Do not rely on fakes alone for:
 
-- detached/background launches
-- blocking / wait / join / detach semantics
+- async and background launches
+- blocking / async / wait / join semantics
 - prompt/runtime coordination
 - frontmatter runtime behavior
 - env-var-controlled runtime branches

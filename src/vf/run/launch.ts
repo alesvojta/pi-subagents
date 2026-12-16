@@ -297,7 +297,7 @@ export async function launchVerifiedFanOut(
 			agent: params.agent,
 			mode: "background",
 			executionState: "running",
-			deliveryState: options.awaited ? "awaited" : "detached",
+			deliveryState: options.awaited ? "awaited" : "unawaited",
 			parentClosePolicy: "continue",
 			blocking: params.blocking ?? false,
 			async: params.async ?? !(params.blocking ?? false),

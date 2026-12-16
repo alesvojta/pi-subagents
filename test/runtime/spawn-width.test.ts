@@ -28,7 +28,7 @@ function makeRunning(id: string): RunningSubagent {
 		agent: "worker",
 		mode: "background",
 		executionState: "running",
-		deliveryState: "detached",
+		deliveryState: "unawaited",
 		parentClosePolicy: "terminate",
 		async: true,
 		startTime: Date.now(),

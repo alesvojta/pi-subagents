@@ -64,7 +64,7 @@ function makeRunning(dir: string, sessionFile: string): RunningSubagent {
 		agent: "scout",
 		mode: "background",
 		executionState: "running",
-		deliveryState: "detached",
+		deliveryState: "unawaited",
 		parentClosePolicy: "terminate",
 		async: true,
 		autoExit: false,

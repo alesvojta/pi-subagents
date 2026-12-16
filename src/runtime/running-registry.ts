@@ -181,7 +181,7 @@ export async function getLaunchedSubagentResult(
 	if (!parentShouldWait) return getStartedSubagentResult(running);
 	const result = await runtime.waitForSubagentResult({ id: running.id }, signal);
 	// The parent waited, so the report is already in this tool result. The
-	// coordinator-only turn stop exists for detached launches only; a stop mark
+	// coordinator-only turn stop exists for async launches only; a stop mark
 	// here would end the turn before the model reads the report.
 	return runtime.asSubagentToolResult(result);
 }
@@ -207,7 +207,7 @@ export function deliverCompletedSubagentResultViaSteer(
 	return deliverCompletedSubagentResult(pi, cached, formatElapsed);
 }
 
-export function routeDetachedSubagentCompletion(
+export function routeUnawaitedSubagentCompletion(
 	pi: ExtensionAPI,
 	running: RunningSubagent,
 	result: SubagentResult,
@@ -222,12 +222,12 @@ export function routeDetachedSubagentCompletion(
 		updateWidget,
 	});
 	if (routed.kind !== "completion") {
-		throw new Error("routeDetachedSubagentCompletion received a child ping result");
+		throw new Error("routeUnawaitedSubagentCompletion received a child ping result");
 	}
 	return routed.completed;
 }
 
-function handleDetachedSubagentOutcome(
+function handleUnawaitedSubagentOutcome(
 	pi: ExtensionAPI,
 	running: RunningSubagent,
 	result: SubagentResult,
@@ -252,7 +252,7 @@ export function wireSubagentSteerBack(
 ): void {
 	watchPromise
 		.then((result) => {
-			handleDetachedSubagentOutcome(pi, running, result, formatElapsed, updateWidget);
+			handleUnawaitedSubagentOutcome(pi, running, result, formatElapsed, updateWidget);
 		})
 		.catch((err) => {
 			releaseSpawnWidthSlot(running);

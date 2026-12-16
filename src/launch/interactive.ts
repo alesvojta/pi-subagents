@@ -183,7 +183,7 @@ export async function launchInteractiveSubagent(
 		agent: params.agent,
 		mode: "interactive",
 		executionState: "running",
-		deliveryState: "detached",
+		deliveryState: "unawaited",
 		parentClosePolicy: resolveSubagentParentClosePolicy(prepared.agentDefs),
 		blocking: params.blocking ?? false,
 		async: params.async ?? !(params.blocking ?? false),

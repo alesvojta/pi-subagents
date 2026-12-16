@@ -1,7 +1,7 @@
 import type { ChildProcess } from "node:child_process";
 import type { PersistedSubagentLaunchMetadata } from "./session/session-files.ts";
 
-export type DeliveryState = "detached" | "awaited";
+export type DeliveryState = "unawaited" | "awaited";
 export type ParentClosePolicy = "terminate" | "continue";
 type CompletedDelivery = "steer" | "wait";
 export type SubagentCompletionStatus = "completed" | "failed" | "cancelled";
@@ -55,7 +55,7 @@ export interface SubagentParamsInput {
 export interface WaitParams {
 	id: string;
 	timeout?: number;
-	onTimeout?: "error" | "return_pending" | "detach" | "return";
+	onTimeout?: "error" | "return_pending" | "return";
 }
 
 interface SubagentPing {

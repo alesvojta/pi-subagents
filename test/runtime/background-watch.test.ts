@@ -14,7 +14,7 @@ function makeRunning(sessionFile: string, childProcess: ChildProcess): RunningSu
 		task: "Report context",
 		mode: "background",
 		executionState: "running",
-		deliveryState: "detached",
+		deliveryState: "unawaited",
 		parentClosePolicy: "terminate",
 		async: true,
 		startTime: Date.now(),

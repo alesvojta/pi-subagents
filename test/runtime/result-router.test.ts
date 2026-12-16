@@ -18,7 +18,7 @@ function makeRunning(overrides: Partial<RunningSubagent> = {}): RunningSubagent 
 		task: "Report result",
 		mode: "background",
 		executionState: "running",
-		deliveryState: "detached",
+		deliveryState: "unawaited",
 		parentClosePolicy: "terminate",
 		async: true,
 		startTime: Date.now(),
@@ -186,7 +186,7 @@ describe("result router", () => {
 		assert.doesNotMatch(content, /used at finish/);
 	});
 
-	it("routes detached completion through one parent-visible result", () => {
+	it("routes unawaited completion through one parent-visible result", () => {
 		const sent: Array<{ message: any; options: any }> = [];
 		let widgetUpdates = 0;
 		const running = makeRunning();
@@ -215,7 +215,7 @@ describe("result router", () => {
 		assert.equal(sent[0].message.customType, "subagent_result");
 		assert.equal(sent[0].message.display, true, "parent-visible completion messages must be displayed");
 		assert.equal(sent[0].message.details.id, running.id);
-		assert.equal(sent[0].message.details.deliveryState, "detached");
+		assert.equal(sent[0].message.details.deliveryState, "unawaited");
 		assert.equal(sent[0].message.details.status, "completed");
 		assert.deepEqual(sent[0].options, {
 			triggerTurn: true,

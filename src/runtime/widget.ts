@@ -74,7 +74,7 @@ function describeActivity(toolNames: string[], responseText?: string): string {
 
 function renderAgentBadge(theme: WidgetThemeLike, agent: RunningSubagent): string {
 	const label = agent.agent ?? "subagent";
-	if (agent.deliveryState === "detached") {
+	if (agent.deliveryState === "unawaited") {
 		return theme.fg("muted", `[${label}]`);
 	}
 	return theme.fg("accent", `[${label}]`);
@@ -180,7 +180,7 @@ export class SubagentWidgetManager {
 				title: agent.title,
 				mode: "background",
 				executionState: "running",
-				deliveryState: "detached",
+				deliveryState: "unawaited",
 				parentClosePolicy: "continue",
 				blocking: false,
 				async: true,

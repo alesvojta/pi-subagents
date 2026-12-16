@@ -89,7 +89,7 @@ export {
 	resolveSubagentReportContextUsageForTest,
 	resolveSubagentRuntimePathsForTest,
 	resolveTaskSessionModeForTest,
-	routeDetachedSubagentCompletionForTest,
+	routeUnawaitedSubagentCompletionForTest,
 	seedSubagentSessionFileForTest,
 	setRunningSubagentForTest,
 	shouldAwaitSubagentLaunchForTest,

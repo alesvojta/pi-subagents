@@ -43,7 +43,7 @@ function assertResumeAllowed(sessionFile: string): void {
 
 function forceSynchronousResumeIfNeeded(running: RunningSubagent, hasUI: boolean): void {
 	// Same rule as a fresh launch: a print/prompt-style parent has no durable
-	// turn for a later steer, so a detached resume would end the turn and
+	// turn for a later steer, so an unawaited resume would end the turn and
 	// leave the resumed child reporting to a parent that has already exited.
 	if (!shouldForceSynchronousLaunch(hasUI)) return;
 	running.async = false;
@@ -193,7 +193,7 @@ export function registerSubagentResumeTool(
 					name: running.name,
 					sessionFile: running.sessionFile,
 					status: "started" as const,
-					deliveryState: "detached" as const,
+					deliveryState: "unawaited" as const,
 					async: running.async,
 				},
 				...getSubagentBatchStopMetadata(),

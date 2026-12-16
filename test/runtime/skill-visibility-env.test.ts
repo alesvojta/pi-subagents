@@ -168,7 +168,7 @@ describe("skill visibility env on resume and timeout wrap-up", () => {
 				agent: "scout",
 				mode: "background",
 				executionState: "running",
-				deliveryState: "detached",
+				deliveryState: "unawaited",
 				parentClosePolicy: "terminate",
 				async: true,
 				autoExit: false,

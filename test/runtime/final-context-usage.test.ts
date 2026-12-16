@@ -19,7 +19,7 @@ function makeRunning(sessionFile: string): RunningSubagent {
 		task: "Do the work",
 		mode: "background",
 		executionState: "running",
-		deliveryState: "detached",
+		deliveryState: "unawaited",
 		parentClosePolicy: "terminate",
 		async: true,
 		startTime: Date.now(),

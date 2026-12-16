@@ -77,13 +77,13 @@ export async function shutdownSubagentsForParentExit(
 		action: ParentShutdownAction;
 	}> = [];
 
-	// Detach every child before the first await, so no result can steer into
+	// Mark every child unawaited before the first await, so no result can steer into
 	// a session that is already shutting down.
 	for (const agent of runtime.runningSubagents.values()) {
 		clearSubagentShutdownTimer(agent);
 		agent.allowSteerDelivery = false;
 		agent.resultOwner = undefined;
-		agent.deliveryState = "detached";
+		agent.deliveryState = "unawaited";
 		if (shouldHandOffRexChild(agent, options.reason)) agent.rexHandedOff = true;
 	}
 

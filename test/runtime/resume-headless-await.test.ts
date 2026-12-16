@@ -109,7 +109,7 @@ describe("subagent_resume from a headless parent", () => {
 		});
 	});
 
-	it("keeps an async resume detached when the parent has a UI", async () => {
+	it("keeps an async resume unawaited when the parent has a UI", async () => {
 		const dir = createTestDir();
 		const bin = writeExecutable(dir, "quiet-pi", "#!/usr/bin/env bash\nexit 0\n");
 		await withFakePi(bin, async () => {

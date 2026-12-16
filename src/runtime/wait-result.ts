@@ -110,7 +110,7 @@ function releaseSubagentWaitOwnership(runtime: WaitRuntime, running: RunningSuba
 	if (running.resultOwner.ownerId !== ownerId) return;
 	running.resultOwner = undefined;
 	running.allowSteerDelivery = true;
-	running.deliveryState = "detached";
+	running.deliveryState = "unawaited";
 	runtime.updateWidget();
 }
 
@@ -124,7 +124,7 @@ export async function waitForSubagentResult(params: WaitParams, runtime: WaitRun
 
 	const cached = match.cached;
 	if (cached) {
-		if (cached.deliveryState !== "detached" && !cached.deliveredTo) {
+		if (cached.deliveryState !== "unawaited" && !cached.deliveredTo) {
 			return getSubagentWaitErrorResult(
 				`Sub-agent "${cached.name}" is already owned by another synchronization call.`,
 				"already_owned",
@@ -222,7 +222,7 @@ export async function waitForSubagentResult(params: WaitParams, runtime: WaitRun
 				id: running.id,
 			});
 		}
-		if (params.onTimeout === "return_pending" || params.onTimeout === "detach" || params.onTimeout === "return") {
+		if (params.onTimeout === "return_pending" || params.onTimeout === "return") {
 			return {
 				content: [
 					{
@@ -233,7 +233,7 @@ export async function waitForSubagentResult(params: WaitParams, runtime: WaitRun
 				details: {
 					id: running.id,
 					status: "pending" as const,
-					deliveryState: "detached" as const,
+					deliveryState: "unawaited" as const,
 					timeout: params.timeout,
 				},
 			};

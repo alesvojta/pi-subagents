@@ -27,7 +27,7 @@ import {
 	findTrackedSubagent,
 	getLaunchedSubagentResult as getLaunchedSubagentResultWithRuntime,
 	getStartedSubagentDetails,
-	routeDetachedSubagentCompletion as routeDetachedSubagentCompletionWithDeps,
+	routeUnawaitedSubagentCompletion as routeUnawaitedSubagentCompletionWithDeps,
 	stopRunningSubagent as stopRunningSubagentWithDeps,
 	wireSubagentSteerBack as wireSubagentSteerBackWithDeps,
 } from "./running-registry.ts";
@@ -154,12 +154,12 @@ export function getLaunchedSubagentResultForTest(running: RunningSubagent, signa
 	return getLaunchedSubagentResult(running, signal);
 }
 
-export function routeDetachedSubagentCompletionForTest(
+export function routeUnawaitedSubagentCompletionForTest(
 	pi: Pick<ExtensionAPI, "sendMessage">,
 	running: RunningSubagent,
 	result: SubagentResult,
 ): CompletedSubagentResult {
-	return routeDetachedSubagentCompletion(pi as ExtensionAPI, running, result);
+	return routeUnawaitedSubagentCompletion(pi as ExtensionAPI, running, result);
 }
 
 function deliverCompletedSubagentResultViaSteer(
@@ -169,12 +169,12 @@ function deliverCompletedSubagentResultViaSteer(
 	return deliverCompletedSubagentResultViaSteerWithDeps(pi, cached, formatElapsed);
 }
 
-function routeDetachedSubagentCompletion(
+function routeUnawaitedSubagentCompletion(
 	pi: ExtensionAPI,
 	running: RunningSubagent,
 	result: SubagentResult,
 ): CompletedSubagentResult {
-	return routeDetachedSubagentCompletionWithDeps(pi, running, result, formatElapsed, updateWidget);
+	return routeUnawaitedSubagentCompletionWithDeps(pi, running, result, formatElapsed, updateWidget);
 }
 
 export function wireSubagentSteerBack(

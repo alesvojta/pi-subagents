@@ -20,7 +20,7 @@ function makeRunningSubagent(index: number): RunningSubagent {
 		title: `Area ${index} review`,
 		mode: "background",
 		executionState: "running",
-		deliveryState: "detached",
+		deliveryState: "unawaited",
 		parentClosePolicy: "terminate",
 		blocking: false,
 		async: true,
@@ -64,7 +64,7 @@ describe("widget manager direct module tests", () => {
 			title: "Auth session review",
 			mode: "background",
 			executionState: "running",
-			deliveryState: "detached",
+			deliveryState: "unawaited",
 			parentClosePolicy: "terminate",
 			blocking: false,
 			async: true,
@@ -88,7 +88,7 @@ describe("widget manager direct module tests", () => {
 		assert.match(lines, /Auth session review · zai-messages\/glm-5\.1:high/);
 		assert.doesNotMatch(lines, /return a concise report/);
 		assert.match(lines, /reading auth module/);
-		assert.doesNotMatch(lines, /\[detached\]/);
+		assert.doesNotMatch(lines, /\[unawaited\]/);
 	});
 
 	it("formats header elapsed time past one minute as minutes and seconds", () => {
@@ -99,7 +99,7 @@ describe("widget manager direct module tests", () => {
 			task: "Inspect the auth module.",
 			mode: "background",
 			executionState: "running",
-			deliveryState: "detached",
+			deliveryState: "unawaited",
 			parentClosePolicy: "terminate",
 			blocking: false,
 			async: true,
@@ -123,7 +123,7 @@ describe("widget manager direct module tests", () => {
 			title: "A deliberately long title that should be truncated inside padded width",
 			mode: "background",
 			executionState: "running",
-			deliveryState: "detached",
+			deliveryState: "unawaited",
 			parentClosePolicy: "terminate",
 			blocking: false,
 			async: true,
@@ -181,7 +181,7 @@ describe("widget manager direct module tests", () => {
 			task: "Check usage",
 			mode: "background",
 			executionState: "running",
-			deliveryState: "detached",
+			deliveryState: "unawaited",
 			parentClosePolicy: "terminate",
 			blocking: false,
 			async: true,
@@ -243,7 +243,7 @@ describe("widget manager direct module tests", () => {
 			task: "Review fork stats",
 			mode: "background",
 			executionState: "running",
-			deliveryState: "detached",
+			deliveryState: "unawaited",
 			parentClosePolicy: "terminate",
 			blocking: false,
 			async: true,
@@ -348,7 +348,7 @@ describe("verified fan-out widget rows", () => {
 			title: "Fix stats tests",
 			mode: "background",
 			executionState: "running",
-			deliveryState: "detached",
+			deliveryState: "unawaited",
 			parentClosePolicy: "continue",
 			blocking: false,
 			async: true,

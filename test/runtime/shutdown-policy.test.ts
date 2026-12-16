@@ -9,7 +9,7 @@ import {
 	it,
 	join,
 	resetSubagentStateForTest,
-	routeDetachedSubagentCompletionForTest,
+	routeUnawaitedSubagentCompletionForTest,
 	setRunningSubagentForTest,
 	shutdownSubagentsForTest,
 	writeFileSync,
@@ -29,7 +29,7 @@ describe("subagent shutdown policy", () => {
 			task: "Close with parent",
 			mode: "interactive" as const,
 			executionState: "running" as const,
-			deliveryState: "detached" as const,
+			deliveryState: "unawaited" as const,
 			parentClosePolicy: "terminate" as const,
 			startTime: Date.now(),
 			sessionFile: "/tmp/interactive-close.jsonl",
@@ -109,13 +109,13 @@ describe("subagent shutdown policy", () => {
 		assert.equal(terminateAbortCount, 1);
 		assert.equal((terminate as any).resultOwner, undefined);
 		assert.equal((abandon as any).resultOwner, undefined);
-		assert.equal(terminate.deliveryState, "detached");
-		assert.equal(abandon.deliveryState, "detached");
+		assert.equal(terminate.deliveryState, "unawaited");
+		assert.equal(abandon.deliveryState, "unawaited");
 		assert.equal((abandon as any).allowSteerDelivery, false);
 		assert.equal(existsSync(abandon.sessionFile), true);
 
 		const sent: Array<{ message: any; options: any }> = [];
-		routeDetachedSubagentCompletionForTest(
+		routeUnawaitedSubagentCompletionForTest(
 			{
 				sendMessage(message: any, options: any) {
 					sent.push({ message, options });

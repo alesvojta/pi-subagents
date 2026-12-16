@@ -645,7 +645,7 @@ describe("subagent_resume same-session guard", () => {
 			agent: "magician",
 			sessionFile,
 			mode: "interactive",
-			deliveryState: "detached",
+			deliveryState: "unawaited",
 			parentClosePolicy: "terminate",
 			blocking: false,
 			async: true,

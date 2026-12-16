@@ -5,7 +5,7 @@ import {
 	getCompletedSubagentResultForTest,
 	it,
 	resetSubagentStateForTest,
-	routeDetachedSubagentCompletionForTest,
+	routeUnawaitedSubagentCompletionForTest,
 	setRunningSubagentForTest,
 	sleep,
 	waitForSubagentForTest,
@@ -23,7 +23,7 @@ describe("subagent wait behavior", () => {
 			task: result.task,
 			mode: "background" as const,
 			executionState: "running" as const,
-			deliveryState: "detached" as const,
+			deliveryState: "unawaited" as const,
 			parentClosePolicy: "terminate" as const,
 			reportContextUsage: result.reportContextUsage,
 			startTime: Date.now(),
@@ -151,13 +151,13 @@ describe("subagent wait behavior", () => {
 			task: "Too late",
 			mode: "background" as const,
 			executionState: "running" as const,
-			deliveryState: "detached" as const,
+			deliveryState: "unawaited" as const,
 			parentClosePolicy: "terminate" as const,
 			startTime: Date.now(),
 			sessionFile: "/tmp/child-wait-2.jsonl",
 		};
 
-		routeDetachedSubagentCompletionForTest(
+		routeUnawaitedSubagentCompletionForTest(
 			{
 				sendMessage(message: any, options: any) {
 					sent.push({ message, options });
@@ -167,7 +167,7 @@ describe("subagent wait behavior", () => {
 			{
 				name: running.name,
 				task: running.task,
-				summary: "Detached completion summary",
+				summary: "Async completion summary",
 				sessionFile: running.sessionFile,
 				exitCode: 0,
 				elapsed: 1,
@@ -183,7 +183,7 @@ describe("subagent wait behavior", () => {
 		assert.equal((waited.details as any).exitCode, 0);
 	});
 
-	it("returns pending on wait timeout and restores detached delivery", async () => {
+	it("returns pending on wait timeout and restores unawaited delivery", async () => {
 		const sent: Array<{ message: any; options: any }> = [];
 		let resolveCompletion!: (result: any) => void;
 		const completionPromise = new Promise<any>((resolve) => {
@@ -195,7 +195,7 @@ describe("subagent wait behavior", () => {
 			task: "Still running",
 			mode: "background" as const,
 			executionState: "running" as const,
-			deliveryState: "detached" as const,
+			deliveryState: "unawaited" as const,
 			parentClosePolicy: "terminate" as const,
 			startTime: Date.now(),
 			sessionFile: "/tmp/child-wait-3.jsonl",
@@ -204,7 +204,7 @@ describe("subagent wait behavior", () => {
 
 		setRunningSubagentForTest(running);
 		completionPromise.then((result) => {
-			routeDetachedSubagentCompletionForTest(
+			routeUnawaitedSubagentCompletionForTest(
 				{
 					sendMessage(message: any, options: any) {
 						sent.push({ message, options });
@@ -218,12 +218,12 @@ describe("subagent wait behavior", () => {
 		const waited = await waitForSubagentForTest({
 			id: running.id,
 			timeout: 0.01,
-			onTimeout: "detach",
+			onTimeout: "return_pending",
 		});
 
 		assert.equal((waited.details as any).status, "pending");
-		assert.equal((waited.details as any).deliveryState, "detached");
-		assert.equal(running.deliveryState, "detached");
+		assert.equal((waited.details as any).deliveryState, "unawaited");
+		assert.equal(running.deliveryState, "unawaited");
 
 		resolveCompletion({
 			name: running.name,
@@ -237,11 +237,11 @@ describe("subagent wait behavior", () => {
 
 		assert.equal(sent.length, 1);
 		assert.equal((sent[0].message.details as any).id, running.id);
-		assert.equal((sent[0].message.details as any).deliveryState, "detached");
+		assert.equal((sent[0].message.details as any).deliveryState, "unawaited");
 		assert.equal(getCompletedSubagentResultForTest(running.id)?.deliveredTo, "steer");
 	});
 
-	it("returns timeout errors for wait and restores detached delivery", async () => {
+	it("returns timeout errors for wait and restores unawaited delivery", async () => {
 		const sent: Array<{ message: any; options: any }> = [];
 		let resolveCompletion!: (result: any) => void;
 		const completionPromise = new Promise<any>((resolve) => {
@@ -253,7 +253,7 @@ describe("subagent wait behavior", () => {
 			task: "Miss the deadline",
 			mode: "background" as const,
 			executionState: "running" as const,
-			deliveryState: "detached" as const,
+			deliveryState: "unawaited" as const,
 			parentClosePolicy: "terminate" as const,
 			startTime: Date.now(),
 			sessionFile: "/tmp/child-wait-timeout-error.jsonl",
@@ -262,7 +262,7 @@ describe("subagent wait behavior", () => {
 
 		setRunningSubagentForTest(running);
 		completionPromise.then((result) => {
-			routeDetachedSubagentCompletionForTest(
+			routeUnawaitedSubagentCompletionForTest(
 				{
 					sendMessage(message: any, options: any) {
 						sent.push({ message, options });
@@ -278,7 +278,7 @@ describe("subagent wait behavior", () => {
 			timeout: 0.01,
 		});
 		assert.equal((waited.details as any).error, "timeout");
-		assert.equal(running.deliveryState, "detached");
+		assert.equal(running.deliveryState, "unawaited");
 		assert.equal((running as any).resultOwner, undefined);
 
 		resolveCompletion({
@@ -305,10 +305,10 @@ describe("subagent wait behavior", () => {
 		const running = {
 			id: "child-wait-interrupt-1",
 			name: "Interrupted wait child",
-			task: "Resume detached delivery",
+			task: "Resume unawaited delivery",
 			mode: "background" as const,
 			executionState: "running" as const,
-			deliveryState: "detached" as const,
+			deliveryState: "unawaited" as const,
 			parentClosePolicy: "terminate" as const,
 			startTime: Date.now(),
 			sessionFile: "/tmp/child-wait-interrupt-1.jsonl",
@@ -317,7 +317,7 @@ describe("subagent wait behavior", () => {
 
 		setRunningSubagentForTest(running);
 		completionPromise.then((result) => {
-			routeDetachedSubagentCompletionForTest(
+			routeUnawaitedSubagentCompletionForTest(
 				{
 					sendMessage(message: any, options: any) {
 						sent.push({ message, options });
@@ -335,7 +335,7 @@ describe("subagent wait behavior", () => {
 		abort.abort();
 		const waited = await waitPromise;
 		assert.equal((waited.details as any).error, "interrupted");
-		assert.equal(running.deliveryState, "detached");
+		assert.equal(running.deliveryState, "unawaited");
 		assert.equal((running as any).resultOwner, undefined);
 
 		resolveCompletion({

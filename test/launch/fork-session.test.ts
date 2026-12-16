@@ -20,7 +20,7 @@ import {
 	markSubagentBatchBlockingForTest,
 	renderSubagentWidgetForTest,
 	resetSubagentStateForTest,
-	routeDetachedSubagentCompletionForTest,
+	routeUnawaitedSubagentCompletionForTest,
 	SESSION_HEADER,
 	seedSubagentSessionFileForTest,
 	setRunningSubagentForTest,
@@ -277,15 +277,15 @@ describe("fork session launch behavior", () => {
 		assert.ok(!JSON.stringify(entries).includes("Use subagent to fork this session"));
 	});
 
-	it("returns detached launch metadata and defers same-batch completion once", async () => {
+	it("returns async launch metadata and defers same-batch completion once", async () => {
 		const sent: Array<{ message: any; options: any }> = [];
 		const running = {
 			id: "child-123",
-			name: "Detached child",
+			name: "Async child",
 			task: "Do the work",
 			mode: "background" as const,
 			executionState: "running" as const,
-			deliveryState: "detached" as const,
+			deliveryState: "unawaited" as const,
 			parentClosePolicy: "terminate" as const,
 			blocking: false,
 			startTime: Date.now(),
@@ -299,10 +299,10 @@ describe("fork session launch behavior", () => {
 		const started = getStartedSubagentDetailsForTest(running);
 		assert.equal(started.status, "started");
 		assert.equal(started.mode, "background");
-		assert.equal(started.deliveryState, "detached");
+		assert.equal(started.deliveryState, "unawaited");
 		assert.equal(started.parentClosePolicy, "terminate");
 
-		const cached = routeDetachedSubagentCompletionForTest(
+		const cached = routeUnawaitedSubagentCompletionForTest(
 			{
 				sendMessage(message: any, options: any) {
 					sent.push({ message, options });
@@ -312,7 +312,7 @@ describe("fork session launch behavior", () => {
 			{
 				name: running.name,
 				task: running.task,
-				summary: "Detached completion summary",
+				summary: "Async completion summary",
 				sessionFile: running.sessionFile,
 				exitCode: 0,
 				elapsed: 1,
@@ -322,12 +322,12 @@ describe("fork session launch behavior", () => {
 		assert.equal(sent.length, 1);
 		assert.equal(sent[0].options.deliverAs, "nextTurn");
 		assert.equal((sent[0].message.details as any).id, running.id);
-		assert.equal((sent[0].message.details as any).deliveryState, "detached");
+		assert.equal((sent[0].message.details as any).deliveryState, "unawaited");
 		assert.equal((sent[0].message.details as any).parentClosePolicy, "terminate");
 		assert.equal((sent[0].message.details as any).status, "completed");
 
 		assert.equal(cached.deliveredTo, "steer");
-		assert.equal(cached.deliveryState, "detached");
+		assert.equal(cached.deliveryState, "unawaited");
 		assert.equal(cached.parentClosePolicy, "terminate");
 		assert.equal(cached.status, "completed");
 		assert.equal(getCompletedSubagentResultForTest(running.id)?.deliveredTo, "steer");
@@ -373,7 +373,7 @@ describe("fork session launch behavior", () => {
 			task: "Finish before returning",
 			mode: "interactive" as const,
 			executionState: "running" as const,
-			deliveryState: "detached" as const,
+			deliveryState: "unawaited" as const,
 			parentClosePolicy: "terminate" as const,
 			blocking: true,
 			startTime: Date.now(),
@@ -383,7 +383,7 @@ describe("fork session launch behavior", () => {
 
 		setRunningSubagentForTest(running);
 		completionPromise.then((result) => {
-			routeDetachedSubagentCompletionForTest(
+			routeUnawaitedSubagentCompletionForTest(
 				{
 					sendMessage(message: any, options: any) {
 						sent.push({ message, options });
@@ -433,7 +433,7 @@ describe("fork session launch behavior", () => {
 			task: "Keep running",
 			mode: "interactive" as const,
 			executionState: "running" as const,
-			deliveryState: "detached" as const,
+			deliveryState: "unawaited" as const,
 			parentClosePolicy: "terminate" as const,
 			blocking: false,
 			async: true,
@@ -447,7 +447,7 @@ describe("fork session launch behavior", () => {
 			task: "Keep running",
 			mode: "interactive" as const,
 			executionState: "running" as const,
-			deliveryState: "detached" as const,
+			deliveryState: "unawaited" as const,
 			parentClosePolicy: "terminate" as const,
 			blocking: false,
 			async: true,
@@ -461,7 +461,7 @@ describe("fork session launch behavior", () => {
 			task: "Gate the parent",
 			mode: "interactive" as const,
 			executionState: "running" as const,
-			deliveryState: "detached" as const,
+			deliveryState: "unawaited" as const,
 			parentClosePolicy: "terminate" as const,
 			blocking: true,
 			async: false,
@@ -518,7 +518,7 @@ describe("fork session launch behavior", () => {
 		}
 	});
 
-	it("renders agent badges while preserving detached and awaited styling slots", () => {
+	it("renders agent badges while preserving unawaited and awaited styling slots", () => {
 		const base = {
 			mode: "background" as const,
 			executionState: "running" as const,
@@ -531,10 +531,10 @@ describe("fork session launch behavior", () => {
 		setRunningSubagentForTest({
 			...base,
 			id: "child-widget-1",
-			name: "Detached child",
+			name: "Async child",
 			agent: "scout",
 			task: "Keep running",
-			deliveryState: "detached" as const,
+			deliveryState: "unawaited" as const,
 		});
 		setRunningSubagentForTest({
 			...base,
@@ -545,9 +545,9 @@ describe("fork session launch behavior", () => {
 			deliveryState: "awaited" as const,
 		});
 		const widget = renderSubagentWidgetForTest().join("\n");
-		assert.match(widget, /Detached child \[scout\]/);
+		assert.match(widget, /Async child \[scout\]/);
 		assert.match(widget, /Awaited child \[researcher\]/);
-		assert.doesNotMatch(widget, /\[detached\]|\[awaited\]/);
+		assert.doesNotMatch(widget, /\[unawaited\]|\[awaited\]/);
 	});
 
 	it("waits for one running subagent and suppresses steer delivery", async () => {
@@ -562,7 +562,7 @@ describe("fork session launch behavior", () => {
 			task: "Wait for me",
 			mode: "background" as const,
 			executionState: "running" as const,
-			deliveryState: "detached" as const,
+			deliveryState: "unawaited" as const,
 			parentClosePolicy: "terminate" as const,
 			startTime: Date.now(),
 			sessionFile: "/tmp/child-wait-1.jsonl",
@@ -571,7 +571,7 @@ describe("fork session launch behavior", () => {
 
 		setRunningSubagentForTest(running);
 		completionPromise.then((result) => {
-			routeDetachedSubagentCompletionForTest(
+			routeUnawaitedSubagentCompletionForTest(
 				{
 					sendMessage(message: any, options: any) {
 						sent.push({ message, options });
@@ -611,7 +611,7 @@ describe("fork session launch behavior", () => {
 			task: "Need help",
 			mode: "interactive" as const,
 			executionState: "running" as const,
-			deliveryState: "detached" as const,
+			deliveryState: "unawaited" as const,
 			parentClosePolicy: "terminate" as const,
 			startTime: Date.now(),
 			sessionFile: "/tmp/child-wait-ping.jsonl",
@@ -643,7 +643,7 @@ describe("fork session launch behavior", () => {
 			task: "Wait twice",
 			mode: "background" as const,
 			executionState: "running" as const,
-			deliveryState: "detached" as const,
+			deliveryState: "unawaited" as const,
 			parentClosePolicy: "terminate" as const,
 			startTime: Date.now(),
 			sessionFile: "/tmp/child-wait-repeat.jsonl",

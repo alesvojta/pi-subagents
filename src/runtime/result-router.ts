@@ -78,7 +78,7 @@ export function deliverCompletedSubagentResult(
 	completed: CompletedSubagentResult,
 	formatElapsed: (elapsed: number) => string,
 ): CompletedSubagentResult {
-	if (completed.deliveryState !== "detached" || completed.deliveredTo) {
+	if (completed.deliveryState !== "unawaited" || completed.deliveredTo) {
 		return completed;
 	}
 

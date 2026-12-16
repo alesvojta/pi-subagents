@@ -40,7 +40,7 @@ function makeRunning(params: SubagentParamsInput, mode: "background" | "interact
 		agent: params.agent,
 		mode,
 		executionState: "running",
-		deliveryState: "detached",
+		deliveryState: "unawaited",
 		parentClosePolicy: "terminate",
 		blocking: params.blocking,
 		async: params.async,

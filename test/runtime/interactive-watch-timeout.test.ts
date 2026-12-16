@@ -54,7 +54,7 @@ function makeRunning(sessionFile: string, overrides: Partial<RunningSubagent> = 
 		task: "Sweep the repo",
 		mode: "interactive",
 		executionState: "running",
-		deliveryState: "detached",
+		deliveryState: "unawaited",
 		parentClosePolicy: "terminate",
 		async: true,
 		startTime: Date.now(),

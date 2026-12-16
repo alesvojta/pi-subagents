@@ -14,7 +14,7 @@ import {
 	renderAgentListReminderForTest,
 	requestSubagentBatchStopForTest,
 	resetSubagentStateForTest,
-	routeDetachedSubagentCompletionForTest,
+	routeUnawaitedSubagentCompletionForTest,
 	setRunningSubagentForTest,
 	subagentsExtension,
 	waitForSubagentForTest,
@@ -28,14 +28,14 @@ describe("subagent launch result delivery", () => {
 		resetSubagentStateForTest();
 	});
 
-	it("marks async detached launch results as terminating the current tool batch", async () => {
+	it("marks async launch results as terminating the current tool batch", async () => {
 		const running = {
 			id: "child-terminate",
 			name: "Child",
 			task: "Do work",
 			mode: "background" as const,
 			executionState: "running" as const,
-			deliveryState: "detached" as const,
+			deliveryState: "unawaited" as const,
 			parentClosePolicy: "terminate" as const,
 			blocking: false,
 			async: true,
@@ -56,7 +56,7 @@ describe("subagent launch result delivery", () => {
 			task: "Do work",
 			mode: "background" as const,
 			executionState: "running" as const,
-			deliveryState: "detached" as const,
+			deliveryState: "unawaited" as const,
 			parentClosePolicy: "terminate" as const,
 			blocking: false,
 			async: true,
@@ -70,7 +70,7 @@ describe("subagent launch result delivery", () => {
 		assert.equal(result.terminate, undefined);
 	});
 
-	it("does not defer same-turn detached async completion when coordinator-only turn stop is disabled", async () => {
+	it("does not defer same-turn async completion when coordinator-only turn stop is disabled", async () => {
 		process.env.PI_SUBAGENT_DISABLE_COORDINATOR_ONLY_TURN = "1";
 		const sent: Array<{ message: any; options: any }> = [];
 		const running = {
@@ -79,7 +79,7 @@ describe("subagent launch result delivery", () => {
 			task: "Start work",
 			mode: "background" as const,
 			executionState: "running" as const,
-			deliveryState: "detached" as const,
+			deliveryState: "unawaited" as const,
 			parentClosePolicy: "terminate" as const,
 			blocking: false,
 			async: true,
@@ -89,7 +89,7 @@ describe("subagent launch result delivery", () => {
 
 		setRunningSubagentForTest(running as any);
 		const asyncResult = (await getLaunchedSubagentResultForTest(running as any)) as any;
-		routeDetachedSubagentCompletionForTest(
+		routeUnawaitedSubagentCompletionForTest(
 			{
 				sendMessage(message: any, options: any) {
 					sent.push({ message, options });
@@ -111,7 +111,7 @@ describe("subagent launch result delivery", () => {
 		assert.equal(sent[0].options.deliverAs, "steer");
 	});
 
-	it("defers same-turn detached async completion delivery until the next user turn", async () => {
+	it("defers same-turn async completion delivery until the next user turn", async () => {
 		const sent: Array<{ message: any; options: any }> = [];
 		const running = {
 			id: "child-deferred-steer",
@@ -119,7 +119,7 @@ describe("subagent launch result delivery", () => {
 			task: "Start work",
 			mode: "background" as const,
 			executionState: "running" as const,
-			deliveryState: "detached" as const,
+			deliveryState: "unawaited" as const,
 			parentClosePolicy: "terminate" as const,
 			blocking: false,
 			async: true,
@@ -129,7 +129,7 @@ describe("subagent launch result delivery", () => {
 
 		setRunningSubagentForTest(running as any);
 		const asyncResult = (await getLaunchedSubagentResultForTest(running as any)) as any;
-		routeDetachedSubagentCompletionForTest(
+		routeUnawaitedSubagentCompletionForTest(
 			{
 				sendMessage(message: any, options: any) {
 					sent.push({ message, options });
@@ -152,7 +152,7 @@ describe("subagent launch result delivery", () => {
 		assert.equal(getCompletedSubagentResultForTest(running.id)?.deliveredTo, "steer");
 	});
 
-	it("steers a same-turn detached async completion in an auto-exit session so it is read before exit", async () => {
+	it("steers a same-turn async completion in an auto-exit session so it is read before exit", async () => {
 		// An auto-exit child has no next human prompt to carry a `nextTurn`
 		// message, and Pi does not count that queue as pending, so auto-exit
 		// would close the session with the report unread.
@@ -164,7 +164,7 @@ describe("subagent launch result delivery", () => {
 			task: "Start work",
 			mode: "background" as const,
 			executionState: "running" as const,
-			deliveryState: "detached" as const,
+			deliveryState: "unawaited" as const,
 			parentClosePolicy: "terminate" as const,
 			blocking: false,
 			async: true,
@@ -174,7 +174,7 @@ describe("subagent launch result delivery", () => {
 
 		setRunningSubagentForTest(running as any);
 		const asyncResult = (await getLaunchedSubagentResultForTest(running as any)) as any;
-		routeDetachedSubagentCompletionForTest(
+		routeUnawaitedSubagentCompletionForTest(
 			{
 				sendMessage(message: any, options: any) {
 					sent.push({ message, options });
@@ -205,7 +205,7 @@ describe("subagent launch result delivery", () => {
 			task: "Start work",
 			mode: "background" as const,
 			executionState: "running" as const,
-			deliveryState: "detached" as const,
+			deliveryState: "unawaited" as const,
 			parentClosePolicy: "terminate" as const,
 			blocking: false,
 			async: true,
@@ -238,7 +238,7 @@ describe("subagent launch result delivery", () => {
 			task: "Start work",
 			mode: "background" as const,
 			executionState: "running" as const,
-			deliveryState: "detached" as const,
+			deliveryState: "unawaited" as const,
 			parentClosePolicy: "terminate" as const,
 			blocking: false,
 			async: true,
@@ -251,7 +251,7 @@ describe("subagent launch result delivery", () => {
 			task: "Gate work",
 			mode: "background" as const,
 			executionState: "running" as const,
-			deliveryState: "detached" as const,
+			deliveryState: "unawaited" as const,
 			parentClosePolicy: "terminate" as const,
 			blocking: true,
 			async: false,
@@ -283,7 +283,7 @@ describe("subagent launch result delivery", () => {
 			task: "Do work",
 			mode: "background" as const,
 			executionState: "running" as const,
-			deliveryState: "detached" as const,
+			deliveryState: "unawaited" as const,
 			parentClosePolicy: "terminate" as const,
 			blocking: true,
 			async: false,
@@ -317,7 +317,7 @@ describe("subagent launch result delivery", () => {
 			task: "Do work",
 			mode: "background" as const,
 			executionState: "running" as const,
-			deliveryState: "detached" as const,
+			deliveryState: "unawaited" as const,
 			parentClosePolicy: "terminate" as const,
 			blocking: true,
 			async: false,
@@ -361,7 +361,7 @@ describe("subagent launch result delivery", () => {
 					agent: params.agent,
 					mode: "background",
 					executionState: "running",
-					deliveryState: "detached",
+					deliveryState: "unawaited",
 					parentClosePolicy: "terminate",
 					blocking: params.blocking,
 					async: params.async,
@@ -423,14 +423,14 @@ describe("subagent launch result delivery", () => {
 		assert.equal(result.terminate, undefined);
 	});
 
-	it("keeps parent tools available after waiting for detached children", async () => {
+	it("keeps parent tools available after waiting for async children", async () => {
 		const running = {
 			id: "child-guard",
 			name: "Child",
 			task: "Do work",
 			mode: "background" as const,
 			executionState: "running" as const,
-			deliveryState: "detached" as const,
+			deliveryState: "unawaited" as const,
 			parentClosePolicy: "terminate" as const,
 			startTime: Date.now(),
 			sessionFile: "/tmp/child-guard.jsonl",

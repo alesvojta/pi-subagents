@@ -37,7 +37,7 @@ export function reattachRexChildren(
 			...record.child,
 			mode: "interactive",
 			executionState: "running",
-			deliveryState: "detached",
+			deliveryState: "unawaited",
 			// Nobody awaits a reattached child; its result steers in like an async one.
 			blocking: false,
 			async: true,

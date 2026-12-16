@@ -60,7 +60,7 @@ function rexChild(patch: Partial<RunningSubagent> = {}): RunningSubagent {
 		task: "Say hi",
 		mode: "interactive",
 		executionState: "running",
-		deliveryState: "detached",
+		deliveryState: "unawaited",
 		parentClosePolicy: "terminate",
 		async: true,
 		autoExit: true,
