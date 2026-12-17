@@ -47,12 +47,16 @@ const SUBAGENT_MODEL_DESCRIPTION =
 	"Model routing/cost control only. Omit unless the user named a concrete model for this launch. " +
 	"Do not infer a model from quality, depth, urgency, safety, or cost language. " +
 	"Never invent or upgrade models. Format: provider/model. Keep any colon that is part of the model id " +
-	"(for example OpenRouter's `:free`); put the thinking level in `thinking`.";
+	"(for example OpenRouter's `:free`); put the thinking level in `thinking`. " +
+	"When the user named only the model (for example `gpt-6-luna`), pass it as written: Pi resolves it to the full ref " +
+	"or answers with the refs to choose from. Do not search files or run commands to find the ref. " +
+	"Set at the top level of a children batch, it applies to every child that has no model of its own.";
 
 const SUBAGENT_THINKING_DESCRIPTION =
 	"Child runtime thinking level only. Omit unless the user named a concrete thinking level for this launch. " +
 	"Do not infer thinking from quality, depth, urgency, safety, or cost language. " +
-	"Use a thinking level supported by the selected model and the installed Pi version.";
+	"Use a thinking level supported by the selected model and the installed Pi version. " +
+	"Set at the top level of a children batch, it applies to every child that has no thinking of its own.";
 
 export const SubagentChildParams = Type.Object({
 	name: Type.String({ description: SUBAGENT_NAME_DESCRIPTION }),
@@ -121,7 +125,9 @@ type SubagentToolParams = Partial<SubagentParamsInput> & {
 
 function getRequestedChildren(params: SubagentToolParams): SubagentParamsInput[] {
 	if (Array.isArray(params.children) && params.children.length > 0) {
-		return params.children.map((child) => stripInternalLaunchOverrides(child));
+		// Batch-level model/thinking fill in for children without their own.
+		const { model, thinking } = params;
+		return params.children.map((child) => stripInternalLaunchOverrides({ model, thinking, ...child }));
 	}
 	return [stripInternalLaunchOverrides(params as SubagentParamsInput)];
 }
