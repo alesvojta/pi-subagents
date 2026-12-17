@@ -527,6 +527,8 @@ This field changes only the text that the parent receives. The TUI still shows t
 
 Named-agent frontmatter wins over duplicate launch-time fields such as `tools`, `cwd`, and `mode`. `model` and `thinking` are different: while you are in a parent Pi session, you can ask Pi to run a child with a specific model or thinking level for that one launch or resume. That works by default. If an agent file sets `allow-model-override: false`, Pi ignores those per-launch model choices and uses the model from the agent file, or the inherited Pi model if the file does not name one. Use that opt-out for agents whose quality, cost, or safety depends on a specific model.
 
+You can name the model loosely. `gpt-6-luna`, `openai/gpt-6-luna`, and `openrouter/openai/gpt-6-luna` all reach OpenRouter's `openai/gpt-6-luna` when no other provider offers that model. When several providers offer it, Pi picks the parent's provider; otherwise the launch fails and the error lists the full refs to choose from. A `model` or `thinking` set next to `children` applies to every child in the batch that does not set its own.
+
 Use `allowed-models` when an agent should have a small exact model menu:
 
 ```yaml

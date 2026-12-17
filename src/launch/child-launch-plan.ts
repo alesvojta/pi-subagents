@@ -125,6 +125,42 @@ function assertThinkingLevel(
 	throw new Error(invalid);
 }
 
+type AvailableModel = ReturnType<ModelRegistryLike["getAvailable"]>[number];
+
+/**
+ * Pick one candidate for a model the user named loosely. A single match wins;
+ * several matches are narrowed to the parent's provider, otherwise the caller
+ * gets the full refs to choose from instead of having to search for them.
+ */
+function pickModelMatch(model: string, matches: AvailableModel[], parentModelRef: string | undefined): string {
+	const refs = matches.map((candidate) => `${candidate.provider}/${candidate.id}`);
+	if (refs.length === 1) return refs[0] as string;
+	const parentProvider = parentModelRef?.split("/")[0];
+	const parentProviderMatches = matches.filter((candidate) => candidate.provider === parentProvider);
+	if (parentProviderMatches.length === 1) {
+		const only = parentProviderMatches[0] as AvailableModel;
+		return `${only.provider}/${only.id}`;
+	}
+	throw new Error(`Ambiguous model override '${model}'. Use one of: ${refs.join(", ")}.`);
+}
+
+/**
+ * Turn a model the user named into a full `provider/id` ref. Accepts the full
+ * ref, a bare id (`glm-5.1`), and the id without a vendor prefix that providers
+ * such as OpenRouter put in their ids (`gpt-6-luna` or `openai/gpt-6-luna` for
+ * `openrouter/openai/gpt-6-luna`), so the model never has to search for the
+ * exact id.
+ */
+function findAvailableModelRef(model: string, available: AvailableModel[], parentModelRef: string | undefined): string {
+	const exact = available.find((candidate) => `${candidate.provider}/${candidate.id}` === model);
+	if (exact) return model;
+	const byId = available.filter((candidate) => candidate.id === model);
+	if (byId.length > 0) return pickModelMatch(model, byId, parentModelRef);
+	const byIdSuffix = available.filter((candidate) => candidate.id.endsWith(`/${model}`));
+	if (byIdSuffix.length > 0) return pickModelMatch(model, byIdSuffix, parentModelRef);
+	throw new Error(`Unknown model override '${model}'.`);
+}
+
 export function resolveAvailableModelRef(
 	model: string | undefined,
 	thinking: string | undefined,
@@ -136,36 +172,7 @@ export function resolveAvailableModelRef(
 	const available = modelRegistry.getAvailable();
 	if (available.length === 0) return { model, thinking };
 	if (thinking && explicitThinking) assertThinkingLevel(model, thinking, available);
-	const [parentProvider] = parentModelRef?.split("/") ?? [];
-	let resolved = model;
-	let provider: string | undefined;
-	let id: string;
-	const slash = model.indexOf("/");
-	if (slash === -1) {
-		id = model;
-		const matches = available.filter((candidate) => candidate.id === id);
-		if (matches.length === 1) {
-			provider = matches[0]?.provider;
-			resolved = `${provider}/${id}`;
-		} else if (matches.length > 1 && parentProvider) {
-			const parentProviderMatch = matches.find((candidate) => candidate.provider === parentProvider);
-			if (parentProviderMatch) {
-				provider = parentProviderMatch.provider;
-				resolved = `${provider}/${id}`;
-			} else {
-				throw new Error(`Ambiguous model override '${model}'. Use provider/model.`);
-			}
-		} else if (matches.length > 1) {
-			throw new Error(`Ambiguous model override '${model}'. Use provider/model.`);
-		} else {
-			throw new Error(`Unknown model override '${model}'.`);
-		}
-	} else {
-		provider = model.slice(0, slash);
-		id = model.slice(slash + 1);
-		const match = available.find((candidate) => candidate.provider === provider && candidate.id === id);
-		if (!match) throw new Error(`Unknown model override '${model}'.`);
-	}
+	const resolved = findAvailableModelRef(model, available, parentModelRef);
 	const match = available.find((candidate) => `${candidate.provider}/${candidate.id}` === resolved);
 	if (thinking && match) {
 		const supported = getSupportedThinkingLevels({

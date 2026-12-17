@@ -1,4 +1,4 @@
-import { buildChildLaunchPlan } from "../../src/launch/child-launch-plan.ts";
+import { buildChildLaunchPlan, resolveAvailableModelRef } from "../../src/launch/child-launch-plan.ts";
 import { assert, createTestDir, describe, it, join, mkdirSync, writeFileSync } from "../support/index.ts";
 
 /**
@@ -441,6 +441,45 @@ describe("child launch plan", () => {
 		});
 
 		assert.equal(plan.effectiveModelRef, "zai-messages/glm-5.1:high");
+	});
+
+	describe("model the user named without the full ref", () => {
+		const registry = {
+			getAvailable: () => [
+				{ provider: "openrouter", id: "openai/gpt-6-luna" },
+				{ provider: "openrouter", id: "openai/gpt-6-luna:batch" },
+				{ provider: "openrouter", id: "openai/gpt-6-luna-pro" },
+				{ provider: "openrouter", id: "nvidia/nemotron-3.5-super-vl" },
+				{ provider: "kilo", id: "nvidia/nemotron-3.5-super-vl" },
+				{ provider: "cline", id: "nvidia/nemotron-3.5-super-vl" },
+				{ provider: "openai-codex", id: "gpt-6-terra" },
+			],
+		};
+		const resolve = (model: string, parentModelRef?: string) =>
+			resolveAvailableModelRef(model, undefined, false, registry, parentModelRef).model;
+
+		it("finds an id stored with a vendor prefix from the bare model name", () => {
+			assert.equal(resolve("gpt-6-luna"), "openrouter/openai/gpt-6-luna");
+		});
+
+		it("treats vendor/model as a whole id when no provider has that name", () => {
+			assert.equal(resolve("openai/gpt-6-luna"), "openrouter/openai/gpt-6-luna");
+		});
+
+		it("prefers the parent's provider among several vendor-prefixed matches", () => {
+			assert.equal(resolve("nemotron-3.5-super-vl", "kilo/some-model"), "kilo/nvidia/nemotron-3.5-super-vl");
+		});
+
+		it("lists the full refs when several providers match", () => {
+			assert.throws(
+				() => resolve("nemotron-3.5-super-vl", "openai-codex/gpt-6-terra"),
+				/Ambiguous model override 'nemotron-3\.5-super-vl'\. Use one of: openrouter\/nvidia\/nemotron-3\.5-super-vl, kilo\/nvidia\/nemotron-3\.5-super-vl, cline\/nvidia\/nemotron-3\.5-super-vl\./,
+			);
+		});
+
+		it("still rejects a model nobody offers", () => {
+			assert.throws(() => resolve("gpt-6-sol"), /Unknown model override 'gpt-6-sol'/);
+		});
 	});
 
 	it("passes bare agent default models through untouched without allowed-models", async () => {
